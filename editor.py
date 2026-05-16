@@ -251,12 +251,56 @@ class EditorTextArea(TextArea):
 
         typed_char = self._typed_char_from_event(event)
 
+        if self.language == "env" and typed_char == " ":
+            start, end = self.selection
+            if start == end:
+                row, col = self.cursor_location
+                line = self.document.get_line(row)
+                if self._should_insert_env_equals_on_space(line, col):
+                    event.stop()
+                    event.prevent_default()
+                    self.replace(
+                        "=",
+                        (row, col),
+                        (row, col),
+                        maintain_selection_offset=False,
+                    )
+                    return
+
         if typed_char in self.AUTO_CLOSE_PAIRS:
             start, end = self.selection
             if start != end:
+                ordered_start, ordered_end = self._ordered_locations(start, end)
+                selected_text = self.get_text_range(ordered_start, ordered_end)
+
+                should_insert_json_colon_after_wrap = False
+                if self.language == "json" and typed_char in {'"', "'"} and ordered_start[0] == ordered_end[0]:
+                    row = ordered_start[0]
+                    line = self.document.get_line(row)
+                    should_insert_json_colon_after_wrap = self._should_insert_colon_after_wrapped_json_selection(
+                        line,
+                        ordered_start[1],
+                        ordered_end[1],
+                        typed_char,
+                    )
+
                 event.stop()
                 event.prevent_default()
-                self._wrap_selection_with_pair(start, end, typed_char, self.AUTO_CLOSE_PAIRS[typed_char])
+                self._wrap_selection_with_pair(
+                    ordered_start,
+                    ordered_end,
+                    typed_char,
+                    self.AUTO_CLOSE_PAIRS[typed_char],
+                    selected_text=selected_text,
+                )
+
+                if should_insert_json_colon_after_wrap:
+                    row = ordered_start[0]
+                    after_closing_col = ordered_start[1] + len(selected_text) + 2
+                    self._insert_json_colon_after_key(row, after_closing_col)
+                    new_start = (row, ordered_start[1] + 1)
+                    new_end = (row, ordered_start[1] + 1 + len(selected_text))
+                    self.selection = (new_start, new_end)
                 return
 
         if self.language == "json" and typed_char in {"{", "["}:
@@ -349,6 +393,20 @@ class EditorTextArea(TextArea):
                         )
                         return
 
+                if self.language == "env":
+                    row, col = self.cursor_location
+                    if self._should_insert_env_equals_on_enter(line, col):
+                        event.stop()
+                        event.prevent_default()
+                        indent = self._line_indent(line)
+                        self.replace(
+                            "=\n" + indent,
+                            start,
+                            end,
+                            maintain_selection_offset=False,
+                        )
+                        return
+
                 if self._is_empty_list_item_line(line):
                     event.stop()
                     event.prevent_default()
@@ -413,15 +471,18 @@ class EditorTextArea(TextArea):
         end: tuple[int, int],
         opening: str,
         closing: str,
+        selected_text: str | None = None,
     ) -> None:
-        selected_text = self.selected_text
+        ordered_start, ordered_end = self._ordered_locations(start, end)
+        if selected_text is None:
+            selected_text = self.get_text_range(ordered_start, ordered_end)
         self.replace(
             opening + selected_text + closing,
-            start,
-            end,
+            ordered_start,
+            ordered_end,
             maintain_selection_offset=False,
         )
-        new_start = self._advance_location(start, opening)
+        new_start = self._advance_location(ordered_start, opening)
         new_end = self._advance_location(new_start, selected_text)
         self.selection = (new_start, new_end)
 
@@ -561,6 +622,63 @@ class EditorTextArea(TextArea):
 
         return True
 
+    def _should_insert_env_equals_on_enter(self, line: str, col: int) -> bool:
+        effective_line = line.rstrip()
+        if col not in {len(line), len(effective_line)}:
+            return False
+
+        stripped = effective_line.strip()
+        if not stripped or stripped.startswith("#"):
+            return False
+
+        if "=" in stripped:
+            return False
+
+        return (
+            re.match(r"^(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*$", stripped)
+            is not None
+        )
+
+    def _should_insert_env_equals_on_space(self, line: str, col: int) -> bool:
+        effective_line = line.rstrip()
+        if col != len(effective_line):
+            return False
+
+        stripped = effective_line.strip()
+        if not stripped or stripped.startswith("#"):
+            return False
+
+        if "=" in stripped:
+            return False
+
+        return (
+            re.match(r"^(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*$", stripped)
+            is not None
+        )
+
+    def _should_insert_colon_after_wrapped_json_selection(
+        self,
+        line: str,
+        start_col: int,
+        end_col: int,
+        quote_char: str,
+    ) -> bool:
+        before = line[:start_col]
+        if not self._json_prefix_allows_key(before):
+            return False
+
+        selected = line[start_col:end_col]
+        if not selected.strip():
+            return False
+        if quote_char in selected:
+            return False
+
+        after = line[end_col:]
+        if ":" in after:
+            return False
+
+        return True
+
     @staticmethod
     def _detect_language_for_path(file_path: Path) -> str | None:
         if EditorTextArea._is_env_filename(file_path.name):
@@ -600,7 +718,7 @@ class EditorTextArea(TextArea):
 
     @staticmethod
     def _is_env_filename(name: str) -> bool:
-        return name == ".env" or name.startswith(".env.")
+        return name == ".env" or name.startswith(".env.") or name.endswith(".env")
 
     def _ensure_markdown_query_registered(self) -> None:
         if self._markdown_query_registered:

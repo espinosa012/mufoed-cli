@@ -67,6 +67,7 @@ class TestEditorTextAreaInit:
     def test_language_detection_env(self):
         assert EditorTextArea("", file_path=Path(".env")).language == "env"
         assert EditorTextArea("", file_path=Path(".env.local")).language == "env"
+        assert EditorTextArea("", file_path=Path("test.env")).language == "env"
 
     def test_language_detection_unknown(self):
         assert EditorTextArea("", file_path=Path("Makefile")).language is None
@@ -108,8 +109,10 @@ class TestEditorTextAreaInit:
     def test_env_filename_detection_helper(self):
         assert EditorTextArea._is_env_filename(".env") is True
         assert EditorTextArea._is_env_filename(".env.prod") is True
+        assert EditorTextArea._is_env_filename("test.env") is True
+        assert EditorTextArea._is_env_filename("notes.env") is True
         assert EditorTextArea._is_env_filename("env") is False
-        assert EditorTextArea._is_env_filename("notes.env") is False
+        assert EditorTextArea._is_env_filename("notes.env.txt") is False
 
 
 class TestEditorDirtyState:
@@ -266,6 +269,13 @@ class TestAutoClosePairs:
         assert editor.text == '"hello"'
         assert editor.selection == ((0, 1), (0, 6))
 
+    def test_wrap_selection_with_reverse_selection_order(self):
+        editor = EditorTextArea("hello world")
+        editor.selection = ((0, 5), (0, 0))
+        editor._wrap_selection_with_pair((0, 5), (0, 0), '"', '"')
+        assert editor.text == '"hello" world'
+        assert editor.selection == ((0, 1), (0, 6))
+
     def test_advance_location_multiline(self):
         editor = EditorTextArea("", language="markdown")
         assert editor._advance_location((2, 3), "ab\ncd") == (3, 2)
@@ -397,6 +407,16 @@ class TestJsonEditingAssist:
         editor = EditorTextArea("", language="json")
         assert editor._json_prefix_allows_key('"a": ') is False
 
+    def test_json_wrap_selection_should_insert_colon(self):
+        editor = EditorTextArea("name", language="json")
+        line = "name"
+        assert editor._should_insert_colon_after_wrapped_json_selection(line, 0, 4, '"') is True
+
+    def test_json_wrap_selection_should_not_insert_colon_for_blank(self):
+        editor = EditorTextArea("    ", language="json")
+        line = "    "
+        assert editor._should_insert_colon_after_wrapped_json_selection(line, 0, 4, '"') is False
+
     def test_json_key_pair_with_colon_condition_true(self):
         editor = EditorTextArea("", language="json")
         line = "  "
@@ -455,3 +475,73 @@ class TestJsonEditingAssist:
 
         assert editor.text == '  "": '
         assert editor.cursor_location == (0, 3)
+
+    @pytest.mark.asyncio
+    async def test_json_wrap_selection_with_quotes_keeps_inner_selection_and_adds_colon(self):
+        editor = EditorTextArea("name", language="json")
+        editor.selection = ((0, 0), (0, 4))
+
+        app = _EditorHarnessApp(editor)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("quotation_mark")
+
+        assert editor.text == '"name": '
+        assert editor.selection == ((0, 1), (0, 5))
+
+
+class TestEnvEditingAssist:
+    def test_env_equals_on_enter_detected_for_key_only(self):
+        editor = EditorTextArea("API_KEY", language="env")
+        line = "  API_KEY"
+        assert editor._should_insert_env_equals_on_enter(line, len(line)) is True
+
+    def test_env_equals_on_enter_detected_for_export_key(self):
+        editor = EditorTextArea("export API_KEY", language="env")
+        line = "export API_KEY"
+        assert editor._should_insert_env_equals_on_enter(line, len(line)) is True
+
+    def test_env_equals_on_enter_not_detected_when_has_equals(self):
+        editor = EditorTextArea("API_KEY=value", language="env")
+        line = "API_KEY=value"
+        assert editor._should_insert_env_equals_on_enter(line, len(line)) is False
+
+    def test_env_equals_on_enter_not_detected_for_comment(self):
+        editor = EditorTextArea("# comment", language="env")
+        line = "# comment"
+        assert editor._should_insert_env_equals_on_enter(line, len(line)) is False
+
+    def test_env_equals_on_space_detected_for_key_only(self):
+        editor = EditorTextArea("TEST_KEY", language="env")
+        line = "TEST_KEY"
+        assert editor._should_insert_env_equals_on_space(line, len(line)) is True
+
+    def test_env_equals_on_space_not_detected_with_existing_equals(self):
+        editor = EditorTextArea("TEST_KEY=value", language="env")
+        line = "TEST_KEY=value"
+        assert editor._should_insert_env_equals_on_space(line, len(line)) is False
+
+    @pytest.mark.asyncio
+    async def test_env_enter_adds_equals_via_keyboard_event(self):
+        editor = EditorTextArea("API_KEY", language="env")
+        editor.cursor_location = (0, len("API_KEY"))
+
+        app = _EditorHarnessApp(editor)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("enter")
+
+        assert editor.text == "API_KEY=\n"
+
+    @pytest.mark.asyncio
+    async def test_env_space_adds_equals_via_keyboard_event(self):
+        editor = EditorTextArea("TEST_KEY", language="env")
+        editor.cursor_location = (0, len("TEST_KEY"))
+
+        app = _EditorHarnessApp(editor)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("space")
+
+        assert editor.text == "TEST_KEY="
+        assert editor.cursor_location == (0, len("TEST_KEY="))
