@@ -59,5 +59,17 @@
         "string": "#f1fa8c",
         "number": "#bd93f9",
         "comment": "dim #6272a4"
+    },
+    "csv": {
+        "column_colors": [
+            "#8be9fd",
+            "#50fa7b",
+            "#ffb86c",
+            "#bd93f9",
+            "#ff79c6",
+            "#f1fa8c",
+            "#6272a4"
+        ],
+        "header_active": "bold #f8f8f2"
     }
 }

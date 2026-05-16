@@ -2,14 +2,15 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-
 import pyperclip
+from rich.text import Text
 from textual import events
 from textual.binding import Binding
-from textual.widgets import TextArea
+from textual.coordinate import Coordinate
+from textual.widgets import DataTable, TextArea
 from textual.widgets._text_area import get_language
 
-from theme_manager import build_text_area_theme
+from theme_manager import build_text_area_theme, load_csv_theme
 
 
 class EditorTextArea(TextArea):
@@ -796,3 +797,434 @@ class EditorTextArea(TextArea):
         )
         self.update_highlight_query("env", self.ENV_HIGHLIGHT_QUERY)
         self._env_query_registered = True
+
+
+class CsvViewer(DataTable):
+    BINDINGS = [
+        Binding("tab", "tab_next_cell", show=False, priority=True),
+        Binding("shift+tab", "tab_prev_cell", show=False, priority=True),
+        Binding("ctrl+a", "select_all", show=False, priority=True),
+        Binding("super+a", "select_all", show=False, priority=True),
+        Binding("super+c", "copy", show=False, priority=True),
+        Binding("super+x", "cut", show=False, priority=True),
+        Binding("super+v", "paste", show=False, priority=True),
+    ]
+
+    def __init__(
+        self,
+        rows: list[list[str]],
+        *,
+        file_path: Path | None = None,
+        delimiter: str = ",",
+        id: str | None = None,
+        classes: str | None = None,
+    ) -> None:
+        super().__init__(show_header=True, show_row_labels=True, id=id, classes=classes)
+        self.file_path = file_path
+        self.delimiter = delimiter
+        self._dirty = False
+        self._initial_rows: list[list[str]] = []
+        self._csv_theme = load_csv_theme()
+        self._column_colors = self._csv_theme["column_colors"]
+        self._header_active_style = self._csv_theme["header_active"]
+        self._header_cache: list[str] = []
+        self._editing_cell: Coordinate | None = None
+        self._edit_buffer = ""
+        self._edit_original = ""
+        self._undo_stack: list[tuple[Coordinate, str]] = []
+        self._redo_stack: list[tuple[Coordinate, str]] = []
+        self.cursor_type = "cell"
+        self._load_rows(rows)
+
+    def set_delimiter(self, delimiter: str) -> None:
+        self.delimiter = delimiter
+
+    @property
+    def dirty(self) -> bool:
+        return self._dirty
+
+    @dirty.setter
+    def dirty(self, value: bool) -> None:
+        self._dirty = value
+
+    @property
+    def total_rows(self) -> int:
+        return len(self.rows)
+
+    def mark_saved(self) -> None:
+        self._initial_rows = [self._row_values_at(i) for i in range(len(self.rows))]
+        self._dirty = False
+        app = self.app
+        if hasattr(app, "update_tab_label"):
+            app.update_tab_label(self)
+
+    def _load_rows(self, rows: list[list[str]]) -> None:
+        self.clear(columns=True)
+        if not rows:
+            return
+        max_cols = max((len(row) for row in rows), default=0)
+        if max_cols == 0:
+            max_cols = 1
+        header = list(rows[0])
+        if len(header) < max_cols:
+            header += [""] * (max_cols - len(header))
+        self._header_cache = header
+        for index, label in enumerate(header):
+            self.add_column(self._header_label_text(index, active=False))
+        self._initial_rows = []
+        for row_index, row in enumerate(rows[1:], start=1):
+            row_values = list(row)
+            if len(row_values) < max_cols:
+                row_values += [""] * (max_cols - len(row_values))
+            self._initial_rows.append(list(row_values))
+            label = str(row_index)
+            styled_row = [
+                self._styled_cell(value, col_index)
+                for col_index, value in enumerate(row_values)
+            ]
+            self.add_row(*styled_row, label=label)
+        self.cursor_coordinate = Coordinate(0 if self.total_rows else 0, 0)
+
+    def _header_label_text(self, column_index: int, *, active: bool) -> Text:
+        label = self._header_cache[column_index] if column_index < len(self._header_cache) else ""
+        color = self._column_color(column_index)
+        text = Text(str(label), style=color)
+        if active:
+            text.stylize(self._header_active_style)
+        return text
+
+    def _styled_cell(self, value: str, column_index: int) -> Text:
+        color = self._column_color(column_index)
+        if color:
+            return Text(str(value), style=color)
+        return Text(str(value))
+
+    def _column_color(self, column_index: int) -> str:
+        if not self._column_colors:
+            return ""
+        return self._column_colors[column_index % len(self._column_colors)]
+
+    def _row_values_at(self, row_index: int) -> list[str]:
+        row_key = self._row_locations.get_key(row_index)
+        values: list[str] = []
+        for column in self.ordered_columns:
+            cell = self.get_cell(row_key, column.key)
+            if isinstance(cell, Text):
+                values.append(cell.plain)
+            else:
+                values.append(str(cell))
+        return values
+
+    def _update_dirty_state(self) -> None:
+        if self.total_rows == 0:
+            self._dirty = False
+            return
+        for index in range(len(self.rows)):
+            current = self._row_values_at(index)
+            original_index = index
+            if original_index >= len(self._initial_rows) or current != self._initial_rows[original_index]:
+                if not self._dirty:
+                    self._dirty = True
+                    app = self.app
+                    if hasattr(app, "update_tab_label"):
+                        app.update_tab_label(self)
+                return
+        if self._dirty:
+            self._dirty = False
+            app = self.app
+            if hasattr(app, "update_tab_label"):
+                app.update_tab_label(self)
+
+    def _update_header_highlight(self, column_index: int) -> None:
+        if not self._header_cache:
+            return
+        for index, column in enumerate(self.ordered_columns):
+            label = self._header_label_text(index, active=(index == column_index))
+            column.label = label
+        self.refresh()
+
+    def _notify_status(self) -> None:
+        app = self.app
+        if hasattr(app, "update_csv_status"):
+            app.update_csv_status(self)
+
+    def on_mount(self) -> None:
+        self._update_header_highlight(self.cursor_column)
+        self._notify_status()
+
+    def on_data_table_cell_highlighted(self, event: DataTable.CellHighlighted) -> None:
+        if self._editing_cell is not None and event.coordinate != self._editing_cell:
+            self._commit_edit()
+        self._update_header_highlight(event.coordinate.column)
+        self._notify_status()
+
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
+        self._notify_status()
+
+    def action_tab_next_cell(self) -> None:
+        if self.total_rows == 0:
+            return
+        self._commit_edit()
+        row, col = self.cursor_coordinate
+        next_col = col + 1
+        if next_col >= len(self.ordered_columns):
+            next_col = 0
+        self.cursor_coordinate = Coordinate(row, next_col)
+
+    def action_tab_prev_cell(self) -> None:
+        if self.total_rows == 0:
+            return
+        self._commit_edit()
+        row, col = self.cursor_coordinate
+        prev_col = col - 1
+        if prev_col < 0:
+            prev_col = len(self.ordered_columns) - 1
+        self.cursor_coordinate = Coordinate(row, prev_col)
+
+    def action_cursor_left(self) -> None:
+        self._commit_edit()
+        super().action_cursor_left()
+
+    def action_cursor_right(self) -> None:
+        self._commit_edit()
+        super().action_cursor_right()
+
+    def action_cursor_up(self) -> None:
+        self._commit_edit()
+        super().action_cursor_up()
+
+    def action_cursor_down(self) -> None:
+        self._commit_edit()
+        super().action_cursor_down()
+
+    def action_select_all(self) -> None:
+        if self.total_rows == 0:
+            return
+        self.cursor_coordinate = Coordinate(0, 0)
+        self._notify_status()
+
+    def action_select_cursor(self) -> None:
+        self._start_edit()
+
+    def action_copy(self) -> None:
+        try:
+            row, col = self.cursor_coordinate
+            if row < 0:
+                return
+            row_key = self._row_locations.get_key(row)
+            column_key = self._column_locations.get_key(col)
+            cell = self.get_cell(row_key, column_key)
+            if isinstance(cell, Text):
+                value = cell.plain
+            else:
+                value = str(cell)
+            if value:
+                pyperclip.copy(value)
+        except Exception:
+            pass
+
+    def action_cut(self) -> None:
+        try:
+            self.action_copy()
+        finally:
+            row, col = self.cursor_coordinate
+            if row < 0:
+                return
+            row_key = self._row_locations.get_key(row)
+            column_key = self._column_locations.get_key(col)
+            previous = self._cell_plain(row, col)
+            self.update_cell(row_key, column_key, self._styled_cell("", col), update_width=True)
+            self._push_undo(Coordinate(row, col), previous)
+            self._update_dirty_state()
+
+    def action_paste(self) -> None:
+        try:
+            content = pyperclip.paste()
+        except Exception:
+            return
+        if not content:
+            return
+        self._paste_block(content)
+
+    def on_key(self, event: events.Key) -> None:
+        if self.total_rows == 0:
+            return
+        if self._editing_cell is not None:
+            if event.key == "escape":
+                event.stop()
+                event.prevent_default()
+                self._cancel_edit()
+                return
+            if event.key == "enter":
+                event.stop()
+                event.prevent_default()
+                self._commit_edit()
+                return
+            if event.key == "backspace":
+                event.stop()
+                event.prevent_default()
+                self._edit_buffer = self._edit_buffer[:-1]
+                self._apply_edit_buffer()
+                return
+            if event.character is not None and len(event.character) == 1:
+                event.stop()
+                event.prevent_default()
+                self._edit_buffer += event.character
+                self._apply_edit_buffer()
+                return
+            return
+
+        if event.key == "backspace":
+            event.stop()
+            event.prevent_default()
+            self._start_edit(initial="")
+            self._commit_edit()
+            return
+        if event.character is not None and len(event.character) == 1:
+            event.stop()
+            event.prevent_default()
+            self._start_edit(initial=event.character)
+            return
+
+    def _paste_block(self, content: str) -> None:
+        rows = [line.split("\t") for line in content.splitlines()]
+        if not rows:
+            return
+        start_row, start_col = self.cursor_coordinate
+        if start_row < 0:
+            start_row = 0
+        max_rows = self.total_rows
+        max_cols = len(self.ordered_columns)
+        for r_offset, row in enumerate(rows):
+            row_index = start_row + r_offset
+            if row_index >= max_rows:
+                break
+            row_key = self._row_locations.get_key(row_index)
+            for c_offset, value in enumerate(row):
+                col_index = start_col + c_offset
+                if col_index >= max_cols:
+                    break
+                column_key = self._column_locations.get_key(col_index)
+                previous = self._cell_plain(row_index, col_index)
+                self.update_cell(
+                    row_key,
+                    column_key,
+                    self._styled_cell(value, col_index),
+                    update_width=True,
+                )
+                self._push_undo(Coordinate(row_index, col_index), previous)
+        self._update_dirty_state()
+
+    def _start_edit(self, initial: str | None = None) -> None:
+        row, col = self.cursor_coordinate
+        if row < 0:
+            return
+        row_key = self._row_locations.get_key(row)
+        column_key = self._column_locations.get_key(col)
+        cell = self.get_cell(row_key, column_key)
+        if isinstance(cell, Text):
+            original = cell.plain
+        else:
+            original = str(cell)
+        self._editing_cell = Coordinate(row, col)
+        self._edit_original = original
+        if initial is None:
+            self._edit_buffer = original
+        else:
+            self._edit_buffer = initial
+            self._apply_edit_buffer()
+
+    def _apply_edit_buffer(self) -> None:
+        if self._editing_cell is None:
+            return
+        row, col = self._editing_cell
+        row_key = self._row_locations.get_key(row)
+        column_key = self._column_locations.get_key(col)
+        self.update_cell(
+            row_key,
+            column_key,
+            self._styled_cell(self._edit_buffer, col),
+            update_width=True,
+        )
+        self._update_dirty_state()
+
+    def _commit_edit(self) -> None:
+        if self._editing_cell is None:
+            return
+        row, col = self._editing_cell
+        row_key = self._row_locations.get_key(row)
+        column_key = self._column_locations.get_key(col)
+        previous = self._edit_original
+        self.update_cell(
+            row_key,
+            column_key,
+            self._styled_cell(self._edit_buffer, col),
+            update_width=True,
+        )
+        self._editing_cell = None
+        self._push_undo(Coordinate(row, col), previous)
+        self._update_dirty_state()
+
+    def _cancel_edit(self) -> None:
+        if self._editing_cell is None:
+            return
+        row, col = self._editing_cell
+        row_key = self._row_locations.get_key(row)
+        column_key = self._column_locations.get_key(col)
+        self.update_cell(
+            row_key,
+            column_key,
+            self._styled_cell(self._edit_original, col),
+            update_width=True,
+        )
+        self._editing_cell = None
+        self._update_dirty_state()
+
+    def action_undo(self) -> None:
+        if not self._undo_stack:
+            return
+        coordinate, previous = self._undo_stack.pop()
+        row, col = coordinate
+        row_key = self._row_locations.get_key(row)
+        column_key = self._column_locations.get_key(col)
+        current = self._cell_plain(row, col)
+        self.update_cell(
+            row_key,
+            column_key,
+            self._styled_cell(previous, col),
+            update_width=True,
+        )
+        self._redo_stack.append((coordinate, current))
+        self._update_dirty_state()
+
+    def action_redo(self) -> None:
+        if not self._redo_stack:
+            return
+        coordinate, value = self._redo_stack.pop()
+        row, col = coordinate
+        row_key = self._row_locations.get_key(row)
+        column_key = self._column_locations.get_key(col)
+        current = self._cell_plain(row, col)
+        self.update_cell(
+            row_key,
+            column_key,
+            self._styled_cell(value, col),
+            update_width=True,
+        )
+        self._undo_stack.append((coordinate, current))
+        self._update_dirty_state()
+
+    def _push_undo(self, coordinate: Coordinate, previous: str) -> None:
+        current = self._cell_plain(coordinate.row, coordinate.column)
+        if current == previous:
+            return
+        self._undo_stack.append((coordinate, previous))
+        self._redo_stack.clear()
+
+    def _cell_plain(self, row: int, col: int) -> str:
+        row_key = self._row_locations.get_key(row)
+        column_key = self._column_locations.get_key(col)
+        cell = self.get_cell(row_key, column_key)
+        if isinstance(cell, Text):
+            return cell.plain
+        return str(cell)

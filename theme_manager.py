@@ -72,9 +72,21 @@ DEFAULT_THEME = {
         "number": "#bd93f9",
         "comment": "dim #6272a4",
     },
+    "csv": {
+        "column_colors": [
+            "#8be9fd",
+            "#50fa7b",
+            "#ffb86c",
+            "#bd93f9",
+            "#ff79c6",
+            "#f1fa8c",
+            "#6272a4",
+        ],
+        "header_active": "bold #f8f8f2",
+    },
 }
 
-THEME_SCOPES = ("common", "markdown", "json", "python", "shell", "env")
+THEME_SCOPES = ("common", "markdown", "json", "python", "shell", "env", "csv")
 
 MARKDOWN_ALIASES = {
     "h1": "heading1",
@@ -113,6 +125,7 @@ SCOPE_ALIASES = {
     "python": {},
     "shell": {},
     "env": ENV_ALIASES,
+    "csv": {},
 }
 
 
@@ -151,7 +164,7 @@ def _parse_style_string(style_str: str) -> Style:
     )
 
 
-def load_theme(theme_path: Path | str | None = None) -> dict[str, Style]:
+def load_theme(theme_path: Path | str | None = None) -> dict[str, Style | list[str]]:
     if theme_path is None:
         default_path = _default_theme_path()
         theme_path = default_path if default_path.exists() else None
@@ -184,17 +197,26 @@ def load_theme(theme_path: Path | str | None = None) -> dict[str, Style]:
         except (OSError, json.JSONDecodeError):
             pass
 
-    styles = {}
+    styles: dict[str, Style | list[str]] = {}
     for scope in THEME_SCOPES:
         for key, value in merged_by_scope[scope].items():
             aliases = SCOPE_ALIASES[scope]
             token_name = aliases.get(key, key)
-            styles[token_name] = _parse_style_string(value) if isinstance(value, str) else value
+            if isinstance(value, str):
+                styles[token_name] = _parse_style_string(value)
+            elif isinstance(value, list) and all(isinstance(item, str) for item in value):
+                styles[token_name] = value
+            else:
+                styles[token_name] = value
     return styles
 
 
 def build_text_area_theme(theme_path: Path | str | None = None) -> TextAreaTheme:
-    syntax_styles = load_theme(theme_path)
+    syntax_styles = {
+        key: value
+        for key, value in load_theme(theme_path).items()
+        if isinstance(value, Style)
+    }
     return TextAreaTheme(
         name="vg_notebook",
         base_style=Style(color="#f8f8f2", bgcolor="#282a36"),
@@ -206,3 +228,19 @@ def build_text_area_theme(theme_path: Path | str | None = None) -> TextAreaTheme
         bracket_matching_style=Style(bgcolor="#44475a", bold=True),
         syntax_styles=syntax_styles,
     )
+
+
+def load_csv_theme(theme_path: Path | str | None = None) -> dict[str, Style | list[str]]:
+    styles = load_theme(theme_path)
+    column_colors = styles.get("column_colors", DEFAULT_THEME["csv"]["column_colors"])
+    if not isinstance(column_colors, list) or not all(
+        isinstance(item, str) for item in column_colors
+    ):
+        column_colors = DEFAULT_THEME["csv"]["column_colors"]
+    header_active = styles.get("header_active")
+    if not isinstance(header_active, Style):
+        header_active = _parse_style_string(DEFAULT_THEME["csv"]["header_active"])
+    return {
+        "column_colors": column_colors,
+        "header_active": header_active,
+    }

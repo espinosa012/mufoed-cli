@@ -1,57 +1,40 @@
-# vg-notebook — Terminal Markdown Editor (Textual)
+# vg-notebook — agent notes
 
-## Stack
-- Python 3.10+, Textual framework, pyperclip
-- Dependencies: `textual`, `pyperclip`
+## Project shape
+- Keep module boundaries: `main.py` (app orchestration/modals/file flows), `editor.py` (`EditorTextArea` + `CsvViewer`), `theme_manager.py` (theme parsing + CSV column palette).
+- Packaging is module-based (`pyproject.toml` uses `py-modules = ["main", "editor", "theme_manager"]`), so avoid moving logic into new package paths without updating packaging.
 
-## Architecture
-Three modules — do not merge:
-- **`main.py`** — App orchestration, keybinding registration, ASCII-only DirectoryTree
-- **`editor.py`** — Custom TextArea, tab wrappers, Markdown syntax highlighter
-- **`theme_manager.py`** — Parses `theme.json` into Textual style dicts (tree-sitter tokens)
+## Run and test
+- Launch: `bash vg-notebook.sh` or `uv run main.py [path]`.
+- Test suite: `.venv/bin/python -m pytest tests/ -v`.
+- No lint/typecheck task is configured in repo.
 
-## Key Constraints (easy to get wrong)
+## Behavior that is easy to regress
+- App shortcuts are `Ctrl`-based on all OSes: `Ctrl+Q/S/W/B/N/T/A/Z/Y` and `Ctrl+1..9`.
+- `Tab` behavior is widget-specific: in `EditorTextArea` it indents with 4 spaces; in `CsvViewer` `Tab` / `Shift+Tab` moves column (wrap-around).
+- Clipboard operations are routed through `pyperclip` (editor + CSV); keep this for system clipboard behavior.
+- Opening an already-open file must focus existing tab (`_open_files` map keyed by resolved path), not create duplicates.
+- Starting with a missing file path must create the file and open it.
 
-### Tab key must insert 4 spaces
-Textual's default `Tab` behavior shifts focus. In every TextArea, `Tab` **must** insert 4 spaces instead. This is the most likely thing to break.
+## File-type flows
+- `.csv` opens in `CsvViewer` (editable cell grid, fixed header row, row/col status line, header highlight follows active data-column).
+- `.pdf` opens read-only after `pdfplumber` extraction via `page.extract_text(layout=True)`; encrypted PDFs raise user-facing modal error.
+- Other text files open in `EditorTextArea`; `.md` is forced to markdown language.
 
-### Keyboard shortcuts
-All shortcuts always use **Ctrl**, regardless of OS (even on macOS). No `cmd+` variants. Bindings list:
-- W close tab, 1-9 select tab by number, A select all, Z undo, Y redo, S save, Q quit, B toggle sidebar, N new file, T toggle focus
+## Editing assists to preserve
+- JSON mode: auto-pairs, empty-pair backspace delete, key quote -> `: ` assist, Enter can append trailing comma (including key with missing value), `{`/`[` block expansion.
+- Env mode applies to `.env`, `.env.*`, and `*.env`; Enter/Space on key-only lines can insert `=`.
+- `Ctrl+D` duplicates selection or current line.
+- `Ctrl+C` / `Ctrl+X` with no selection operates on whole current line (including trailing newline).
 
-### theme.json schema
-Maps tree-sitter token names (not arbitrary names) to Textual style strings. The actual tokens are defined in Textual's `markdown.scm` highlight query:
-```
-heading, heading.marker, bold, italic, strikethrough,
-inline_code, text.literal, link.uri, link.label,
-list.marker, punctuation.special, punctuation.delimiter,
-info_string, string.escape
-```
-Example:
-```json
-{"heading": "bold #ff79c6", "link.uri": "underline #8be9fd", "inline_code": "#f1fa8c"}
-```
-Missing or malformed `theme.json` must be handled gracefully (fallback defaults), not crash.
+## Theme schema gotchas (`theme.json`)
+- Preferred schema is scoped (`common`, `markdown`, `json`, `python`, `shell`, `env`, `csv`).
+- `csv.column_colors` is a list config value (not a syntax token); colors wrap when columns exceed list length.
+- Loader is intentionally forgiving: missing/malformed file falls back to defaults; flat legacy keys are still accepted.
 
-### Tab dirty-state tracking
-Each open tab tracks its own modified flag. Tab label shows `filename*` when dirty. Closing a dirty tab or quitting with unsaved changes must show a Save/Discard/Cancel modal — never silently lose work.
+## Dirty-state caveat
+- Dirty tab label uses `*` for both editor and CSV tabs, and closing a dirty active tab prompts save/discard.
+- Current quit path checks dirty `EditorTextArea` tabs only; dirty CSV tabs are not included in quit prompt flow (important when touching quit/save logic).
 
-### Opening files
-When a file is selected in DirectoryTree: if already open, switch to that tab; otherwise create a new tab. No duplicate tabs for the same file.
-
-### Clipboard
-Copy/cut/paste must go through `pyperclip` for system clipboard integration, not Textual's built-in clipboard only.
-
-### Focus toggle
-Provide `Ctrl+T` to toggle focus between the DirectoryTree sidebar and the active editor tab.
-
-## Running
-```bash
-bash vg-notebook.sh
-```
-or `uv run main.py [path]` where `path` can be a file (auto-open tab) or directory (sidebar root). No build step. Install deps with `pip install textual pyperclip`.
-
-## Testing
-```bash
-.venv/bin/python -m pytest tests/ -v
-```
+## Manual verification worth doing after CSV-related changes
+- Open a CSV and verify `Tab`/`Shift+Tab` column navigation, header active-column highlight, and visible column-color wraparound.

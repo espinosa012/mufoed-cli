@@ -3,18 +3,23 @@ from __future__ import annotations
 import sys
 import shutil
 from pathlib import Path
+import csv
+import io
+import json
 
 try:
     import pdfplumber
 except ImportError:  # pragma: no cover
     pdfplumber = None
 from textual.app import App, ComposeResult
+from textual import command
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, DirectoryTree, Footer, Header, Input, Static, TabbedContent, TabPane
+from rich.text import Text
 
-from editor import EditorTextArea
+from editor import CsvViewer, EditorTextArea
 
 
 class AsciiDirectoryTree(DirectoryTree):
@@ -222,6 +227,88 @@ class InfoModal(ModalScreen):
             self.app.pop_screen()
 
 
+class SettingsModal(ModalScreen):
+    CSS = """
+    Screen {
+        align: center middle;
+    }
+    #settings-modal {
+        width: 60;
+        max-width: 95%;
+        height: auto;
+        padding: 1 2;
+        border: round $panel;
+        background: $surface;
+    }
+    #settings-title {
+        margin-bottom: 1;
+    }
+    #settings-fields {
+        height: auto;
+    }
+    #csv-delimiter {
+        width: 10;
+    }
+    #settings-actions {
+        height: auto;
+        margin-top: 1;
+    }
+    #settings-actions Button {
+        width: 1fr;
+        margin-right: 1;
+    }
+    """
+
+    def __init__(self, delimiter: str, callback):
+        super().__init__()
+        self._delimiter = delimiter
+        self._callback = callback
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="settings-modal"):
+            yield Static("Settings", id="settings-title")
+            with Vertical(id="settings-fields"):
+                yield Static("CSV delimiter:")
+                yield Input(value=self._delimiter, id="csv-delimiter")
+            with Horizontal(id="settings-actions"):
+                yield Button("Save", id="save-settings", variant="default")
+                yield Button("Cancel", id="cancel-settings", variant="default")
+
+    def on_mount(self) -> None:
+        self.query_one("#csv-delimiter", Input).focus()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "save-settings":
+            raw = self.query_one("#csv-delimiter", Input).value
+            self._callback(raw)
+            return
+        self.app.pop_screen()
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        event.stop()
+        raw = self.query_one("#csv-delimiter", Input).value
+        self._callback(raw)
+
+    def on_key(self, event) -> None:
+        if event.key == "escape":
+            event.stop()
+            event.prevent_default()
+            self.app.pop_screen()
+
+
+class SettingsCommandProvider(command.Provider):
+    async def search(self, query: str) -> command.Hits:
+        matcher = self.matcher(query)
+        name = "settings"
+        if (match := matcher.match(name)) > 0:
+            yield command.Hit(match, matcher.highlight(name), self._open_settings, help="Open settings")
+
+    def _open_settings(self) -> None:
+        app = self.screen.app
+        if hasattr(app, "action_open_settings"):
+            app.action_open_settings()
+
+
 class VgNotebookApp(App):
     CSS = """
     #sidebar {
@@ -254,6 +341,13 @@ class VgNotebookApp(App):
     #save-actions {
         height: auto;
     }
+    #status-bar {
+        dock: bottom;
+        height: 1;
+        padding: 0 1;
+        color: $text;
+        background: $surface;
+    }
     """
 
     BINDINGS = [
@@ -263,14 +357,22 @@ class VgNotebookApp(App):
         Binding("ctrl+b", "toggle_sidebar", "Toggle Sidebar", show=True, key_display="Ctrl+B"),
         Binding("ctrl+n", "new_file", "New File", show=True, key_display="Ctrl+N"),
         Binding("ctrl+t", "toggle_focus", "Toggle Focus", show=True, key_display="Ctrl+T"),
+        Binding("ctrl+p", "open_command_palette", "Command Palette", show=False, priority=True),
         Binding("ctrl+a", "select_all", "Select All", show=True, key_display="Ctrl+A"),
         Binding("ctrl+z", "undo", "Undo", show=True, key_display="Ctrl+Z"),
         Binding("ctrl+y", "redo", "Redo", show=True, key_display="Ctrl+Y"),
     ]
     for i in range(1, 10):
         BINDINGS.append(
-            Binding(f"ctrl+{i}", f"select_tab_{i}", f"Tab {i}", show=False)
+            Binding(
+                f"ctrl+{i}",
+                f"select_tab_{i}",
+                f"Tab {i}",
+                show=False,
+                priority=True,
+            )
         )
+    COMMANDS = [SettingsCommandProvider]
     def __init__(self, **kwargs):
         start_path = kwargs.pop("start_path", None)
         super().__init__(**kwargs)
@@ -280,6 +382,9 @@ class VgNotebookApp(App):
         self._tab_counter = 1
         self._root_dir = Path.cwd()
         self._startup_file: Path | None = None
+        self._config_path = Path("config.json").resolve()
+        self._config = self._load_config()
+        self._csv_delimiter = self._config["csv"]["delimiter"]
         if start_path is not None:
             resolved = Path(start_path).expanduser().resolve()
             if resolved.is_dir():
@@ -293,12 +398,28 @@ class VgNotebookApp(App):
         with Horizontal():
             yield AsciiDirectoryTree(self._root_dir, id="sidebar")
             yield TabbedContent(id="main-tabs")
+        yield Static("", id="status-bar")
         yield Footer()
 
     def on_mount(self) -> None:
         self.dark = True
         if self._startup_file is not None:
             self.call_later(self._open_startup_file)
+        self._update_status_for_content(self._current_content())
+
+    def action_open_command_palette(self) -> None:
+        self.push_screen(command.CommandPalette())
+
+    def action_open_settings(self) -> None:
+        def callback(raw: str) -> None:
+            delimiter = raw.strip()
+            if len(delimiter) != 1:
+                self.notify("CSV delimiter must be a single character", severity="warning")
+                return
+            self._apply_csv_delimiter(delimiter)
+            self.pop_screen()
+
+        self.push_screen(SettingsModal(self._csv_delimiter, callback))
 
     def _open_startup_file(self) -> None:
         if self._startup_file is None:
@@ -313,31 +434,34 @@ class VgNotebookApp(App):
         self._open_file_in_tab(self._startup_file)
 
     def _current_editor(self) -> EditorTextArea | None:
-        tabs = self.query_one("#main-tabs", TabbedContent)
-        pane = tabs.active_pane
+        content = self._current_content()
+        return content if isinstance(content, EditorTextArea) else None
+
+    def _current_content(self):
+        pane = self._current_tab_pane()
         if pane is None:
             return None
-        try:
-            return pane.query_one(EditorTextArea)
-        except Exception:
-            return None
+        return getattr(pane, "_vg_editor", None)
+
+    def on_tabbed_content_cleared(self, event: TabbedContent.Cleared) -> None:
+        self._clear_csv_status()
 
     def _current_tab_pane(self) -> TabPane | None:
         tabs = self.query_one("#main-tabs", TabbedContent)
         active = tabs.active
-        if active is None:
+        if not active:
             return None
         pane = tabs.get_pane(active)
         return pane
 
-    def update_tab_label(self, editor: EditorTextArea) -> None:
-        if editor.file_path is None:
+    def update_tab_label(self, editor) -> None:
+        if getattr(editor, "file_path", None) is None:
             return
         tabs = self.query_one("#main-tabs", TabbedContent)
         pane = self._find_pane_for_editor(editor)
         if pane is not None:
             name = editor.file_path.name
-            suffix = "*" if editor.dirty else ""
+            suffix = "*" if getattr(editor, "dirty", False) else ""
             tab_id = pane.id
             try:
                 tab_widget = tabs.get_tab(tab_id)
@@ -345,11 +469,11 @@ class VgNotebookApp(App):
             except Exception:
                 pass
 
-    def _find_pane_for_editor(self, editor: EditorTextArea) -> TabPane | None:
+    def _find_pane_for_editor(self, editor) -> TabPane | None:
         tabs = self.query_one("#main-tabs", TabbedContent)
         for pane in tabs.query(TabPane):
             try:
-                ed = pane.query_one(EditorTextArea)
+                ed = getattr(pane, "_vg_editor", None)
                 if ed is editor:
                     return pane
             except Exception:
@@ -369,8 +493,13 @@ class VgNotebookApp(App):
             tabs.show_tab(pane_id)
             editor_pane = tabs.get_pane(pane_id)
             if editor_pane:
-                ed = editor_pane.query_one(EditorTextArea)
-                ed.focus()
+                ed = getattr(editor_pane, "_vg_editor", None)
+                if ed is not None:
+                    ed.focus()
+                    if isinstance(ed, CsvViewer):
+                        self.update_csv_status(ed)
+                    else:
+                        self._clear_csv_status()
             return
 
         tabs = self.query_one("#main-tabs", TabbedContent)
@@ -393,8 +522,12 @@ class VgNotebookApp(App):
         if ext == ".md":
             lang = "markdown"
 
-        editor = EditorTextArea(text, file_path=file_path, language=lang)
-        editor.read_only = read_only
+        if ext == ".csv":
+            csv_rows = self._parse_csv(text, self._csv_delimiter)
+            editor = CsvViewer(csv_rows, file_path=file_path, delimiter=self._csv_delimiter)
+        else:
+            editor = EditorTextArea(text, file_path=file_path, language=lang)
+            editor.read_only = read_only
         pane_id = f"tab-{self._tab_counter}"
         self._tab_counter += 1
         pane = TabPane(f"{file_path.name}", id=pane_id)
@@ -406,20 +539,31 @@ class VgNotebookApp(App):
             tabs.show_tab(pane_id)
             editor.focus()
             self._open_files[file_path] = pane_id
+            if isinstance(editor, CsvViewer):
+                self.update_csv_status(editor)
+            else:
+                self._clear_csv_status()
 
         self.run_worker(_add_and_focus())
 
     def action_save_file(self) -> None:
-        editor = self._current_editor()
-        if editor is None:
+        content = self._current_content()
+        if content is None:
             return
-        if editor.read_only:
-            self.notify("This file is read-only", severity="warning")
-            return
-        if editor.file_path is None:
-            self._prompt_filename_and_save(editor)
-            return
-        self._save_editor_to_disk(editor, editor.file_path)
+        if isinstance(content, CsvViewer):
+            if content.file_path is None:
+                self._prompt_filename_and_save(content)
+                return
+            self._save_csv_to_disk(content, content.file_path)
+        else:
+            editor = content
+            if editor.read_only:
+                self.notify("This file is read-only", severity="warning")
+                return
+            if editor.file_path is None:
+                self._prompt_filename_and_save(editor)
+                return
+            self._save_editor_to_disk(editor, editor.file_path)
 
     def _extract_pdf_text(self, file_path: Path) -> str:
         if pdfplumber is None:
@@ -447,12 +591,19 @@ class VgNotebookApp(App):
             return False
         return bool(getattr(doc, "is_encrypted", False))
 
+    def _parse_csv(self, text: str, delimiter: str) -> list[list[str]]:
+        reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+        rows = [list(row) for row in reader]
+        if not rows:
+            return [[""]]
+        return rows
+
     def action_close_tab(self) -> None:
-        editor = self._current_editor()
-        if editor is None:
+        content = self._current_content()
+        if content is None:
             return
-        if editor.dirty:
-            self._show_dirty_modal(editor, "close")
+        if getattr(content, "dirty", False):
+            self._show_dirty_modal(content, "close")
         else:
             self._remove_current_tab()
 
@@ -461,8 +612,8 @@ class VgNotebookApp(App):
         tabs = self.query_one("#main-tabs", TabbedContent)
         for pane in tabs.query(TabPane):
             try:
-                ed = pane.query_one(EditorTextArea)
-                if ed.dirty:
+                ed = getattr(pane, "_vg_editor", None)
+                if ed is not None and getattr(ed, "dirty", False):
                     dirty_editors.append(ed)
             except Exception:
                 pass
@@ -472,7 +623,7 @@ class VgNotebookApp(App):
         else:
             self.exit()
 
-    def _show_dirty_modal(self, editor: EditorTextArea, context: str) -> None:
+    def _show_dirty_modal(self, editor, context: str) -> None:
         fname = editor.file_path.name if editor.file_path else "untitled"
 
         def callback(result: str):
@@ -487,7 +638,10 @@ class VgNotebookApp(App):
                 if editor.file_path is None:
                     self._prompt_filename_and_save(editor, after_save=after_save)
                     return
-                after_save(self._save_editor_to_disk(editor, editor.file_path))
+                if isinstance(editor, CsvViewer):
+                    after_save(self._save_csv_to_disk(editor, editor.file_path))
+                else:
+                    after_save(self._save_editor_to_disk(editor, editor.file_path))
             elif result == "discard":
                 editor.dirty = False
                 self._remove_current_tab()
@@ -500,9 +654,9 @@ class VgNotebookApp(App):
 
     def _remove_current_tab(self) -> None:
         tabs = self.query_one("#main-tabs", TabbedContent)
-        editor = self._current_editor()
-        if editor and editor.file_path:
-            self._open_files.pop(editor.file_path, None)
+        content = self._current_content()
+        if content and getattr(content, "file_path", None):
+            self._open_files.pop(content.file_path, None)
         active = tabs.active
         if active:
             async def _remove():
@@ -510,6 +664,7 @@ class VgNotebookApp(App):
                 remaining = [pane for pane in tabs.query(TabPane) if pane.id]
                 if not remaining:
                     self.query_one("#sidebar", AsciiDirectoryTree).focus()
+                    self._clear_csv_status()
             self.run_worker(_remove())
 
     def action_toggle_sidebar(self) -> None:
@@ -523,19 +678,19 @@ class VgNotebookApp(App):
             sidebar.display = False
 
     def action_select_all(self) -> None:
-        editor = self._current_editor()
-        if editor:
-            editor.action_select_all()
+        content = self._current_content()
+        if content and hasattr(content, "action_select_all"):
+            content.action_select_all()
 
     def action_undo(self) -> None:
-        editor = self._current_editor()
-        if editor:
-            editor.action_undo()
+        content = self._current_content()
+        if content and hasattr(content, "action_undo"):
+            content.action_undo()
 
     def action_redo(self) -> None:
-        editor = self._current_editor()
-        if editor:
-            editor.action_redo()
+        content = self._current_content()
+        if content and hasattr(content, "action_redo"):
+            content.action_redo()
 
     def action_new_file(self) -> None:
         tabs = self.query_one("#main-tabs", TabbedContent)
@@ -547,6 +702,7 @@ class VgNotebookApp(App):
         editor = EditorTextArea("", file_path=None, language=None)
         editor.untitled_name = untitled_name
         pane = TabPane(untitled_name, id=pane_id)
+        pane._vg_editor = editor
 
         async def _add_and_focus():
             await tabs.add_pane(pane)
@@ -557,7 +713,7 @@ class VgNotebookApp(App):
         self.run_worker(_add_and_focus())
 
     def action_toggle_focus(self) -> None:
-        editor = self._current_editor()
+        editor = self._current_content()
         sidebar = self.query_one("#sidebar", AsciiDirectoryTree)
         if sidebar.has_focus:
             if editor:
@@ -618,11 +774,70 @@ class VgNotebookApp(App):
     def action_select_tab_9(self) -> None:
         self._select_tab_by_index(8)
 
+    def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
+        content = getattr(event.pane, "_vg_editor", None)
+        self._update_status_for_content(content)
+        if content is not None:
+            content.focus()
+
+    def _update_status_for_content(self, content) -> None:
+        if isinstance(content, CsvViewer):
+            self.update_csv_status(content)
+        else:
+            self._clear_csv_status()
+
+    def update_csv_status(self, viewer: CsvViewer) -> None:
+        try:
+            status = self.query_one("#status-bar", Static)
+        except Exception:
+            return
+        if viewer.total_rows == 0:
+            status.update("Rows: 0 | Row: 0")
+            return
+        row = viewer.cursor_row
+        display_row = max(row + 1, 1)
+        info = Text(f"Rows: {viewer.total_rows} | Row: {display_row}")
+        preview = self._csv_row_preview(viewer)
+        if preview:
+            info.append(" | ")
+            info.append(preview)
+        status.update(info)
+
+    def _clear_csv_status(self) -> None:
+        try:
+            status = self.query_one("#status-bar", Static)
+        except Exception:
+            return
+        status.update("")
+
+    def _csv_row_preview(self, viewer: CsvViewer) -> Text | None:
+        if viewer.total_rows == 0:
+            return None
+        row_index = viewer.cursor_row
+        col_index = viewer.cursor_column
+        values = viewer._row_values_at(row_index)
+        delimiter = viewer.delimiter
+        preview = Text()
+        for idx, value in enumerate(values):
+            if idx > 0:
+                preview.append(delimiter)
+            start = len(preview)
+            preview.append(value)
+            end = len(preview)
+            if idx == col_index and end > start:
+                preview.stylize("reverse", start, end)
+        return preview
+
     def _select_tab_by_index(self, index: int) -> None:
         tabs = self.query_one("#main-tabs", TabbedContent)
         pane_ids = [pane.id for pane in tabs.query(TabPane) if pane.id]
         if index < len(pane_ids):
             tabs.show_tab(pane_ids[index])
+            pane = tabs.get_pane(pane_ids[index])
+            if pane is not None:
+                content = getattr(pane, "_vg_editor", None)
+                if content is not None:
+                    content.focus()
 
     def _resolve_new_file_path(self, raw_name: str) -> Path | None:
         cleaned = Path(raw_name.strip()).name
@@ -646,6 +861,7 @@ class VgNotebookApp(App):
         return fragment
 
     def _save_editor_to_disk(self, editor: EditorTextArea, file_path: Path) -> bool:
+        existed = file_path.exists()
         try:
             file_path.write_text(editor.text, encoding="utf-8")
         except OSError as e:
@@ -655,10 +871,77 @@ class VgNotebookApp(App):
         editor.file_path = file_path
         editor.set_language_for_path(file_path)
         editor.mark_saved()
+        if not existed and file_path.parent == self._root_dir:
+            self._refresh_sidebar()
         self.notify(f"Saved {file_path.name}")
         return True
 
-    def _prompt_filename_and_save(self, editor: EditorTextArea, after_save=None) -> None:
+    def _save_csv_to_disk(self, viewer: CsvViewer, file_path: Path) -> bool:
+        existed = file_path.exists()
+        try:
+            buffer = io.StringIO()
+            writer = csv.writer(buffer, delimiter=viewer.delimiter)
+            writer.writerow(viewer._header_cache)
+            for row_index in range(len(viewer.rows)):
+                writer.writerow(viewer._row_values_at(row_index))
+            file_path.write_text(buffer.getvalue().rstrip("\n"), encoding="utf-8")
+        except OSError as e:
+            self.notify(f"Save failed: {e}", severity="error")
+            return False
+
+        viewer.file_path = file_path
+        viewer.mark_saved()
+        if not existed and file_path.parent == self._root_dir:
+            self._refresh_sidebar()
+        self.notify(f"Saved {file_path.name}")
+        return True
+
+    def _refresh_sidebar(self) -> None:
+        sidebar = self.query_one("#sidebar", AsciiDirectoryTree)
+
+        async def _reload_tree() -> None:
+            await sidebar.reload()
+
+        self.run_worker(_reload_tree())
+
+    def _load_config(self) -> dict:
+        default = {"csv": {"delimiter": ","}}
+        if not self._config_path.exists():
+            return default
+        try:
+            raw = json.loads(self._config_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return default
+        if not isinstance(raw, dict):
+            return default
+        csv_section = raw.get("csv")
+        delimiter = default["csv"]["delimiter"]
+        if isinstance(csv_section, dict):
+            configured = csv_section.get("delimiter")
+            if isinstance(configured, str) and len(configured) == 1:
+                delimiter = configured
+        return {"csv": {"delimiter": delimiter}}
+
+    def _save_config(self) -> None:
+        data = {"csv": {"delimiter": self._csv_delimiter}}
+        try:
+            self._config_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        except OSError:
+            self.notify("Failed to save config", severity="warning")
+
+    def _apply_csv_delimiter(self, delimiter: str) -> None:
+        self._csv_delimiter = delimiter
+        self._save_config()
+        tabs = self.query_one("#main-tabs", TabbedContent)
+        for pane in tabs.query(TabPane):
+            viewer = getattr(pane, "_vg_editor", None)
+            if isinstance(viewer, CsvViewer):
+                viewer.set_delimiter(delimiter)
+        content = self._current_content()
+        if isinstance(content, CsvViewer):
+            self.update_csv_status(content)
+
+    def _prompt_filename_and_save(self, editor, after_save=None) -> None:
         default_name = getattr(editor, "untitled_name", "untitled")
 
         def callback(raw_name: str | None) -> None:
@@ -668,7 +951,10 @@ class VgNotebookApp(App):
             if file_path is None:
                 self.notify("Filename is required", severity="warning")
                 return
-            success = self._save_editor_to_disk(editor, file_path)
+            if isinstance(editor, CsvViewer):
+                success = self._save_csv_to_disk(editor, file_path)
+            else:
+                success = self._save_editor_to_disk(editor, file_path)
             if success and after_save is not None:
                 after_save(True)
 

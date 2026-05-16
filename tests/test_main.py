@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from editor import EditorTextArea
-from main import SaveDiscardCancelModal, VgNotebookApp
+from main import FilenamePromptModal, SaveDiscardCancelModal, SettingsModal, VgNotebookApp
 from textual.widgets import TabbedContent
 
 
@@ -118,6 +118,83 @@ class TestAppInit:
         app = VgNotebookApp(start_path=file_path)
         assert app._root_dir == tmp_path.resolve()
         assert app._startup_file == file_path.resolve()
+
+    @pytest.mark.asyncio
+    async def test_new_file_save_and_close_uses_current_editor(self):
+        app = VgNotebookApp()
+        async with app.run_test() as pilot:
+            app.action_new_file()
+            await pilot.pause()
+
+            editor = app._current_content()
+            assert isinstance(editor, EditorTextArea)
+            editor.text = "hello"
+            editor.dirty = True
+
+            app.action_save_file()
+            await pilot.pause()
+            assert isinstance(app.screen, FilenamePromptModal)
+            app.pop_screen()
+
+            app.action_close_tab()
+            await pilot.pause()
+            assert isinstance(app.screen, SaveDiscardCancelModal)
+
+    @pytest.mark.asyncio
+    async def test_ctrl_number_selects_tab(self, tmp_path):
+        file_a = tmp_path / "a.md"
+        file_b = tmp_path / "b.md"
+        file_c = tmp_path / "c.md"
+        file_a.write_text("a", encoding="utf-8")
+        file_b.write_text("b", encoding="utf-8")
+        file_c.write_text("c", encoding="utf-8")
+
+        app = VgNotebookApp(start_path=tmp_path)
+        async with app.run_test() as pilot:
+            app._open_file_in_tab(file_a)
+            await pilot.pause()
+            app._open_file_in_tab(file_b)
+            await pilot.pause()
+            app._open_file_in_tab(file_c)
+            await pilot.pause()
+
+            tabs = app.query_one("#main-tabs", TabbedContent)
+            assert tabs.active_pane is not None
+
+            app.action_select_tab_1()
+            await pilot.pause()
+            active_1 = tabs.active_pane
+            assert active_1 is not None
+            content_1 = getattr(active_1, "_vg_editor", None)
+            assert content_1 is not None
+            assert content_1.file_path.name == "a.md"
+
+            app.action_select_tab_2()
+            await pilot.pause()
+            active_2 = tabs.active_pane
+            assert active_2 is not None
+            content_2 = getattr(active_2, "_vg_editor", None)
+            assert content_2 is not None
+            assert content_2.file_path.name == "b.md"
+
+            app.action_select_tab_3()
+            await pilot.pause()
+            active_3 = tabs.active_pane
+            assert active_3 is not None
+            content_3 = getattr(active_3, "_vg_editor", None)
+            assert content_3 is not None
+            assert content_3.file_path.name == "c.md"
+
+    @pytest.mark.asyncio
+    async def test_settings_modal_saves_csv_delimiter(self, tmp_path):
+        app = VgNotebookApp(start_path=tmp_path)
+        async with app.run_test() as pilot:
+            app.action_open_settings()
+            await pilot.pause()
+            assert isinstance(app.screen, SettingsModal)
+            app.screen._callback(";")
+            await pilot.pause()
+            assert app._csv_delimiter == ";"
 
     @pytest.mark.asyncio
     async def test_open_startup_file_creates_missing_file(self, tmp_path):

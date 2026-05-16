@@ -84,6 +84,7 @@ class TestLoadTheme:
         combined.update(DEFAULT_THEME["python"])
         combined.update(DEFAULT_THEME["shell"])
         combined.update(DEFAULT_THEME["env"])
+        combined.update(DEFAULT_THEME["csv"])
         return len(combined)
 
     def test_default_theme_no_file(self):
@@ -164,6 +165,7 @@ class TestLoadTheme:
         combined.update(DEFAULT_THEME["python"])
         combined.update(DEFAULT_THEME["shell"])
         combined.update(DEFAULT_THEME["env"])
+        combined.update(DEFAULT_THEME["csv"])
         for key in combined:
             assert key in styles, f"Missing key: {key}"
 
@@ -182,6 +184,11 @@ class TestLoadTheme:
         ]
         for token in ts_tokens:
             assert token in styles, f"Missing tree-sitter token: {token}"
+
+    def test_csv_palette_present(self):
+        styles = load_theme(None)
+        assert isinstance(styles.get("column_colors"), list)
+        assert styles.get("header_active") is not None
 
 
 class TestBuildTextAreaTheme:
