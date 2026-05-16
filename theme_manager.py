@@ -82,7 +82,7 @@ DEFAULT_THEME = {
             "#f1fa8c",
             "#6272a4",
         ],
-        "header_active": "bold #f8f8f2",
+        "header_active": "bold underline #282a36 on #f1fa8c",
     },
 }
 

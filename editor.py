@@ -828,6 +828,7 @@ class CsvViewer(DataTable):
         self._column_colors = self._csv_theme["column_colors"]
         self._header_active_style = self._csv_theme["header_active"]
         self._header_cache: list[str] = []
+        self._active_column: int | None = None
         self._editing_cell: Coordinate | None = None
         self._edit_buffer = ""
         self._edit_original = ""
@@ -938,9 +939,18 @@ class CsvViewer(DataTable):
     def _update_header_highlight(self, column_index: int) -> None:
         if not self._header_cache:
             return
-        for index, column in enumerate(self.ordered_columns):
-            label = self._header_label_text(index, active=(index == column_index))
-            column.label = label
+        if self._active_column == column_index:
+            return
+        previous = self._active_column
+        self._active_column = column_index
+        if previous is not None and 0 <= previous < len(self.ordered_columns):
+            self.ordered_columns[previous].label = self._header_label_text(previous, active=False)
+            self.refresh_column(previous)
+        if 0 <= column_index < len(self.ordered_columns):
+            self.ordered_columns[column_index].label = self._header_label_text(column_index, active=True)
+            self.refresh_column(column_index)
+        self._cell_render_cache.clear()
+        self._update_count += 1
         self.refresh()
 
     def _notify_status(self) -> None:
@@ -961,6 +971,12 @@ class CsvViewer(DataTable):
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
         self._notify_status()
 
+    def watch_cursor_coordinate(self, old: Coordinate, new: Coordinate) -> None:
+        super().watch_cursor_coordinate(old, new)
+        if old.column != new.column:
+            self._update_header_highlight(new.column)
+        self._notify_status()
+
     def action_tab_next_cell(self) -> None:
         if self.total_rows == 0:
             return
@@ -970,6 +986,7 @@ class CsvViewer(DataTable):
         if next_col >= len(self.ordered_columns):
             next_col = 0
         self.cursor_coordinate = Coordinate(row, next_col)
+        self._update_header_highlight(self.cursor_column)
 
     def action_tab_prev_cell(self) -> None:
         if self.total_rows == 0:
@@ -980,22 +997,27 @@ class CsvViewer(DataTable):
         if prev_col < 0:
             prev_col = len(self.ordered_columns) - 1
         self.cursor_coordinate = Coordinate(row, prev_col)
+        self._update_header_highlight(self.cursor_column)
 
     def action_cursor_left(self) -> None:
         self._commit_edit()
         super().action_cursor_left()
+        self._update_header_highlight(self.cursor_column)
 
     def action_cursor_right(self) -> None:
         self._commit_edit()
         super().action_cursor_right()
+        self._update_header_highlight(self.cursor_column)
 
     def action_cursor_up(self) -> None:
         self._commit_edit()
         super().action_cursor_up()
+        self._update_header_highlight(self.cursor_column)
 
     def action_cursor_down(self) -> None:
         self._commit_edit()
         super().action_cursor_down()
+        self._update_header_highlight(self.cursor_column)
 
     def action_select_all(self) -> None:
         if self.total_rows == 0:
@@ -1072,6 +1094,20 @@ class CsvViewer(DataTable):
                 self._edit_buffer += event.character
                 self._apply_edit_buffer()
                 return
+            return
+
+        if event.key == "delete":
+            event.stop()
+            event.prevent_default()
+            row, col = self.cursor_coordinate
+            if row < 0:
+                return
+            row_key = self._row_locations.get_key(row)
+            column_key = self._column_locations.get_key(col)
+            previous = self._cell_plain(row, col)
+            self.update_cell(row_key, column_key, self._styled_cell("", col), update_width=True)
+            self._push_undo(Coordinate(row, col), previous)
+            self._update_dirty_state()
             return
 
         if event.key == "backspace":
