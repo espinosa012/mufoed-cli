@@ -39,5 +39,25 @@
         "boolean": "#50fa7b",
         "punctuation.bracket": "#f8f8f2",
         "punctuation.delimiter": "#6272a4"
+    },
+    "python": {
+        "keyword": "#ff79c6",
+        "function": "#50fa7b",
+        "string": "#f1fa8c",
+        "number": "#bd93f9",
+        "comment": "dim #6272a4"
+    },
+    "shell": {
+        "keyword": "#ff79c6",
+        "function": "#50fa7b",
+        "string": "#f1fa8c",
+        "number": "#bd93f9",
+        "comment": "dim #6272a4"
+    },
+    "env": {
+        "env.key": "bold #8be9fd",
+        "string": "#f1fa8c",
+        "number": "#bd93f9",
+        "comment": "dim #6272a4"
     }
 }

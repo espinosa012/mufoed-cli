@@ -51,6 +51,10 @@ class TestEditorTextAreaInit:
     def test_language_detection_sql(self):
         assert EditorTextArea("", file_path=Path("query.sql")).language == "sql"
 
+    def test_language_detection_env(self):
+        assert EditorTextArea("", file_path=Path(".env")).language == "env"
+        assert EditorTextArea("", file_path=Path(".env.local")).language == "env"
+
     def test_language_detection_unknown(self):
         assert EditorTextArea("", file_path=Path("Makefile")).language is None
 
@@ -81,6 +85,18 @@ class TestEditorTextAreaInit:
         assert editor.language is None
         editor.set_language_for_path(Path("script.py"))
         assert editor.language == "python"
+
+    def test_set_language_for_saved_env_file(self):
+        editor = EditorTextArea("A=1", file_path=None, language=None)
+        assert editor.language is None
+        editor.set_language_for_path(Path(".env"))
+        assert editor.language == "env"
+
+    def test_env_filename_detection_helper(self):
+        assert EditorTextArea._is_env_filename(".env") is True
+        assert EditorTextArea._is_env_filename(".env.prod") is True
+        assert EditorTextArea._is_env_filename("env") is False
+        assert EditorTextArea._is_env_filename("notes.env") is False
 
 
 class TestEditorDirtyState:
@@ -218,3 +234,42 @@ class TestAutoClosePairs:
         editor = EditorTextArea("()")
         assert editor._should_delete_empty_pair_on_backspace("()", 0) is False
         assert editor._should_delete_empty_pair_on_backspace("()", 2) is False
+
+
+class TestJsonEditingAssist:
+    def test_json_key_closing_quote_detected(self):
+        editor = EditorTextArea('{"name"', language="json")
+        line = '  "name"'
+        assert editor._is_json_key_closing_quote(line, line.index('"', 3)) is True
+
+    def test_json_key_closing_quote_not_detected_for_value(self):
+        editor = EditorTextArea('{"name": "john"}', language="json")
+        line = '  "name": "john"'
+        assert editor._is_json_key_closing_quote(line, line.rfind('"')) is False
+
+    def test_insert_json_colon_after_key(self):
+        editor = EditorTextArea('"name"', language="json")
+        editor.cursor_location = (0, 6)
+        editor._insert_json_colon_after_key(0, 6)
+        assert editor.text == '"name": '
+
+    def test_insert_json_colon_does_not_duplicate(self):
+        editor = EditorTextArea('"name": ', language="json")
+        editor.cursor_location = (0, 6)
+        editor._insert_json_colon_after_key(0, 6)
+        assert editor.text == '"name": '
+
+    def test_json_comma_on_enter_detected(self):
+        editor = EditorTextArea('"name": "john"', language="json")
+        line = '  "name": "john"'
+        assert editor._should_insert_json_comma_on_enter(line, len(line)) is True
+
+    def test_json_comma_on_enter_not_added_for_existing_comma(self):
+        editor = EditorTextArea('"name": "john",', language="json")
+        line = '  "name": "john",'
+        assert editor._should_insert_json_comma_on_enter(line, len(line)) is False
+
+    def test_json_comma_on_enter_not_added_for_brace(self):
+        editor = EditorTextArea('{', language="json")
+        line = "  {"
+        assert editor._should_insert_json_comma_on_enter(line, len(line)) is False

@@ -62,6 +62,17 @@ class EditorTextArea(TextArea):
 [(backslash_escape)] @string.escape
 """
 
+    ENV_HIGHLIGHT_QUERY = """
+(comment) @comment
+
+(variable_assignment
+  (variable_name) @env.key)
+
+(number) @number
+(string) @string
+(raw_string) @string
+"""
+
     BINDINGS = [
         *TextArea.BINDINGS,
         Binding("ctrl+a", "select_all", show=False, priority=True),
@@ -99,7 +110,10 @@ class EditorTextArea(TextArea):
     ):
         if language is None and file_path is not None:
             language = self._detect_language_for_path(file_path)
-        super().__init__(text, language=language, id=id, classes=classes)
+        env_mode = language == "env"
+        init_language = "bash" if env_mode else language
+
+        super().__init__(text, language=init_language, id=id, classes=classes)
         self.cursor_blink = False
         self.tab_behavior = "indent"
         self.indent_type = "spaces"
@@ -107,6 +121,7 @@ class EditorTextArea(TextArea):
         self._dirty = False
         self._initial_text = text
         self._markdown_query_registered = False
+        self._env_query_registered = False
 
         vg_theme = build_text_area_theme()
         self.register_theme(vg_theme)
@@ -114,6 +129,9 @@ class EditorTextArea(TextArea):
 
         if self.language == "markdown":
             self._ensure_markdown_query_registered()
+        if env_mode:
+            self._ensure_env_query_registered()
+            self.language = "env"
 
     def _on_mount(self) -> None:
         self._initial_text = self.text
@@ -199,6 +217,21 @@ class EditorTextArea(TextArea):
         if typed_char is None and len(event.key) == 1:
             typed_char = event.key
 
+        if self.language == "json" and typed_char == '"':
+            start, end = self.selection
+            if start == end:
+                row, col = self.cursor_location
+                line = self.document.get_line(row)
+                if col < len(line) and line[col] == '"':
+                    event.stop()
+                    event.prevent_default()
+                    should_insert_colon = self._is_json_key_closing_quote(line, col)
+                    self.action_cursor_right()
+                    if should_insert_colon:
+                        current_row, current_col = self.cursor_location
+                        self._insert_json_colon_after_key(current_row, current_col)
+                    return
+
         if typed_char in self.AUTO_CLOSE_PAIRS:
             start, end = self.selection
             if start == end:
@@ -219,6 +252,21 @@ class EditorTextArea(TextArea):
             if start == end:
                 row, _ = self.cursor_location
                 line = self.document.get_line(row)
+
+                if self.language == "json":
+                    row, col = self.cursor_location
+                    if self._should_insert_json_comma_on_enter(line, col):
+                        event.stop()
+                        event.prevent_default()
+                        indent_match = re.match(r"^\s*", line)
+                        indent = indent_match.group(0) if indent_match else ""
+                        self.replace(
+                            ",\n" + indent,
+                            start,
+                            end,
+                            maintain_selection_offset=False,
+                        )
+                        return
 
                 if self._is_empty_list_item_line(line):
                     event.stop()
@@ -273,8 +321,61 @@ class EditorTextArea(TextArea):
         expected_closing = self.AUTO_CLOSE_PAIRS.get(opening)
         return expected_closing == closing
 
+    def _is_json_key_closing_quote(self, line: str, col: int) -> bool:
+        if col < 0 or col >= len(line) or line[col] != '"':
+            return False
+
+        opening = line.rfind('"', 0, col)
+        if opening < 0:
+            return False
+
+        before_opening = line[:opening].strip()
+        if before_opening not in {"", ","}:
+            return False
+
+        between = line[opening + 1 : col]
+        if '"' in between:
+            return False
+
+        after_closing = line[col + 1 :]
+        if ":" in after_closing:
+            return False
+
+        return True
+
+    def _insert_json_colon_after_key(self, row: int, col: int) -> None:
+        line = self.document.get_line(row)
+        if col > len(line):
+            return
+
+        rest = line[col:]
+        if re.match(r"^\s*:", rest):
+            return
+
+        self.replace(
+            ": ",
+            (row, col),
+            (row, col),
+            maintain_selection_offset=False,
+        )
+
+    def _should_insert_json_comma_on_enter(self, line: str, col: int) -> bool:
+        if col != len(line):
+            return False
+
+        stripped = line.strip()
+        if not stripped:
+            return False
+
+        if stripped.endswith((",", "{", "[", "}", "]")):
+            return False
+
+        return re.match(r'^"[^"\\]*(?:\\.[^"\\]*)*"\s*:', stripped) is not None
+
     @staticmethod
     def _detect_language_for_path(file_path: Path) -> str | None:
+        if EditorTextArea._is_env_filename(file_path.name):
+            return "env"
         suffix = file_path.suffix.lower()
         if suffix == ".md":
             return "markdown"
@@ -304,7 +405,13 @@ class EditorTextArea(TextArea):
         language = self._detect_language_for_path(file_path)
         if language == "markdown":
             self._ensure_markdown_query_registered()
+        if language == "env":
+            self._ensure_env_query_registered()
         self.language = language
+
+    @staticmethod
+    def _is_env_filename(name: str) -> bool:
+        return name == ".env" or name.startswith(".env.")
 
     def _ensure_markdown_query_registered(self) -> None:
         if self._markdown_query_registered:
@@ -316,3 +423,14 @@ class EditorTextArea(TextArea):
         )
         self.update_highlight_query("markdown", self.MARKDOWN_LEVEL_QUERY)
         self._markdown_query_registered = True
+
+    def _ensure_env_query_registered(self) -> None:
+        if self._env_query_registered:
+            return
+        self.register_language(
+            "env",
+            get_language("bash"),
+            self.ENV_HIGHLIGHT_QUERY,
+        )
+        self.update_highlight_query("env", self.ENV_HIGHLIGHT_QUERY)
+        self._env_query_registered = True

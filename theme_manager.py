@@ -6,6 +6,10 @@ from pathlib import Path
 from rich.style import Style
 from textual.widgets._text_area import TextAreaTheme
 
+
+def _default_theme_path() -> Path:
+    return Path(__file__).resolve().parent / "theme.json"
+
 DEFAULT_THEME = {
     "common": {
         "bold": "bold",
@@ -48,7 +52,29 @@ DEFAULT_THEME = {
         "punctuation.bracket": "#f8f8f2",
         "punctuation.delimiter": "#6272a4",
     },
+    "python": {
+        "keyword": "#ff79c6",
+        "function": "#50fa7b",
+        "string": "#f1fa8c",
+        "number": "#bd93f9",
+        "comment": "dim #6272a4",
+    },
+    "shell": {
+        "keyword": "#ff79c6",
+        "string": "#f1fa8c",
+        "number": "#bd93f9",
+        "comment": "dim #6272a4",
+        "function": "#50fa7b",
+    },
+    "env": {
+        "env.key": "bold #8be9fd",
+        "string": "#f1fa8c",
+        "number": "#bd93f9",
+        "comment": "dim #6272a4",
+    },
 }
+
+THEME_SCOPES = ("common", "markdown", "json", "python", "shell", "env")
 
 MARKDOWN_ALIASES = {
     "h1": "heading1",
@@ -74,6 +100,19 @@ MARKDOWN_ALIASES = {
 JSON_ALIASES = {
     "json.key": "json.label",
     "json.value.null": "json.null",
+}
+
+ENV_ALIASES = {
+    "env.property": "env.key",
+}
+
+SCOPE_ALIASES = {
+    "common": {},
+    "markdown": MARKDOWN_ALIASES,
+    "json": JSON_ALIASES,
+    "python": {},
+    "shell": {},
+    "env": ENV_ALIASES,
 }
 
 
@@ -113,43 +152,43 @@ def _parse_style_string(style_str: str) -> Style:
 
 
 def load_theme(theme_path: Path | str | None = None) -> dict[str, Style]:
-    merged_by_scope = {
-        "common": dict(DEFAULT_THEME["common"]),
-        "markdown": dict(DEFAULT_THEME["markdown"]),
-        "json": dict(DEFAULT_THEME["json"]),
-    }
+    if theme_path is None:
+        default_path = _default_theme_path()
+        theme_path = default_path if default_path.exists() else None
+
+    merged_by_scope = {scope: dict(DEFAULT_THEME[scope]) for scope in THEME_SCOPES}
 
     if theme_path is not None:
         theme_path = Path(theme_path)
         try:
             raw = json.loads(theme_path.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
-                if any(scope in raw for scope in ("common", "markdown", "json")):
-                    for scope in ("common", "markdown", "json"):
+                if any(scope in raw for scope in THEME_SCOPES):
+                    for scope in THEME_SCOPES:
                         section = raw.get(scope)
                         if isinstance(section, dict):
                             merged_by_scope[scope].update(section)
                 else:
                     # Backward-compatible flat schema.
                     for key, value in raw.items():
-                        if key in MARKDOWN_ALIASES or key in DEFAULT_THEME["markdown"]:
-                            merged_by_scope["markdown"][key] = value
-                        elif key in JSON_ALIASES or key in DEFAULT_THEME["json"]:
-                            merged_by_scope["json"][key] = value
-                        else:
+                        assigned = False
+                        for scope in THEME_SCOPES:
+                            aliases = SCOPE_ALIASES[scope]
+                            defaults = DEFAULT_THEME[scope]
+                            if key in aliases or key in defaults:
+                                merged_by_scope[scope][key] = value
+                                assigned = True
+                                break
+                        if not assigned:
                             merged_by_scope["common"][key] = value
         except (OSError, json.JSONDecodeError):
             pass
 
     styles = {}
-    for scope in ("common", "markdown", "json"):
+    for scope in THEME_SCOPES:
         for key, value in merged_by_scope[scope].items():
-            if scope == "markdown":
-                token_name = MARKDOWN_ALIASES.get(key, key)
-            elif scope == "json":
-                token_name = JSON_ALIASES.get(key, key)
-            else:
-                token_name = key
+            aliases = SCOPE_ALIASES[scope]
+            token_name = aliases.get(key, key)
             styles[token_name] = _parse_style_string(value) if isinstance(value, str) else value
     return styles
 

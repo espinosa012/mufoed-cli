@@ -111,6 +111,23 @@ class TestAppInit:
         assert app._root_dir == tmp_path.resolve()
         assert app._startup_file == file_path.resolve()
 
+    def test_start_path_missing_file_sets_root_and_startup(self, tmp_path):
+        file_path = tmp_path / "new-notes.md"
+        app = VgNotebookApp(start_path=file_path)
+        assert app._root_dir == tmp_path.resolve()
+        assert app._startup_file == file_path.resolve()
+
+    @pytest.mark.asyncio
+    async def test_open_startup_file_creates_missing_file(self, tmp_path):
+        file_path = tmp_path / "missing.md"
+        app = VgNotebookApp(start_path=file_path)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            assert file_path.exists()
+
+            tabs = app.query_one("#main-tabs", TabbedContent)
+            assert tabs.tab_count == 1
+
     @pytest.mark.asyncio
     async def test_open_file_with_special_chars_in_name(self, tmp_path):
         file_path = tmp_path / "<1as.md"

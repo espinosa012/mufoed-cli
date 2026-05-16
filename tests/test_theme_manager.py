@@ -81,16 +81,30 @@ class TestLoadTheme:
         combined.update(DEFAULT_THEME["common"])
         combined.update(DEFAULT_THEME["markdown"])
         combined.update(DEFAULT_THEME["json"])
+        combined.update(DEFAULT_THEME["python"])
+        combined.update(DEFAULT_THEME["shell"])
+        combined.update(DEFAULT_THEME["env"])
         return len(combined)
 
     def test_default_theme_no_file(self):
         styles = load_theme(None)
         assert len(styles) == self._default_token_count()
 
+    def test_none_path_loads_default_theme_file_when_present(self, tmp_path, monkeypatch):
+        theme_data = {"json": {"json.label": "bold #123456"}}
+        theme_file = tmp_path / "theme.json"
+        theme_file.write_text(json.dumps(theme_data))
+
+        monkeypatch.setattr("theme_manager._default_theme_path", lambda: theme_file)
+
+        styles = load_theme(None)
+        assert styles["json.label"].bold is True
+
     def test_valid_theme_file(self, tmp_path):
         theme_data = {
             "markdown": {"heading_1": "bold #ff0000", "link.uri": "underline #00ff00"},
             "json": {"json.label": "bold #00ffff"},
+            "env": {"env.key": "bold #ffb86c"},
         }
         theme_file = tmp_path / "theme.json"
         theme_file.write_text(json.dumps(theme_data))
@@ -98,6 +112,7 @@ class TestLoadTheme:
         assert styles["heading1"].bold is True
         assert styles["link.uri"].underline is True
         assert styles["json.label"].bold is True
+        assert styles["env.key"].bold is True
 
     def test_missing_theme_file_falls_back(self, tmp_path):
         styles = load_theme(tmp_path / "nonexistent.json")
@@ -123,6 +138,7 @@ class TestLoadTheme:
         assert styles["heading1"].bold is True
         assert "inline_code" in styles
         assert "json.label" in styles
+        assert "env.key" in styles
 
     def test_existing_theme_file(self):
         project_theme = Path(__file__).resolve().parent.parent / "theme.json"
@@ -137,6 +153,7 @@ class TestLoadTheme:
             assert "link.uri" in styles
             assert "json.label" in styles
             assert "json.null" in styles
+            assert "env.key" in styles
 
     def test_all_default_keys_present(self):
         styles = load_theme(None)
@@ -144,6 +161,9 @@ class TestLoadTheme:
         combined.update(DEFAULT_THEME["common"])
         combined.update(DEFAULT_THEME["markdown"])
         combined.update(DEFAULT_THEME["json"])
+        combined.update(DEFAULT_THEME["python"])
+        combined.update(DEFAULT_THEME["shell"])
+        combined.update(DEFAULT_THEME["env"])
         for key in combined:
             assert key in styles, f"Missing key: {key}"
 
@@ -158,6 +178,7 @@ class TestLoadTheme:
             "list.marker", "punctuation.special", "punctuation.delimiter",
             "info_string", "string.escape",
             "json.label", "json.null",
+            "env.key",
         ]
         for token in ts_tokens:
             assert token in styles, f"Missing tree-sitter token: {token}"
@@ -177,13 +198,18 @@ class TestBuildTextAreaTheme:
         assert theme.base_style is not None
 
     def test_theme_from_file(self, tmp_path):
-        theme_data = {"markdown": {"heading_1": "bold #ff0000"}, "json": {"json.label": "bold #00ffff"}}
+        theme_data = {
+            "markdown": {"heading_1": "bold #ff0000"},
+            "json": {"json.label": "bold #00ffff"},
+            "env": {"env.key": "bold #ffb86c"},
+        }
         theme_file = tmp_path / "theme.json"
         theme_file.write_text(json.dumps(theme_data))
         theme = build_text_area_theme(theme_file)
         assert theme.name == "vg_notebook"
         assert "heading1" in theme.syntax_styles
         assert "json.label" in theme.syntax_styles
+        assert "env.key" in theme.syntax_styles
 
     def test_theme_missing_file_graceful(self):
         theme = build_text_area_theme(Path("/nonexistent/theme.json"))

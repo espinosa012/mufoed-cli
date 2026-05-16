@@ -238,7 +238,7 @@ class VgNotebookApp(App):
             resolved = Path(start_path).expanduser().resolve()
             if resolved.is_dir():
                 self._root_dir = resolved
-            elif resolved.is_file():
+            elif resolved.is_file() or not resolved.exists():
                 self._root_dir = resolved.parent
                 self._startup_file = resolved
 
@@ -257,6 +257,13 @@ class VgNotebookApp(App):
     def _open_startup_file(self) -> None:
         if self._startup_file is None:
             return
+        if not self._startup_file.exists():
+            try:
+                self._startup_file.parent.mkdir(parents=True, exist_ok=True)
+                self._startup_file.touch()
+            except OSError as error:
+                self.notify(f"Cannot create {self._startup_file}: {error}", severity="error")
+                return
         self._open_file_in_tab(self._startup_file)
 
     def _current_editor(self) -> EditorTextArea | None:
