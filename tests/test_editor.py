@@ -1,8 +1,21 @@
 from pathlib import Path
 
 import pytest
+from textual.app import App, ComposeResult
 
 from editor import EditorTextArea
+
+
+class _EditorHarnessApp(App):
+    def __init__(self, editor: EditorTextArea):
+        super().__init__()
+        self._editor = editor
+
+    def compose(self) -> ComposeResult:
+        yield self._editor
+
+    def on_mount(self) -> None:
+        self._editor.focus()
 
 
 class TestEditorTextAreaInit:
@@ -134,6 +147,10 @@ class TestEditorTabBehavior:
         editor = EditorTextArea("text")
         assert editor.indent_type == "spaces"
 
+    def test_ctrl_d_binding_present(self):
+        keys = [binding.key for binding in EditorTextArea.BINDINGS]
+        assert "ctrl+d" in keys
+
 
 class TestMarkdownListContinuation:
     def test_unordered_dash_continuation(self):
@@ -235,17 +252,65 @@ class TestAutoClosePairs:
         assert editor._should_delete_empty_pair_on_backspace("()", 0) is False
         assert editor._should_delete_empty_pair_on_backspace("()", 2) is False
 
+    def test_wrap_selection_with_parentheses(self):
+        editor = EditorTextArea("hello world")
+        editor.selection = ((0, 0), (0, 5))
+        editor._wrap_selection_with_pair((0, 0), (0, 5), "(", ")")
+        assert editor.text == "(hello) world"
+        assert editor.selection == ((0, 1), (0, 6))
+
+    def test_wrap_selection_with_quotes(self):
+        editor = EditorTextArea("hello")
+        editor.selection = ((0, 0), (0, 5))
+        editor._wrap_selection_with_pair((0, 0), (0, 5), '"', '"')
+        assert editor.text == '"hello"'
+        assert editor.selection == ((0, 1), (0, 6))
+
+    def test_advance_location_multiline(self):
+        editor = EditorTextArea("", language="markdown")
+        assert editor._advance_location((2, 3), "ab\ncd") == (3, 2)
+
+    def test_ordered_locations(self):
+        editor = EditorTextArea("", language="markdown")
+        assert editor._ordered_locations((2, 5), (1, 3)) == ((1, 3), (2, 5))
+
+
+class TestDuplicateSelectionOrLine:
+    def test_duplicate_line_without_selection(self):
+        editor = EditorTextArea("alpha\nbeta")
+        editor.cursor_location = (0, 2)
+        editor.selection = ((0, 2), (0, 2))
+
+        editor.action_duplicate_selection_or_line()
+
+        assert editor.text == "alpha\nalpha\nbeta"
+        assert editor.cursor_location == (1, 2)
+
+    def test_duplicate_selection(self):
+        editor = EditorTextArea("hello world")
+        editor.selection = ((0, 0), (0, 5))
+
+        editor.action_duplicate_selection_or_line()
+
+        assert editor.text == "hellohello world"
+        assert editor.selection == ((0, 5), (0, 10))
+
 
 class TestJsonEditingAssist:
     def test_json_key_closing_quote_detected(self):
         editor = EditorTextArea('{"name"', language="json")
         line = '  "name"'
-        assert editor._is_json_key_closing_quote(line, line.index('"', 3)) is True
+        assert editor._is_json_key_closing_quote(line, line.index('"', 3), '"') is True
 
     def test_json_key_closing_quote_not_detected_for_value(self):
         editor = EditorTextArea('{"name": "john"}', language="json")
         line = '  "name": "john"'
-        assert editor._is_json_key_closing_quote(line, line.rfind('"')) is False
+        assert editor._is_json_key_closing_quote(line, line.rfind('"'), '"') is False
+
+    def test_json_key_closing_single_quote_detected(self):
+        editor = EditorTextArea("{'name'", language="json")
+        line = "  'name'"
+        assert editor._is_json_key_closing_quote(line, line.rfind("'"), "'") is True
 
     def test_insert_json_colon_after_key(self):
         editor = EditorTextArea('"name"', language="json")
@@ -273,3 +338,120 @@ class TestJsonEditingAssist:
         editor = EditorTextArea('{', language="json")
         line = "  {"
         assert editor._should_insert_json_comma_on_enter(line, len(line)) is False
+
+    def test_json_comma_on_enter_added_for_non_empty_line(self):
+        editor = EditorTextArea("value", language="json")
+        line = "  value"
+        assert editor._should_insert_json_comma_on_enter(line, len(line)) is True
+
+    def test_json_comma_on_enter_added_for_key_with_no_value(self):
+        editor = EditorTextArea('  "name":', language="json")
+        line = '  "name":'
+        assert editor._should_insert_json_comma_on_enter(line, len(line)) is True
+
+    def test_typed_char_from_event_key_fallback_map(self):
+        editor = EditorTextArea("", language="json")
+
+        class E:
+            character = None
+            key = "quotation_mark"
+
+        assert editor._typed_char_from_event(E()) == '"'
+
+    def test_line_indent_helper(self):
+        editor = EditorTextArea("", language="json")
+        assert editor._line_indent("    key") == "    "
+        assert editor._line_indent("key") == ""
+
+    def test_json_block_indentation_helper(self):
+        editor = EditorTextArea("", language="json")
+        base, inner = editor._json_block_indentation("    line")
+        assert base == "    "
+        assert inner == "        "
+
+    def test_manual_json_closing_quote_needs_colon(self):
+        editor = EditorTextArea("", language="json")
+        line = '  "name'
+        assert editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), '"') is True
+
+    def test_manual_json_closing_quote_no_colon_for_value(self):
+        editor = EditorTextArea("", language="json")
+        line = '  "name": "john'
+        assert editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), '"') is False
+
+    def test_manual_json_closing_single_quote_needs_colon(self):
+        editor = EditorTextArea("", language="json")
+        line = "  'name"
+        assert editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), "'") is True
+
+    def test_json_prefix_allows_key_after_open_brace(self):
+        editor = EditorTextArea("", language="json")
+        assert editor._json_prefix_allows_key("{") is True
+        assert editor._json_prefix_allows_key("  {") is True
+
+    def test_json_prefix_allows_key_after_comma(self):
+        editor = EditorTextArea("", language="json")
+        assert editor._json_prefix_allows_key('"a": 1,') is True
+
+    def test_json_prefix_rejects_value_context(self):
+        editor = EditorTextArea("", language="json")
+        assert editor._json_prefix_allows_key('"a": ') is False
+
+    def test_json_key_pair_with_colon_condition_true(self):
+        editor = EditorTextArea("", language="json")
+        line = "  "
+        assert editor._should_insert_json_key_pair_with_colon(line, len(line), '"') is True
+
+    def test_json_key_pair_with_colon_condition_false_in_value_context(self):
+        editor = EditorTextArea("", language="json")
+        line = '  "a": '
+        assert editor._should_insert_json_key_pair_with_colon(line, len(line), '"') is False
+
+    @pytest.mark.asyncio
+    async def test_json_colon_inserted_via_keyboard_event(self):
+        editor = EditorTextArea('  "name', language="json")
+        editor.cursor_location = (0, len('  "name'))
+
+        app = _EditorHarnessApp(editor)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("quotation_mark")
+
+        assert editor.text == '  "name": '
+
+    @pytest.mark.asyncio
+    async def test_json_enter_adds_comma_via_keyboard_event(self):
+        editor = EditorTextArea('  "name": 1', language="json")
+        editor.cursor_location = (0, len('  "name": 1'))
+
+        app = _EditorHarnessApp(editor)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("enter")
+
+        assert editor.text == '  "name": 1,\n  '
+
+    @pytest.mark.asyncio
+    async def test_json_enter_adds_comma_with_missing_value_via_keyboard_event(self):
+        editor = EditorTextArea('  "name":', language="json")
+        editor.cursor_location = (0, len('  "name":'))
+
+        app = _EditorHarnessApp(editor)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("enter")
+
+        assert editor.text == '  "name":,\n  '
+
+    @pytest.mark.asyncio
+    async def test_json_quote_inserts_pair_and_colon_via_keyboard_event(self):
+        editor = EditorTextArea("  ", language="json")
+        editor.cursor_location = (0, 2)
+
+        app = _EditorHarnessApp(editor)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("quotation_mark")
+
+        assert editor.text == '  "": '
+        assert editor.cursor_location == (0, 3)

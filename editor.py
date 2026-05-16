@@ -21,6 +21,14 @@ class EditorTextArea(TextArea):
         "'": "'",
     }
 
+    KEY_TO_CHAR_FALLBACK = {
+        "quotation_mark": '"',
+        "apostrophe": "'",
+        "left_parenthesis": "(",
+        "left_square_bracket": "[",
+        "left_curly_bracket": "{",
+    }
+
     MARKDOWN_LEVEL_QUERY = """
 (atx_heading (atx_h1_marker) @heading1.marker (inline) @heading1)
 (atx_heading (atx_h2_marker) @heading2.marker (inline) @heading2)
@@ -76,6 +84,7 @@ class EditorTextArea(TextArea):
     BINDINGS = [
         *TextArea.BINDINGS,
         Binding("ctrl+a", "select_all", show=False, priority=True),
+        Binding("ctrl+d", "duplicate_selection_or_line", show=False, priority=True),
         Binding("super+a", "select_all", show=False, priority=True),
         Binding("super+c", "copy", show=False, priority=True),
         Binding("super+x", "cut", show=False, priority=True),
@@ -191,6 +200,33 @@ class EditorTextArea(TextArea):
         if hasattr(self.app, "action_close_tab"):
             self.app.action_close_tab()
 
+    def action_duplicate_selection_or_line(self) -> None:
+        start, end = self.selection
+        ordered_start, ordered_end = self._ordered_locations(start, end)
+
+        if ordered_start != ordered_end:
+            selected_text = self.selected_text
+            self.replace(
+                selected_text,
+                ordered_end,
+                ordered_end,
+                maintain_selection_offset=False,
+            )
+            dup_end = self._advance_location(ordered_end, selected_text)
+            self.selection = (ordered_end, dup_end)
+            return
+
+        row, col = self.cursor_location
+        line = self.document.get_line(row)
+        insert_at = (row, len(line))
+        self.replace(
+            "\n" + line,
+            insert_at,
+            insert_at,
+            maintain_selection_offset=False,
+        )
+        self.cursor_location = (row + 1, col)
+
     async def _on_key(self, event: events.Key) -> None:
         if self.read_only:
             await super()._on_key(event)
@@ -213,23 +249,68 @@ class EditorTextArea(TextArea):
                     self.cursor_location = (row, col - 1)
                     return
 
-        typed_char = event.character
-        if typed_char is None and len(event.key) == 1:
-            typed_char = event.key
+        typed_char = self._typed_char_from_event(event)
 
-        if self.language == "json" and typed_char == '"':
+        if typed_char in self.AUTO_CLOSE_PAIRS:
+            start, end = self.selection
+            if start != end:
+                event.stop()
+                event.prevent_default()
+                self._wrap_selection_with_pair(start, end, typed_char, self.AUTO_CLOSE_PAIRS[typed_char])
+                return
+
+        if self.language == "json" and typed_char in {"{", "["}:
             start, end = self.selection
             if start == end:
                 row, col = self.cursor_location
                 line = self.document.get_line(row)
-                if col < len(line) and line[col] == '"':
+                event.stop()
+                event.prevent_default()
+                base_indent, inner_indent = self._json_block_indentation(line)
+                closing_char = "}" if typed_char == "{" else "]"
+                self.replace(
+                    typed_char + "\n" + inner_indent + "\n" + base_indent + closing_char,
+                    start,
+                    end,
+                    maintain_selection_offset=False,
+                )
+                self.cursor_location = (row + 1, len(inner_indent))
+                return
+
+        if self.language == "json" and typed_char in {'"', "'"}:
+            start, end = self.selection
+            if start == end:
+                row, col = self.cursor_location
+                line = self.document.get_line(row)
+                if self._should_insert_json_key_pair_with_colon(line, col, typed_char):
                     event.stop()
                     event.prevent_default()
-                    should_insert_colon = self._is_json_key_closing_quote(line, col)
+                    self.replace(
+                        typed_char + typed_char + ": ",
+                        (row, col),
+                        (row, col),
+                        maintain_selection_offset=False,
+                    )
+                    self.cursor_location = (row, col + 1)
+                    return
+                if col < len(line) and line[col] == typed_char:
+                    event.stop()
+                    event.prevent_default()
+                    should_insert_colon = self._is_json_key_closing_quote(line, col, typed_char)
                     self.action_cursor_right()
                     if should_insert_colon:
                         current_row, current_col = self.cursor_location
                         self._insert_json_colon_after_key(current_row, current_col)
+                    return
+                if self._should_insert_colon_on_manual_json_closing_quote(line, col, typed_char):
+                    event.stop()
+                    event.prevent_default()
+                    self.replace(
+                        typed_char + ": ",
+                        (row, col),
+                        (row, col),
+                        maintain_selection_offset=False,
+                    )
                     return
 
         if typed_char in self.AUTO_CLOSE_PAIRS:
@@ -313,6 +394,60 @@ class EditorTextArea(TextArea):
             return True
         return False
 
+    def _typed_char_from_event(self, event: events.Key) -> str | None:
+        if event.character is not None:
+            return event.character
+        if len(event.key) == 1:
+            return event.key
+        return self.KEY_TO_CHAR_FALLBACK.get(event.key)
+
+    def _line_indent(self, line: str) -> str:
+        match = re.match(r"^\s*", line)
+        if match is None:
+            return ""
+        return match.group(0)
+
+    def _wrap_selection_with_pair(
+        self,
+        start: tuple[int, int],
+        end: tuple[int, int],
+        opening: str,
+        closing: str,
+    ) -> None:
+        selected_text = self.selected_text
+        self.replace(
+            opening + selected_text + closing,
+            start,
+            end,
+            maintain_selection_offset=False,
+        )
+        new_start = self._advance_location(start, opening)
+        new_end = self._advance_location(new_start, selected_text)
+        self.selection = (new_start, new_end)
+
+    def _advance_location(self, start: tuple[int, int], text: str) -> tuple[int, int]:
+        row, col = start
+        if not text:
+            return (row, col)
+        parts = text.split("\n")
+        if len(parts) == 1:
+            return (row, col + len(parts[0]))
+        return (row + len(parts) - 1, len(parts[-1]))
+
+    def _ordered_locations(
+        self,
+        loc_a: tuple[int, int],
+        loc_b: tuple[int, int],
+    ) -> tuple[tuple[int, int], tuple[int, int]]:
+        if loc_a <= loc_b:
+            return loc_a, loc_b
+        return loc_b, loc_a
+
+    def _json_block_indentation(self, line: str) -> tuple[str, str]:
+        base_indent = self._line_indent(line)
+        inner_indent = base_indent + " " * 4
+        return base_indent, inner_indent
+
     def _should_delete_empty_pair_on_backspace(self, line: str, col: int) -> bool:
         if col <= 0 or col >= len(line):
             return False
@@ -321,20 +456,20 @@ class EditorTextArea(TextArea):
         expected_closing = self.AUTO_CLOSE_PAIRS.get(opening)
         return expected_closing == closing
 
-    def _is_json_key_closing_quote(self, line: str, col: int) -> bool:
-        if col < 0 or col >= len(line) or line[col] != '"':
+    def _is_json_key_closing_quote(self, line: str, col: int, quote_char: str) -> bool:
+        if col < 0 or col >= len(line) or line[col] != quote_char:
             return False
 
-        opening = line.rfind('"', 0, col)
+        opening = line.rfind(quote_char, 0, col)
         if opening < 0:
             return False
 
-        before_opening = line[:opening].strip()
-        if before_opening not in {"", ","}:
+        before_opening = line[:opening]
+        if not self._json_prefix_allows_key(before_opening):
             return False
 
         between = line[opening + 1 : col]
-        if '"' in between:
+        if quote_char in between:
             return False
 
         after_closing = line[col + 1 :]
@@ -359,18 +494,72 @@ class EditorTextArea(TextArea):
             maintain_selection_offset=False,
         )
 
-    def _should_insert_json_comma_on_enter(self, line: str, col: int) -> bool:
-        if col != len(line):
+    def _should_insert_colon_on_manual_json_closing_quote(
+        self,
+        line: str,
+        col: int,
+        quote_char: str,
+    ) -> bool:
+        opening = line.rfind(quote_char, 0, col)
+        if opening < 0:
             return False
 
-        stripped = line.strip()
+        before_opening = line[:opening]
+        if not self._json_prefix_allows_key(before_opening):
+            return False
+
+        between = line[opening + 1 : col]
+        if quote_char in between:
+            return False
+
+        after_cursor = line[col:]
+        if ":" in after_cursor:
+            return False
+
+        return True
+
+    def _should_insert_json_key_pair_with_colon(
+        self,
+        line: str,
+        col: int,
+        quote_char: str,
+    ) -> bool:
+        before_cursor = line[:col]
+        if not self._json_prefix_allows_key(before_cursor):
+            return False
+
+        after_cursor = line[col:]
+        if ":" in after_cursor:
+            return False
+
+        if col < len(line) and line[col] == quote_char:
+            return False
+
+        return True
+
+    def _json_prefix_allows_key(self, prefix: str) -> bool:
+        stripped = prefix.strip()
+        if stripped == "":
+            return True
+        if stripped.endswith(","):
+            return True
+        if stripped.endswith("{"):
+            return True
+        return False
+
+    def _should_insert_json_comma_on_enter(self, line: str, col: int) -> bool:
+        effective_line = line.rstrip()
+        if col not in {len(line), len(effective_line)}:
+            return False
+
+        stripped = effective_line.strip()
         if not stripped:
             return False
 
         if stripped.endswith((",", "{", "[", "}", "]")):
             return False
 
-        return re.match(r'^"[^"\\]*(?:\\.[^"\\]*)*"\s*:', stripped) is not None
+        return True
 
     @staticmethod
     def _detect_language_for_path(file_path: Path) -> str | None:
