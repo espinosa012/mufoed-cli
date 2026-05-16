@@ -56,13 +56,28 @@ class EditorTextArea(TextArea):
 
     BINDINGS = [
         *TextArea.BINDINGS,
+        Binding("ctrl+a", "select_all", show=False, priority=True),
+        Binding("super+a", "select_all", show=False, priority=True),
+        Binding("super+c", "copy", show=False, priority=True),
+        Binding("super+x", "cut", show=False, priority=True),
+        Binding("super+v", "paste", show=False, priority=True),
         Binding("ctrl+w", "request_close_tab", show=False, priority=True),
         Binding("ctrl+backspace", "delete_word_left", show=False, priority=True),
         Binding("ctrl+delete", "delete_word_right", show=False, priority=True),
+        Binding("alt+backspace", "delete_word_left", show=False, priority=True),
+        Binding("alt+delete", "delete_word_right", show=False, priority=True),
+        Binding("shift+left", "cursor_left(True)", show=False, priority=True),
+        Binding("shift+right", "cursor_right(True)", show=False, priority=True),
+        Binding("shift+up", "cursor_up(True)", show=False, priority=True),
+        Binding("shift+down", "cursor_down(True)", show=False, priority=True),
         Binding("ctrl+left", "cursor_word_left", show=False, priority=True),
         Binding("ctrl+right", "cursor_word_right", show=False, priority=True),
         Binding("ctrl+shift+left", "cursor_word_left(True)", show=False, priority=True),
         Binding("ctrl+shift+right", "cursor_word_right(True)", show=False, priority=True),
+        Binding("alt+left", "cursor_word_left", show=False, priority=True),
+        Binding("alt+right", "cursor_word_right", show=False, priority=True),
+        Binding("alt+shift+left", "cursor_word_left(True)", show=False, priority=True),
+        Binding("alt+shift+right", "cursor_word_right(True)", show=False, priority=True),
     ]
 
     def __init__(
@@ -75,47 +90,22 @@ class EditorTextArea(TextArea):
         classes: str | None = None,
     ):
         if language is None and file_path is not None:
-            suffix = file_path.suffix.lower()
-            if suffix == ".md":
-                language = "markdown"
-            elif suffix == ".py":
-                language = "python"
-            elif suffix == ".json":
-                language = "json"
-            elif suffix == ".toml":
-                language = "toml"
-            elif suffix == ".yaml" or suffix == ".yml":
-                language = "yaml"
-            elif suffix == ".html":
-                language = "html"
-            elif suffix == ".css":
-                language = "css"
-            elif suffix == ".js":
-                language = "javascript"
-            elif suffix == ".ts":
-                language = "typescript"
-            elif suffix == ".sh":
-                language = "bash"
-            elif suffix == ".sql":
-                language = "sql"
+            language = self._detect_language_for_path(file_path)
         super().__init__(text, language=language, id=id, classes=classes)
+        self.cursor_blink = False
         self.tab_behavior = "indent"
         self.indent_type = "spaces"
         self.file_path = file_path
         self._dirty = False
         self._initial_text = text
+        self._markdown_query_registered = False
 
         vg_theme = build_text_area_theme()
         self.register_theme(vg_theme)
         self.theme = "vg_notebook"
 
         if self.language == "markdown":
-            self.register_language(
-                "markdown",
-                get_language("markdown"),
-                self.MARKDOWN_LEVEL_QUERY,
-            )
-            self.update_highlight_query("markdown", self.MARKDOWN_LEVEL_QUERY)
+            self._ensure_markdown_query_registered()
 
     def _on_mount(self) -> None:
         self._initial_text = self.text
@@ -181,6 +171,19 @@ class EditorTextArea(TextArea):
             if start == end:
                 row, _ = self.cursor_location
                 line = self.document.get_line(row)
+
+                if self._is_empty_list_item_line(line):
+                    event.stop()
+                    event.prevent_default()
+                    self.replace(
+                        "",
+                        (row, 0),
+                        (row, len(line)),
+                        maintain_selection_offset=False,
+                    )
+                    self.cursor_location = (row, 0)
+                    return
+
                 continuation = self._list_continuation_for_line(line)
                 if continuation is not None:
                     event.stop()
@@ -206,3 +209,54 @@ class EditorTextArea(TextArea):
             return f"{indent}{int(number_text) + 1}{separator} "
 
         return None
+
+    def _is_empty_list_item_line(self, line: str) -> bool:
+        if re.match(r"^\s*[-*+]\s*$", line):
+            return True
+        if re.match(r"^\s*\d+[.)]\s*$", line):
+            return True
+        return False
+
+    @staticmethod
+    def _detect_language_for_path(file_path: Path) -> str | None:
+        suffix = file_path.suffix.lower()
+        if suffix == ".md":
+            return "markdown"
+        if suffix == ".py":
+            return "python"
+        if suffix == ".json":
+            return "json"
+        if suffix == ".toml":
+            return "toml"
+        if suffix == ".yaml" or suffix == ".yml":
+            return "yaml"
+        if suffix == ".html":
+            return "html"
+        if suffix == ".css":
+            return "css"
+        if suffix == ".js":
+            return "javascript"
+        if suffix == ".ts":
+            return "typescript"
+        if suffix == ".sh":
+            return "bash"
+        if suffix == ".sql":
+            return "sql"
+        return None
+
+    def set_language_for_path(self, file_path: Path) -> None:
+        language = self._detect_language_for_path(file_path)
+        if language == "markdown":
+            self._ensure_markdown_query_registered()
+        self.language = language
+
+    def _ensure_markdown_query_registered(self) -> None:
+        if self._markdown_query_registered:
+            return
+        self.register_language(
+            "markdown",
+            get_language("markdown"),
+            self.MARKDOWN_LEVEL_QUERY,
+        )
+        self.update_highlight_query("markdown", self.MARKDOWN_LEVEL_QUERY)
+        self._markdown_query_registered = True

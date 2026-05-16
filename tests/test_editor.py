@@ -70,6 +70,18 @@ class TestEditorTextAreaInit:
         editor = EditorTextArea("hello")
         assert editor.theme == "vg_notebook"
 
+    def test_set_language_for_saved_markdown_file(self):
+        editor = EditorTextArea("# title", file_path=None, language=None)
+        assert editor.language is None
+        editor.set_language_for_path(Path("new-file.md"))
+        assert editor.language == "markdown"
+
+    def test_set_language_for_saved_python_file(self):
+        editor = EditorTextArea("print('x')", file_path=None, language=None)
+        assert editor.language is None
+        editor.set_language_for_path(Path("script.py"))
+        assert editor.language == "python"
+
 
 class TestEditorDirtyState:
     def test_initial_not_dirty(self):
@@ -139,6 +151,28 @@ class TestMarkdownListContinuation:
     def test_list_without_space_returns_none(self):
         editor = EditorTextArea("-item")
         assert editor._list_continuation_for_line("-item") is None
+
+
+class TestMarkdownListExit:
+    def test_empty_unordered_list_item_detected(self):
+        editor = EditorTextArea("- ")
+        assert editor._is_empty_list_item_line("- ") is True
+
+    def test_empty_unordered_list_item_with_indent_detected(self):
+        editor = EditorTextArea("  - ")
+        assert editor._is_empty_list_item_line("  - ") is True
+
+    def test_empty_ordered_list_item_detected(self):
+        editor = EditorTextArea("3. ")
+        assert editor._is_empty_list_item_line("3. ") is True
+
+    def test_empty_ordered_list_item_paren_detected(self):
+        editor = EditorTextArea("3) ")
+        assert editor._is_empty_list_item_line("3) ") is True
+
+    def test_non_empty_list_item_not_detected(self):
+        editor = EditorTextArea("- item")
+        assert editor._is_empty_list_item_line("- item") is False
 
 
 class TestEditorValidIds:
