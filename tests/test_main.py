@@ -1,8 +1,10 @@
 import re
+from pathlib import Path
 
 import pytest
 
 from main import SaveDiscardCancelModal, VgNotebookApp
+from textual.widgets import TabbedContent
 
 
 IDENTIFIER_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_-]*$")
@@ -108,6 +110,21 @@ class TestAppInit:
         app = VgNotebookApp(start_path=file_path)
         assert app._root_dir == tmp_path.resolve()
         assert app._startup_file == file_path.resolve()
+
+    @pytest.mark.asyncio
+    async def test_open_file_with_special_chars_in_name(self, tmp_path):
+        file_path = tmp_path / "<1as.md"
+        file_path.write_text("sample", encoding="utf-8")
+
+        app = VgNotebookApp(start_path=tmp_path)
+        async with app.run_test() as pilot:
+            app._open_file_in_tab(file_path)
+            await pilot.pause()
+
+            tabs = app.query_one("#main-tabs", TabbedContent)
+            assert tabs.tab_count == 1
+            assert tabs.active is not None
+            assert "<" not in tabs.active
 
 
 class TestSaveDiscardCancelModal:

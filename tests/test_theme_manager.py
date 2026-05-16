@@ -75,41 +75,54 @@ class TestParseStyleString:
 
 
 class TestLoadTheme:
+    @staticmethod
+    def _default_token_count() -> int:
+        combined = {}
+        combined.update(DEFAULT_THEME["common"])
+        combined.update(DEFAULT_THEME["markdown"])
+        combined.update(DEFAULT_THEME["json"])
+        return len(combined)
+
     def test_default_theme_no_file(self):
         styles = load_theme(None)
-        assert len(styles) == len(DEFAULT_THEME)
+        assert len(styles) == self._default_token_count()
 
     def test_valid_theme_file(self, tmp_path):
-        theme_data = {"heading_1": "bold #ff0000", "link.uri": "underline #00ff00"}
+        theme_data = {
+            "markdown": {"heading_1": "bold #ff0000", "link.uri": "underline #00ff00"},
+            "json": {"json.label": "bold #00ffff"},
+        }
         theme_file = tmp_path / "theme.json"
         theme_file.write_text(json.dumps(theme_data))
         styles = load_theme(theme_file)
         assert styles["heading1"].bold is True
         assert styles["link.uri"].underline is True
+        assert styles["json.label"].bold is True
 
     def test_missing_theme_file_falls_back(self, tmp_path):
         styles = load_theme(tmp_path / "nonexistent.json")
-        assert len(styles) == len(DEFAULT_THEME)
+        assert len(styles) == self._default_token_count()
 
     def test_malformed_json_falls_back(self, tmp_path):
         theme_file = tmp_path / "bad.json"
         theme_file.write_text("{invalid json!!!")
         styles = load_theme(theme_file)
-        assert len(styles) == len(DEFAULT_THEME)
+        assert len(styles) == self._default_token_count()
 
     def test_non_dict_json_falls_back(self, tmp_path):
         theme_file = tmp_path / "list.json"
         theme_file.write_text('["not", "a", "dict"]')
         styles = load_theme(theme_file)
-        assert len(styles) == len(DEFAULT_THEME)
+        assert len(styles) == self._default_token_count()
 
     def test_partial_theme_merges_with_defaults(self, tmp_path):
-        theme_data = {"heading_1": "bold #ff0000"}
+        theme_data = {"markdown": {"heading_1": "bold #ff0000"}}
         theme_file = tmp_path / "partial.json"
         theme_file.write_text(json.dumps(theme_data))
         styles = load_theme(theme_file)
         assert styles["heading1"].bold is True
         assert "inline_code" in styles
+        assert "json.label" in styles
 
     def test_existing_theme_file(self):
         project_theme = Path(__file__).resolve().parent.parent / "theme.json"
@@ -122,10 +135,16 @@ class TestLoadTheme:
             assert "heading5" in styles
             assert "heading6" in styles
             assert "link.uri" in styles
+            assert "json.label" in styles
+            assert "json.null" in styles
 
     def test_all_default_keys_present(self):
         styles = load_theme(None)
-        for key in DEFAULT_THEME:
+        combined = {}
+        combined.update(DEFAULT_THEME["common"])
+        combined.update(DEFAULT_THEME["markdown"])
+        combined.update(DEFAULT_THEME["json"])
+        for key in combined:
             assert key in styles, f"Missing key: {key}"
 
     def test_tree_sitter_token_names(self):
@@ -138,6 +157,7 @@ class TestLoadTheme:
             "inline_code", "text.literal", "link.uri", "link.label",
             "list.marker", "punctuation.special", "punctuation.delimiter",
             "info_string", "string.escape",
+            "json.label", "json.null",
         ]
         for token in ts_tokens:
             assert token in styles, f"Missing tree-sitter token: {token}"
@@ -157,12 +177,13 @@ class TestBuildTextAreaTheme:
         assert theme.base_style is not None
 
     def test_theme_from_file(self, tmp_path):
-        theme_data = {"heading_1": "bold #ff0000"}
+        theme_data = {"markdown": {"heading_1": "bold #ff0000"}, "json": {"json.label": "bold #00ffff"}}
         theme_file = tmp_path / "theme.json"
         theme_file.write_text(json.dumps(theme_data))
         theme = build_text_area_theme(theme_file)
         assert theme.name == "vg_notebook"
         assert "heading1" in theme.syntax_styles
+        assert "json.label" in theme.syntax_styles
 
     def test_theme_missing_file_graceful(self):
         theme = build_text_area_theme(Path("/nonexistent/theme.json"))

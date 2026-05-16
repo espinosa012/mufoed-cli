@@ -231,6 +231,7 @@ class VgNotebookApp(App):
         self._open_files: dict[Path, str] = {}
         self._sidebar_visible = True
         self._untitled_index = 1
+        self._tab_counter = 1
         self._root_dir = Path.cwd()
         self._startup_file: Path | None = None
         if start_path is not None:
@@ -332,8 +333,8 @@ class VgNotebookApp(App):
             lang = "markdown"
 
         editor = EditorTextArea(text, file_path=file_path, language=lang)
-        safe_name = self._safe_identifier_fragment(file_path.name)
-        pane_id = f"tab-{safe_name}-{len(self._open_files)}"
+        pane_id = f"tab-{self._tab_counter}"
+        self._tab_counter += 1
         pane = TabPane(f"{file_path.name}", id=pane_id)
         pane._vg_editor = editor
 
@@ -448,8 +449,9 @@ class VgNotebookApp(App):
     def action_new_file(self) -> None:
         tabs = self.query_one("#main-tabs", TabbedContent)
         untitled_name = f"untitled-{self._untitled_index}"
-        pane_id = f"tab-untitled-{self._untitled_index}"
+        pane_id = f"tab-{self._tab_counter}"
         self._untitled_index += 1
+        self._tab_counter += 1
 
         editor = EditorTextArea("", file_path=None, language=None)
         editor.untitled_name = untitled_name

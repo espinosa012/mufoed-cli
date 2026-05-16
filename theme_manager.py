@@ -7,33 +7,50 @@ from rich.style import Style
 from textual.widgets._text_area import TextAreaTheme
 
 DEFAULT_THEME = {
-    "heading1": "bold #ff79c6",
-    "heading2": "bold #ffb86c",
-    "heading3": "bold #f1fa8c",
-    "heading4": "bold #50fa7b",
-    "heading5": "bold #8be9fd",
-    "heading6": "bold #bd93f9",
-    "heading1.marker": "dim #6272a4",
-    "heading2.marker": "dim #6272a4",
-    "heading3.marker": "dim #6272a4",
-    "heading4.marker": "dim #6272a4",
-    "heading5.marker": "dim #6272a4",
-    "heading6.marker": "dim #6272a4",
-    "bold": "bold",
-    "italic": "italic",
-    "strikethrough": "strike dim",
-    "inline_code": "#f1fa8c",
-    "text.literal": "#50fa7b",
-    "link.uri": "underline #8be9fd",
-    "link.label": "bold #bd93f9",
-    "list.marker": "#f1fa8c",
-    "punctuation.special": "dim #6272a4",
-    "punctuation.delimiter": "#6272a4",
-    "info_string": "bold italic #bd93f9",
-    "string.escape": "#ff79c6",
+    "common": {
+        "bold": "bold",
+        "italic": "italic",
+        "strikethrough": "strike dim",
+        "string": "#f1fa8c",
+        "number": "#bd93f9",
+        "boolean": "#ff79c6",
+        "punctuation.bracket": "#f8f8f2",
+        "punctuation.delimiter": "#6272a4",
+    },
+    "markdown": {
+        "heading1": "bold #ff79c6",
+        "heading2": "bold #ffb86c",
+        "heading3": "bold #f1fa8c",
+        "heading4": "bold #50fa7b",
+        "heading5": "bold #8be9fd",
+        "heading6": "bold #bd93f9",
+        "heading1.marker": "dim #6272a4",
+        "heading2.marker": "dim #6272a4",
+        "heading3.marker": "dim #6272a4",
+        "heading4.marker": "dim #6272a4",
+        "heading5.marker": "dim #6272a4",
+        "heading6.marker": "dim #6272a4",
+        "inline_code": "#f1fa8c",
+        "text.literal": "#50fa7b",
+        "link.uri": "underline #8be9fd",
+        "link.label": "bold #bd93f9",
+        "list.marker": "#f1fa8c",
+        "punctuation.special": "dim #6272a4",
+        "info_string": "bold italic #bd93f9",
+        "string.escape": "#ff79c6",
+    },
+    "json": {
+        "json.label": "bold #8be9fd",
+        "json.null": "#ff79c6",
+        "string": "#f1fa8c",
+        "number": "#bd93f9",
+        "boolean": "#50fa7b",
+        "punctuation.bracket": "#f8f8f2",
+        "punctuation.delimiter": "#6272a4",
+    },
 }
 
-TOKEN_ALIASES = {
+MARKDOWN_ALIASES = {
     "h1": "heading1",
     "h2": "heading2",
     "h3": "heading3",
@@ -52,6 +69,11 @@ TOKEN_ALIASES = {
     "heading_4.marker": "heading4.marker",
     "heading_5.marker": "heading5.marker",
     "heading_6.marker": "heading6.marker",
+}
+
+JSON_ALIASES = {
+    "json.key": "json.label",
+    "json.value.null": "json.null",
 }
 
 
@@ -91,23 +113,44 @@ def _parse_style_string(style_str: str) -> Style:
 
 
 def load_theme(theme_path: Path | str | None = None) -> dict[str, Style]:
+    merged_by_scope = {
+        "common": dict(DEFAULT_THEME["common"]),
+        "markdown": dict(DEFAULT_THEME["markdown"]),
+        "json": dict(DEFAULT_THEME["json"]),
+    }
+
     if theme_path is not None:
         theme_path = Path(theme_path)
         try:
             raw = json.loads(theme_path.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
-                merged = {**DEFAULT_THEME, **raw}
-            else:
-                merged = dict(DEFAULT_THEME)
+                if any(scope in raw for scope in ("common", "markdown", "json")):
+                    for scope in ("common", "markdown", "json"):
+                        section = raw.get(scope)
+                        if isinstance(section, dict):
+                            merged_by_scope[scope].update(section)
+                else:
+                    # Backward-compatible flat schema.
+                    for key, value in raw.items():
+                        if key in MARKDOWN_ALIASES or key in DEFAULT_THEME["markdown"]:
+                            merged_by_scope["markdown"][key] = value
+                        elif key in JSON_ALIASES or key in DEFAULT_THEME["json"]:
+                            merged_by_scope["json"][key] = value
+                        else:
+                            merged_by_scope["common"][key] = value
         except (OSError, json.JSONDecodeError):
-            merged = dict(DEFAULT_THEME)
-    else:
-        merged = dict(DEFAULT_THEME)
+            pass
 
     styles = {}
-    for key, value in merged.items():
-        token_name = TOKEN_ALIASES.get(key, key)
-        styles[token_name] = _parse_style_string(value) if isinstance(value, str) else value
+    for scope in ("common", "markdown", "json"):
+        for key, value in merged_by_scope[scope].items():
+            if scope == "markdown":
+                token_name = MARKDOWN_ALIASES.get(key, key)
+            elif scope == "json":
+                token_name = JSON_ALIASES.get(key, key)
+            else:
+                token_name = key
+            styles[token_name] = _parse_style_string(value) if isinstance(value, str) else value
     return styles
 
 

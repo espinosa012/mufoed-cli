@@ -187,3 +187,34 @@ class TestEditorValidIds:
     def test_editor_id_with_hyphens_ok(self):
         editor = EditorTextArea("text", id="my-editor-1")
         assert editor.id == "my-editor-1"
+
+
+class TestAutoClosePairs:
+    def test_pairs_mapping_contains_brackets_and_quotes(self):
+        pairs = EditorTextArea.AUTO_CLOSE_PAIRS
+        assert pairs["("] == ")"
+        assert pairs["["] == "]"
+        assert pairs["{"] == "}"
+        assert pairs['"'] == '"'
+        assert pairs["'"] == "'"
+
+    def test_delete_empty_pair_detection_parentheses(self):
+        editor = EditorTextArea("()")
+        assert editor._should_delete_empty_pair_on_backspace("()", 1) is True
+
+    def test_delete_empty_pair_detection_brackets(self):
+        editor = EditorTextArea("[]")
+        assert editor._should_delete_empty_pair_on_backspace("[]", 1) is True
+
+    def test_delete_empty_pair_detection_quotes(self):
+        editor = EditorTextArea('""')
+        assert editor._should_delete_empty_pair_on_backspace('""', 1) is True
+
+    def test_delete_empty_pair_detection_false_with_content(self):
+        editor = EditorTextArea("(a)")
+        assert editor._should_delete_empty_pair_on_backspace("(a)", 2) is False
+
+    def test_delete_empty_pair_detection_false_out_of_bounds(self):
+        editor = EditorTextArea("()")
+        assert editor._should_delete_empty_pair_on_backspace("()", 0) is False
+        assert editor._should_delete_empty_pair_on_backspace("()", 2) is False

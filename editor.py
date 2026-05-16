@@ -13,6 +13,14 @@ from theme_manager import build_text_area_theme
 
 
 class EditorTextArea(TextArea):
+    AUTO_CLOSE_PAIRS = {
+        "(": ")",
+        "[": "]",
+        "{": "}",
+        '"': '"',
+        "'": "'",
+    }
+
     MARKDOWN_LEVEL_QUERY = """
 (atx_heading (atx_h1_marker) @heading1.marker (inline) @heading1)
 (atx_heading (atx_h2_marker) @heading2.marker (inline) @heading2)
@@ -166,7 +174,47 @@ class EditorTextArea(TextArea):
             self.app.action_close_tab()
 
     async def _on_key(self, event: events.Key) -> None:
-        if event.key == "enter" and not self.read_only:
+        if self.read_only:
+            await super()._on_key(event)
+            return
+
+        if event.key == "backspace":
+            start, end = self.selection
+            if start == end:
+                row, col = self.cursor_location
+                line = self.document.get_line(row)
+                if self._should_delete_empty_pair_on_backspace(line, col):
+                    event.stop()
+                    event.prevent_default()
+                    self.replace(
+                        "",
+                        (row, col - 1),
+                        (row, col + 1),
+                        maintain_selection_offset=False,
+                    )
+                    self.cursor_location = (row, col - 1)
+                    return
+
+        typed_char = event.character
+        if typed_char is None and len(event.key) == 1:
+            typed_char = event.key
+
+        if typed_char in self.AUTO_CLOSE_PAIRS:
+            start, end = self.selection
+            if start == end:
+                event.stop()
+                event.prevent_default()
+                closing = self.AUTO_CLOSE_PAIRS[typed_char]
+                self.replace(
+                    typed_char + closing,
+                    start,
+                    end,
+                    maintain_selection_offset=False,
+                )
+                self.action_cursor_left()
+                return
+
+        if event.key == "enter":
             start, end = self.selection
             if start == end:
                 row, _ = self.cursor_location
@@ -216,6 +264,14 @@ class EditorTextArea(TextArea):
         if re.match(r"^\s*\d+[.)]\s*$", line):
             return True
         return False
+
+    def _should_delete_empty_pair_on_backspace(self, line: str, col: int) -> bool:
+        if col <= 0 or col >= len(line):
+            return False
+        opening = line[col - 1]
+        closing = line[col]
+        expected_closing = self.AUTO_CLOSE_PAIRS.get(opening)
+        return expected_closing == closing
 
     @staticmethod
     def _detect_language_for_path(file_path: Path) -> str | None:
