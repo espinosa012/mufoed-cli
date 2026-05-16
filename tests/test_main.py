@@ -1,8 +1,10 @@
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from editor import EditorTextArea
 from main import SaveDiscardCancelModal, VgNotebookApp
 from textual.widgets import TabbedContent
 
@@ -142,6 +144,83 @@ class TestAppInit:
             assert tabs.tab_count == 1
             assert tabs.active is not None
             assert "<" not in tabs.active
+
+    def test_extract_pdf_text_formats_pages(self, monkeypatch, tmp_path):
+        class FakePage:
+            def __init__(self, text):
+                self._text = text
+
+            def extract_text(self, layout=True):
+                assert layout is True
+                return self._text
+
+        class FakePdf:
+            is_encrypted = False
+
+            def __init__(self):
+                self.pages = [FakePage("One"), FakePage("Two")]
+                self.doc = SimpleNamespace(is_encrypted=False)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        def fake_open(_path):
+            return FakePdf()
+
+        monkeypatch.setattr("main.pdfplumber", SimpleNamespace(open=fake_open), raising=False)
+        app = VgNotebookApp(start_path=tmp_path)
+        out = app._extract_pdf_text(tmp_path / "sample.pdf")
+        assert out == "--- Page 1 ---\nOne\n\n--- Page 2 ---\nTwo"
+
+    def test_extract_pdf_text_rejects_encrypted(self, monkeypatch, tmp_path):
+        class FakePdf:
+            is_encrypted = True
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        monkeypatch.setattr("main.pdfplumber", SimpleNamespace(open=lambda _path: FakePdf()), raising=False)
+        app = VgNotebookApp(start_path=tmp_path)
+        with pytest.raises(RuntimeError):
+            app._extract_pdf_text(tmp_path / "secret.pdf")
+
+    @pytest.mark.asyncio
+    async def test_open_pdf_sets_editor_read_only(self, monkeypatch, tmp_path):
+        file_path = tmp_path / "doc.pdf"
+        file_path.write_bytes(b"%PDF-1.4")
+
+        class FakePdf:
+            is_encrypted = False
+
+            def __init__(self):
+                self.pages = [SimpleNamespace(extract_text=lambda layout=True: "PDF text")]
+                self.doc = SimpleNamespace(is_encrypted=False)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        monkeypatch.setattr("main.pdfplumber", SimpleNamespace(open=lambda _path: FakePdf()), raising=False)
+
+        app = VgNotebookApp(start_path=tmp_path)
+        async with app.run_test() as pilot:
+            app._open_file_in_tab(file_path)
+            await pilot.pause()
+
+            tabs = app.query_one("#main-tabs", TabbedContent)
+            pane = tabs.active_pane
+            assert pane is not None
+            editor = pane.query_one(EditorTextArea)
+            assert editor.read_only is True
+            assert "PDF text" in editor.text
 
 
 class TestSaveDiscardCancelModal:

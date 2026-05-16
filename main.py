@@ -4,6 +4,10 @@ import sys
 import shutil
 from pathlib import Path
 
+try:
+    import pdfplumber
+except ImportError:  # pragma: no cover
+    pdfplumber = None
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
@@ -176,6 +180,48 @@ class DeleteConfirmModal(ModalScreen):
             self.screen.focus_previous()
 
 
+class InfoModal(ModalScreen):
+    CSS = """
+    Screen {
+        align: center middle;
+    }
+    #info-modal {
+        width: 70;
+        max-width: 95%;
+        height: auto;
+        padding: 1 2;
+        border: round $panel;
+        background: $surface;
+    }
+    #info-modal Button {
+        width: 1fr;
+        margin-top: 1;
+    }
+    """
+
+    def __init__(self, message: str):
+        super().__init__()
+        self.message = message
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="info-modal"):
+            yield Static(self.message, id="info-message")
+            yield Button("OK", id="ok", variant="default")
+
+    def on_mount(self) -> None:
+        self.query_one("#ok", Button).focus()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "ok":
+            self.app.pop_screen()
+
+    def on_key(self, event) -> None:
+        if event.key in {"escape", "enter"}:
+            event.stop()
+            event.prevent_default()
+            self.app.pop_screen()
+
+
 class VgNotebookApp(App):
     CSS = """
     #sidebar {
@@ -327,19 +373,28 @@ class VgNotebookApp(App):
                 ed.focus()
             return
 
-        try:
-            text = file_path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            self.notify(f"Cannot read {file_path}", severity="error")
-            return
-
         tabs = self.query_one("#main-tabs", TabbedContent)
         ext = file_path.suffix.lower()
         lang = None
+        read_only = False
+        try:
+            if ext == ".pdf":
+                text = self._extract_pdf_text(file_path)
+                read_only = True
+            else:
+                text = file_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            self.notify(f"Cannot read {file_path}", severity="error")
+            return
+        except RuntimeError as error:
+            self.push_screen(InfoModal(str(error)))
+            return
+
         if ext == ".md":
             lang = "markdown"
 
         editor = EditorTextArea(text, file_path=file_path, language=lang)
+        editor.read_only = read_only
         pane_id = f"tab-{self._tab_counter}"
         self._tab_counter += 1
         pane = TabPane(f"{file_path.name}", id=pane_id)
@@ -358,10 +413,39 @@ class VgNotebookApp(App):
         editor = self._current_editor()
         if editor is None:
             return
+        if editor.read_only:
+            self.notify("This file is read-only", severity="warning")
+            return
         if editor.file_path is None:
             self._prompt_filename_and_save(editor)
             return
         self._save_editor_to_disk(editor, editor.file_path)
+
+    def _extract_pdf_text(self, file_path: Path) -> str:
+        if pdfplumber is None:
+            raise RuntimeError("Cannot open PDF: dependency 'pdfplumber' is not installed.")
+        try:
+            with pdfplumber.open(file_path) as pdf:
+                if self._pdf_is_encrypted(pdf):
+                    raise RuntimeError(f"Cannot open PDF '{file_path.name}': file is encrypted or password protected.")
+
+                sections = []
+                for index, page in enumerate(pdf.pages, start=1):
+                    page_text = page.extract_text(layout=True) or ""
+                    sections.append(f"--- Page {index} ---\n{page_text}")
+                return "\n\n".join(sections)
+        except RuntimeError:
+            raise
+        except Exception as error:
+            raise RuntimeError(f"Cannot open PDF '{file_path.name}': {error}") from error
+
+    def _pdf_is_encrypted(self, pdf) -> bool:
+        if bool(getattr(pdf, "is_encrypted", False)):
+            return True
+        doc = getattr(pdf, "doc", None)
+        if doc is None:
+            return False
+        return bool(getattr(doc, "is_encrypted", False))
 
     def action_close_tab(self) -> None:
         editor = self._current_editor()
