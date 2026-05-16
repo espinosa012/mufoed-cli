@@ -211,6 +211,59 @@ class TestMarkdownListExit:
         assert editor._is_empty_list_item_line("- item") is False
 
 
+class TestMarkdownFenceAssist:
+    def test_should_expand_markdown_fence_true(self):
+        editor = EditorTextArea("``", language="markdown")
+        assert editor._should_expand_markdown_fence("``", 2) is True
+
+    def test_should_expand_markdown_fence_false_with_prefix_text(self):
+        editor = EditorTextArea("x``", language="markdown")
+        assert editor._should_expand_markdown_fence("x``", 3) is False
+
+    def test_should_expand_markdown_fence_false_with_suffix_text(self):
+        editor = EditorTextArea("``x", language="markdown")
+        assert editor._should_expand_markdown_fence("``x", 2) is False
+
+    @pytest.mark.asyncio
+    async def test_markdown_fence_expands_via_keyboard_event(self):
+        editor = EditorTextArea("", language="markdown")
+
+        app = _EditorHarnessApp(editor)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("grave_accent", "grave_accent", "grave_accent")
+
+        assert editor.text == "```\n\n```"
+        assert editor.cursor_location == (1, 0)
+
+    def test_typed_char_fallback_for_dead_grave(self):
+        editor = EditorTextArea("", language="markdown")
+
+        class E:
+            character = None
+            key = "dead_grave"
+
+        assert editor._typed_char_from_event(E()) == "`"
+
+    def test_typed_char_fallback_for_combining_grave_character(self):
+        editor = EditorTextArea("", language="markdown")
+
+        class E:
+            character = "\u0300"
+            key = "unknown"
+
+        assert editor._typed_char_from_event(E()) == "`"
+
+    def test_typed_char_fallback_for_unknown_grave_named_key(self):
+        editor = EditorTextArea("", language="markdown")
+
+        class E:
+            character = None
+            key = "dead_grave_something"
+
+        assert editor._typed_char_from_event(E()) == "`"
+
+
 class TestEditorValidIds:
     def test_editor_id_must_be_valid_identifier(self):
         editor = EditorTextArea("text", id="valid-id")

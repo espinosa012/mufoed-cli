@@ -27,6 +27,9 @@ class EditorTextArea(TextArea):
         "left_parenthesis": "(",
         "left_square_bracket": "[",
         "left_curly_bracket": "{",
+        "grave_accent": "`",
+        "dead_grave": "`",
+        "dead_grave_accent": "`",
     }
 
     MARKDOWN_LEVEL_QUERY = """
@@ -267,6 +270,28 @@ class EditorTextArea(TextArea):
                     )
                     return
 
+        if self.language == "markdown" and typed_char == "`":
+            start, end = self.selection
+            if start == end:
+                row, col = self.cursor_location
+                line = self.document.get_line(row)
+                if self._should_expand_markdown_fence(line, col):
+                    event.stop()
+                    event.prevent_default()
+                    indent = self._line_indent(line)
+                    self._insert_markdown_fence_block(row, col, indent)
+                    return
+                if event.character is None:
+                    event.stop()
+                    event.prevent_default()
+                    self.replace(
+                        "`",
+                        start,
+                        end,
+                        maintain_selection_offset=False,
+                    )
+                    return
+
         if typed_char in self.AUTO_CLOSE_PAIRS:
             start, end = self.selection
             if start != end:
@@ -454,16 +479,46 @@ class EditorTextArea(TextArea):
 
     def _typed_char_from_event(self, event: events.Key) -> str | None:
         if event.character is not None:
+            if event.character == "\u0300":
+                return "`"
             return event.character
         if len(event.key) == 1:
             return event.key
-        return self.KEY_TO_CHAR_FALLBACK.get(event.key)
+        mapped = self.KEY_TO_CHAR_FALLBACK.get(event.key)
+        if mapped is not None:
+            return mapped
+        lowered = event.key.lower()
+        if "grave" in lowered:
+            return "`"
+        return None
 
     def _line_indent(self, line: str) -> str:
         match = re.match(r"^\s*", line)
         if match is None:
             return ""
         return match.group(0)
+
+    def _should_expand_markdown_fence(self, line: str, col: int) -> bool:
+        if col < 2:
+            return False
+        if line[col - 2 : col] != "``":
+            return False
+        before = line[: col - 2]
+        after = line[col:]
+        if before.strip() != "":
+            return False
+        if after.strip() != "":
+            return False
+        return True
+
+    def _insert_markdown_fence_block(self, row: int, col: int, indent: str) -> None:
+        self.replace(
+            "`\n" + indent + "\n" + indent + "```",
+            (row, col),
+            (row, col),
+            maintain_selection_offset=False,
+        )
+        self.cursor_location = (row + 1, len(indent))
 
     def _wrap_selection_with_pair(
         self,
