@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pyperclip
+from textual import events
+from textual.binding import Binding
+from textual.widgets import TextArea
+from textual.widgets._text_area import get_language
+
+from theme_manager import build_text_area_theme
+
+
+class EditorTextArea(TextArea):
+    MARKDOWN_LEVEL_QUERY = """
+(atx_heading (atx_h1_marker) @heading1.marker (inline) @heading1)
+(atx_heading (atx_h2_marker) @heading2.marker (inline) @heading2)
+(atx_heading (atx_h3_marker) @heading3.marker (inline) @heading3)
+(atx_heading (atx_h4_marker) @heading4.marker (inline) @heading4)
+(atx_heading (atx_h5_marker) @heading5.marker (inline) @heading5)
+(atx_heading (atx_h6_marker) @heading6.marker (inline) @heading6)
+
+(setext_heading (paragraph) @heading1 (setext_h1_underline) @heading1.marker)
+(setext_heading (paragraph) @heading2 (setext_h2_underline) @heading2.marker)
+
+[
+  (link_title)
+  (indented_code_block)
+  (fenced_code_block)
+] @text.literal
+
+[(fenced_code_block_delimiter)] @punctuation.delimiter
+
+(code_fence_content) @none
+
+[(link_destination)] @link.uri
+[(link_label)] @link.label
+
+[
+  (list_marker_plus)
+  (list_marker_minus)
+  (list_marker_star)
+  (list_marker_dot)
+  (list_marker_parenthesis)
+  (thematic_break)
+] @list.marker
+
+[
+  (block_continuation)
+  (block_quote_marker)
+] @punctuation.special
+
+[(backslash_escape)] @string.escape
+"""
+
+    BINDINGS = [
+        *TextArea.BINDINGS,
+        Binding("ctrl+w", "request_close_tab", show=False, priority=True),
+        Binding("ctrl+backspace", "delete_word_left", show=False, priority=True),
+        Binding("ctrl+delete", "delete_word_right", show=False, priority=True),
+        Binding("ctrl+left", "cursor_word_left", show=False, priority=True),
+        Binding("ctrl+right", "cursor_word_right", show=False, priority=True),
+        Binding("ctrl+shift+left", "cursor_word_left(True)", show=False, priority=True),
+        Binding("ctrl+shift+right", "cursor_word_right(True)", show=False, priority=True),
+    ]
+
+    def __init__(
+        self,
+        text: str = "",
+        *,
+        file_path: Path | None = None,
+        language: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+    ):
+        if language is None and file_path is not None:
+            suffix = file_path.suffix.lower()
+            if suffix == ".md":
+                language = "markdown"
+            elif suffix == ".py":
+                language = "python"
+            elif suffix == ".json":
+                language = "json"
+            elif suffix == ".toml":
+                language = "toml"
+            elif suffix == ".yaml" or suffix == ".yml":
+                language = "yaml"
+            elif suffix == ".html":
+                language = "html"
+            elif suffix == ".css":
+                language = "css"
+            elif suffix == ".js":
+                language = "javascript"
+            elif suffix == ".ts":
+                language = "typescript"
+            elif suffix == ".sh":
+                language = "bash"
+            elif suffix == ".sql":
+                language = "sql"
+        super().__init__(text, language=language, id=id, classes=classes)
+        self.tab_behavior = "indent"
+        self.indent_type = "spaces"
+        self.file_path = file_path
+        self._dirty = False
+        self._initial_text = text
+
+        vg_theme = build_text_area_theme()
+        self.register_theme(vg_theme)
+        self.theme = "vg_notebook"
+
+        if self.language == "markdown":
+            self.register_language(
+                "markdown",
+                get_language("markdown"),
+                self.MARKDOWN_LEVEL_QUERY,
+            )
+            self.update_highlight_query("markdown", self.MARKDOWN_LEVEL_QUERY)
+
+    def _on_mount(self) -> None:
+        self._initial_text = self.text
+
+    @property
+    def dirty(self) -> bool:
+        return self._dirty
+
+    @dirty.setter
+    def dirty(self, value: bool) -> None:
+        self._dirty = value
+
+    def _on_text_area_changed(self, event: TextArea.Changed) -> None:
+        new_dirty = self.text != self._initial_text
+        if new_dirty != self._dirty:
+            self._dirty = new_dirty
+            app = self.app
+            if hasattr(app, "update_tab_label"):
+                app.update_tab_label(self)
+
+    def mark_saved(self) -> None:
+        self._initial_text = self.text
+        self._dirty = False
+        app = self.app
+        if hasattr(app, "update_tab_label"):
+            app.update_tab_label(self)
+
+    def action_copy(self) -> None:
+        try:
+            selected = self.selected_text
+            if selected:
+                pyperclip.copy(selected)
+        except Exception:
+            pass
+
+    def action_cut(self) -> None:
+        try:
+            selected = self.selected_text
+            if selected:
+                pyperclip.copy(selected)
+        except Exception:
+            pass
+        super().action_cut()
+
+    def action_paste(self) -> None:
+        try:
+            text = pyperclip.paste()
+            if text:
+                start, end = self.selection
+                self.replace(text, start, end)
+                return
+        except Exception:
+            pass
+        super().action_paste()
+
+    def action_request_close_tab(self) -> None:
+        if hasattr(self.app, "action_close_tab"):
+            self.app.action_close_tab()
+
+    async def _on_key(self, event: events.Key) -> None:
+        if event.key == "enter" and not self.read_only:
+            start, end = self.selection
+            if start == end:
+                row, _ = self.cursor_location
+                line = self.document.get_line(row)
+                continuation = self._list_continuation_for_line(line)
+                if continuation is not None:
+                    event.stop()
+                    event.prevent_default()
+                    self.replace(
+                        "\n" + continuation,
+                        start,
+                        end,
+                        maintain_selection_offset=False,
+                    )
+                    return
+        await super()._on_key(event)
+
+    def _list_continuation_for_line(self, line: str) -> str | None:
+        unordered = re.match(r"^(\s*)([-*+])\s+", line)
+        if unordered:
+            indent, marker = unordered.groups()
+            return f"{indent}{marker} "
+
+        ordered = re.match(r"^(\s*)(\d+)([.)])\s+", line)
+        if ordered:
+            indent, number_text, separator = ordered.groups()
+            return f"{indent}{int(number_text) + 1}{separator} "
+
+        return None

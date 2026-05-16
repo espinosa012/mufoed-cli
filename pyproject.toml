@@ -1,0 +1,28 @@
+[project]
+name = "vg-notebook"
+version = "0.1.0"
+description = "Terminal Markdown editor built with Textual"
+requires-python = ">=3.10"
+authors = [
+    { name = "espinosa012" },
+]
+dependencies = [
+    "textual[syntax]>=0.40.0",
+    "pyperclip>=1.8.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["main", "editor", "theme_manager"]
+
+[project.scripts]
+vg-notebook = "main:main"

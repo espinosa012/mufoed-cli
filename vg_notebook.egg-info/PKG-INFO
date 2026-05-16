@@ -1,0 +1,11 @@
+Metadata-Version: 2.4
+Name: vg-notebook
+Version: 0.1.0
+Summary: Terminal Markdown editor built with Textual
+Author: espinosa012
+Requires-Python: >=3.10
+Requires-Dist: textual[syntax]>=0.40.0
+Requires-Dist: pyperclip>=1.8.0
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.23; extra == "dev"

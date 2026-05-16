@@ -1,0 +1,155 @@
+from pathlib import Path
+
+import pytest
+
+from editor import EditorTextArea
+
+
+class TestEditorTextAreaInit:
+    def test_default_init(self):
+        editor = EditorTextArea("hello")
+        assert editor.text == "hello"
+        assert editor.tab_behavior == "indent"
+        assert editor.indent_type == "spaces"
+        assert editor.file_path is None
+        assert editor.dirty is False
+
+    def test_init_with_file_path(self):
+        p = Path("test.md")
+        editor = EditorTextArea("# Hello", file_path=p)
+        assert editor.file_path == p
+        assert editor.language == "markdown"
+
+    def test_language_detection_md(self):
+        assert EditorTextArea("", file_path=Path("readme.md")).language == "markdown"
+
+    def test_language_detection_py(self):
+        assert EditorTextArea("", file_path=Path("app.py")).language == "python"
+
+    def test_language_detection_json(self):
+        assert EditorTextArea("", file_path=Path("data.json")).language == "json"
+
+    def test_language_detection_yaml(self):
+        assert EditorTextArea("", file_path=Path("config.yaml")).language == "yaml"
+        assert EditorTextArea("", file_path=Path("config.yml")).language == "yaml"
+
+    def test_language_detection_html(self):
+        assert EditorTextArea("", file_path=Path("page.html")).language == "html"
+
+    def test_language_detection_css(self):
+        assert EditorTextArea("", file_path=Path("style.css")).language == "css"
+
+    def test_language_detection_js(self):
+        assert EditorTextArea("", file_path=Path("app.js")).language == "javascript"
+
+    def test_language_detection_toml(self):
+        assert EditorTextArea("", file_path=Path("pyproject.toml")).language == "toml"
+
+    def test_language_detection_sh(self):
+        assert EditorTextArea("", file_path=Path("script.sh")).language == "bash"
+
+    def test_language_detection_sql(self):
+        assert EditorTextArea("", file_path=Path("query.sql")).language == "sql"
+
+    def test_language_detection_unknown(self):
+        assert EditorTextArea("", file_path=Path("Makefile")).language is None
+
+    def test_explicit_language_overrides_detection(self):
+        editor = EditorTextArea("x = 1", file_path=Path("data.json"), language="python")
+        assert editor.language == "python"
+
+    def test_no_file_path_no_auto_language(self):
+        editor = EditorTextArea("hello")
+        assert editor.language is None
+
+    def test_theme_registered(self):
+        editor = EditorTextArea("hello")
+        assert "vg_notebook" in editor.available_themes
+
+    def test_theme_active(self):
+        editor = EditorTextArea("hello")
+        assert editor.theme == "vg_notebook"
+
+
+class TestEditorDirtyState:
+    def test_initial_not_dirty(self):
+        editor = EditorTextArea("initial text")
+        assert editor.dirty is False
+
+    def test_dirty_setter(self):
+        editor = EditorTextArea("text")
+        editor.dirty = True
+        assert editor.dirty is True
+        editor.dirty = False
+        assert editor.dirty is False
+
+    def test_initial_text_matches_content(self):
+        editor = EditorTextArea("hello world")
+        assert editor._initial_text == "hello world"
+
+    def test_mark_saved_without_app(self):
+        editor = EditorTextArea("original")
+        editor._initial_text = "original"
+        editor.dirty = True
+        assert editor.dirty is True
+        editor._initial_text = "new content"
+        editor._dirty = False
+        assert editor.dirty is False
+
+
+class TestEditorTabBehavior:
+    def test_tab_behavior_is_indent(self):
+        editor = EditorTextArea("text")
+        assert editor.tab_behavior == "indent"
+
+    def test_indent_type_is_spaces(self):
+        editor = EditorTextArea("text")
+        assert editor.indent_type == "spaces"
+
+
+class TestMarkdownListContinuation:
+    def test_unordered_dash_continuation(self):
+        editor = EditorTextArea("- item")
+        assert editor._list_continuation_for_line("- item") == "- "
+
+    def test_unordered_star_continuation(self):
+        editor = EditorTextArea("* item")
+        assert editor._list_continuation_for_line("* item") == "* "
+
+    def test_ordered_dot_continuation(self):
+        editor = EditorTextArea("1. item")
+        assert editor._list_continuation_for_line("1. item") == "2. "
+
+    def test_ordered_paren_continuation(self):
+        editor = EditorTextArea("3) item")
+        assert editor._list_continuation_for_line("3) item") == "4) "
+
+    def test_respects_indentation(self):
+        editor = EditorTextArea("    - item")
+        assert editor._list_continuation_for_line("    - item") == "    - "
+
+    def test_respects_indentation_ordered(self):
+        editor = EditorTextArea("  9. item")
+        assert editor._list_continuation_for_line("  9. item") == "  10. "
+
+    def test_non_list_returns_none(self):
+        editor = EditorTextArea("plain text")
+        assert editor._list_continuation_for_line("plain text") is None
+
+    def test_list_without_space_returns_none(self):
+        editor = EditorTextArea("-item")
+        assert editor._list_continuation_for_line("-item") is None
+
+
+class TestEditorValidIds:
+    def test_editor_id_must_be_valid_identifier(self):
+        editor = EditorTextArea("text", id="valid-id")
+        assert editor.id == "valid-id"
+
+    def test_editor_id_with_dot_raises(self):
+        with pytest.raises(Exception):
+            EditorTextArea("text", id="bad.id")
+
+    def test_editor_id_with_hyphens_ok(self):
+        editor = EditorTextArea("text", id="my-editor-1")
+        assert editor.id == "my-editor-1"

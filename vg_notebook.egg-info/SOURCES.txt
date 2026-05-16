@@ -1,0 +1,13 @@
+editor.py
+main.py
+pyproject.toml
+theme_manager.py
+tests/test_editor.py
+tests/test_main.py
+tests/test_theme_manager.py
+vg_notebook.egg-info/PKG-INFO
+vg_notebook.egg-info/SOURCES.txt
+vg_notebook.egg-info/dependency_links.txt
+vg_notebook.egg-info/entry_points.txt
+vg_notebook.egg-info/requires.txt
+vg_notebook.egg-info/top_level.txt

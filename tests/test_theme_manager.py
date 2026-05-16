@@ -1,0 +1,174 @@
+import json
+from pathlib import Path
+
+import pytest
+from rich.style import Style
+
+from theme_manager import (
+    DEFAULT_THEME,
+    _parse_style_string,
+    build_text_area_theme,
+    load_theme,
+)
+
+
+class TestParseStyleString:
+    def test_simple_color(self):
+        s = _parse_style_string("cyan")
+        assert s.color.name == "cyan"
+        assert s.bold is False
+
+    def test_bold_color(self):
+        s = _parse_style_string("bold cyan")
+        assert s.color.name == "cyan"
+        assert s.bold is True
+
+    def test_hex_color(self):
+        s = _parse_style_string("#ff79c6")
+        assert s.color is not None
+        assert s.bold is False
+
+    def test_bold_hex_color(self):
+        s = _parse_style_string("bold #ff79c6")
+        assert s.color is not None
+        assert s.bold is True
+
+    def test_italic_color(self):
+        s = _parse_style_string("italic white")
+        assert s.color.name == "white"
+        assert s.italic is True
+
+    def test_underline_color(self):
+        s = _parse_style_string("underline cyan")
+        assert s.underline is True
+
+    def test_strikethrough_dim(self):
+        s = _parse_style_string("strikethrough dim")
+        assert s.strike is True
+        assert s.dim is True
+
+    def test_strike_keyword(self):
+        s = _parse_style_string("strike dim")
+        assert s.strike is True
+        assert s.dim is True
+
+    def test_bold_white(self):
+        s = _parse_style_string("bold white")
+        assert s.bold is True
+        assert s.color.name == "white"
+
+    def test_italic_dim(self):
+        s = _parse_style_string("italic dim")
+        assert s.italic is True
+        assert s.dim is True
+        assert s.color is None
+
+    def test_single_modifier(self):
+        s = _parse_style_string("bold")
+        assert s.bold is True
+        assert s.color is None
+
+    def test_empty_string(self):
+        s = _parse_style_string("")
+        assert s.color is None
+        assert s.bold is False
+
+
+class TestLoadTheme:
+    def test_default_theme_no_file(self):
+        styles = load_theme(None)
+        assert len(styles) == len(DEFAULT_THEME)
+
+    def test_valid_theme_file(self, tmp_path):
+        theme_data = {"heading_1": "bold #ff0000", "link.uri": "underline #00ff00"}
+        theme_file = tmp_path / "theme.json"
+        theme_file.write_text(json.dumps(theme_data))
+        styles = load_theme(theme_file)
+        assert styles["heading1"].bold is True
+        assert styles["link.uri"].underline is True
+
+    def test_missing_theme_file_falls_back(self, tmp_path):
+        styles = load_theme(tmp_path / "nonexistent.json")
+        assert len(styles) == len(DEFAULT_THEME)
+
+    def test_malformed_json_falls_back(self, tmp_path):
+        theme_file = tmp_path / "bad.json"
+        theme_file.write_text("{invalid json!!!")
+        styles = load_theme(theme_file)
+        assert len(styles) == len(DEFAULT_THEME)
+
+    def test_non_dict_json_falls_back(self, tmp_path):
+        theme_file = tmp_path / "list.json"
+        theme_file.write_text('["not", "a", "dict"]')
+        styles = load_theme(theme_file)
+        assert len(styles) == len(DEFAULT_THEME)
+
+    def test_partial_theme_merges_with_defaults(self, tmp_path):
+        theme_data = {"heading_1": "bold #ff0000"}
+        theme_file = tmp_path / "partial.json"
+        theme_file.write_text(json.dumps(theme_data))
+        styles = load_theme(theme_file)
+        assert styles["heading1"].bold is True
+        assert "inline_code" in styles
+
+    def test_existing_theme_file(self):
+        project_theme = Path(__file__).resolve().parent.parent / "theme.json"
+        if project_theme.exists():
+            styles = load_theme(project_theme)
+            assert "heading1" in styles
+            assert "heading2" in styles
+            assert "heading3" in styles
+            assert "heading4" in styles
+            assert "heading5" in styles
+            assert "heading6" in styles
+            assert "link.uri" in styles
+
+    def test_all_default_keys_present(self):
+        styles = load_theme(None)
+        for key in DEFAULT_THEME:
+            assert key in styles, f"Missing key: {key}"
+
+    def test_tree_sitter_token_names(self):
+        styles = load_theme(None)
+        ts_tokens = [
+            "heading1", "heading2", "heading3", "heading4", "heading5", "heading6",
+            "heading1.marker", "heading2.marker", "heading3.marker",
+            "heading4.marker", "heading5.marker", "heading6.marker",
+            "bold", "italic", "strikethrough",
+            "inline_code", "text.literal", "link.uri", "link.label",
+            "list.marker", "punctuation.special", "punctuation.delimiter",
+            "info_string", "string.escape",
+        ]
+        for token in ts_tokens:
+            assert token in styles, f"Missing tree-sitter token: {token}"
+
+
+class TestBuildTextAreaTheme:
+    def test_theme_name(self):
+        theme = build_text_area_theme(None)
+        assert theme.name == "vg_notebook"
+
+    def test_theme_has_syntax_styles(self):
+        theme = build_text_area_theme(None)
+        assert len(theme.syntax_styles) >= 10
+
+    def test_theme_base_style(self):
+        theme = build_text_area_theme(None)
+        assert theme.base_style is not None
+
+    def test_theme_from_file(self, tmp_path):
+        theme_data = {"heading_1": "bold #ff0000"}
+        theme_file = tmp_path / "theme.json"
+        theme_file.write_text(json.dumps(theme_data))
+        theme = build_text_area_theme(theme_file)
+        assert theme.name == "vg_notebook"
+        assert "heading1" in theme.syntax_styles
+
+    def test_theme_missing_file_graceful(self):
+        theme = build_text_area_theme(Path("/nonexistent/theme.json"))
+        assert theme.name == "vg_notebook"
+        assert len(theme.syntax_styles) > 0
+
+    def test_dracula_heading_color(self):
+        theme = build_text_area_theme(None)
+        assert theme.syntax_styles["heading1"].bold is True
