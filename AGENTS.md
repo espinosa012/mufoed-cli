@@ -2,11 +2,13 @@
 
 ## Project shape
 - Keep module boundaries: `main.py` (app orchestration/modals/file flows), `editor.py` (`EditorTextArea` + `CsvViewer`), `theme_manager.py` (theme parsing + CSV column palette).
+- New modular structure for editing assistance (Jan 2026): `editing/` package with language-specific assistants in `editing/assistants/` (JSON, Markdown, ENV, auto-pairs).
 - Packaging is module-based (`pyproject.toml` uses `py-modules = ["main", "editor", "theme_manager"]`), so avoid moving logic into new package paths without updating packaging.
 
 ## Run and test
 - Launch: `bash vg-notebook.sh` or `uv run main.py [path]`.
-- Test suite: `.venv/bin/python -m pytest tests/ -v`.
+- Test suite: `.venv/bin/python -m pytest tests/ -v`. Single file: `.venv/bin/python -m pytest tests/test_editor.py -v`.
+- Tests use `pytest-asyncio` for `run_test()` harnesses (both `test_main.py` and `test_editor.py`).
 - No lint/typecheck task is configured in repo.
 
 ## Behavior that is easy to regress
@@ -15,6 +17,7 @@
 - Clipboard operations are routed through `pyperclip` (editor + CSV); keep this for system clipboard behavior.
 - Opening an already-open file must focus existing tab (`_open_files` map keyed by resolved path), not create duplicates.
 - Starting with a missing file path must create the file and open it.
+- Tab panes store editor references as `_vg_editor` (EditorTextArea) and `_vg_raw_editor` (CsvViewer); these are used throughout tab/save/quit/dirty logic.
 
 ## File-type flows
 - `.csv` opens in `CsvViewer` (editable cell grid, fixed header row, row/col status line, header highlight follows active data-column).
@@ -32,9 +35,10 @@
 - `csv.column_colors` is a list config value (not a syntax token); colors wrap when columns exceed list length.
 - Loader is intentionally forgiving: missing/malformed file falls back to defaults; flat legacy keys are still accepted.
 
-## Dirty-state caveat
-- Dirty tab label uses `*` for both editor and CSV tabs, and closing a dirty active tab prompts save/discard.
-- Current quit path checks dirty `EditorTextArea` tabs only; dirty CSV tabs are not included in quit prompt flow (important when touching quit/save logic).
+## Config and state
+- CSV delimiter is persisted in `config.json` (key `csv.delimiter`); changing it via Settings modal writes the file and updates all open CSV viewers.
+- Dirty tab label uses `*` for both editor and CSV tabs. Quit path checks both `_vg_editor` (EditorTextArea) and `_vg_raw_editor` (CsvViewer) dirty states; only the first dirty tab gets a save/discard modal (remaining dirty tabs are not individually prompted).
+- Untitled files default extension is `.md`; `FilenamePromptModal` handles the save-as flow. `_prompt_filename_and_save` routes saves through `CsvViewer` vs `EditorTextArea` dispatch.
 
-## Manual verification worth doing after CSV-related changes
+## Manual verification after CSV-related changes
 - Open a CSV and verify `Tab`/`Shift+Tab` column navigation, header active-column highlight, and visible column-color wraparound.

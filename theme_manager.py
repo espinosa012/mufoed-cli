@@ -83,6 +83,7 @@ DEFAULT_THEME = {
             "#6272a4",
         ],
         "header_active": "bold underline #282a36 on #f1fa8c",
+        "cursor_row": "on #343746",
     },
 }
 
@@ -138,7 +139,9 @@ def _parse_style_string(style_str: str) -> Style:
     underline = False
     strikethrough = False
     dim = False
-    for part in parts:
+    i = 0
+    while i < len(parts):
+        part = parts[i]
         if part == "bold":
             bold = True
         elif part == "italic":
@@ -151,8 +154,12 @@ def _parse_style_string(style_str: str) -> Style:
             strikethrough = True
         elif part == "dim":
             dim = True
+        elif part == "on" and i + 1 < len(parts):
+            bgcolor = parts[i + 1]
+            i += 1
         else:
             color = part
+        i += 1
     return Style(
         color=color,
         bgcolor=bgcolor,
@@ -240,7 +247,11 @@ def load_csv_theme(theme_path: Path | str | None = None) -> dict[str, Style | li
     header_active = styles.get("header_active")
     if not isinstance(header_active, Style):
         header_active = _parse_style_string(DEFAULT_THEME["csv"]["header_active"])
+    cursor_row = styles.get("cursor_row")
+    if not isinstance(cursor_row, Style):
+        cursor_row = _parse_style_string(DEFAULT_THEME["csv"]["cursor_row"])
     return {
         "column_colors": column_colors,
         "header_active": header_active,
+        "cursor_row": cursor_row,
     }

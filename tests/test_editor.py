@@ -303,15 +303,15 @@ class TestMarkdownFenceAssist:
 
 class TestEditorValidIds:
     def test_editor_id_must_be_valid_identifier(self):
-        editor = EditorTextArea("text", id="valid-id")
+        editor = EditorTextArea("text", _id="valid-id")
         assert editor.id == "valid-id"
 
     def test_editor_id_with_dot_raises(self):
         with pytest.raises(Exception):
-            EditorTextArea("text", id="bad.id")
+            EditorTextArea("text", _id="bad.id")
 
     def test_editor_id_with_hyphens_ok(self):
-        editor = EditorTextArea("text", id="my-editor-1")
+        editor = EditorTextArea("text", _id="my-editor-1")
         assert editor.id == "my-editor-1"
 
 
