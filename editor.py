@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pyperclip
 # noinspection PyUnresolvedReferences
@@ -21,7 +22,11 @@ from editing.assistants import (
 )
 from editing.language_detector import LanguageDetector
 from editing.text_utils import TextUtils
-from theme_manager import build_text_area_theme, load_csv_theme
+from theme.theme_manager import build_text_area_theme, load_csv_theme
+
+if TYPE_CHECKING:
+    # Avoid circular import for type hints
+    pass
 
 
 class EditorTextArea(TextArea):
@@ -142,6 +147,12 @@ class EditorTextArea(TextArea):
 
         # Cursor move callback
         self._on_cursor_move = None
+        
+        # Optional: CSV source viewer (used when viewing CSV in raw text mode)
+        self._csv_source_viewer: CsvViewer | None = None
+        
+        # Optional: Untitled name for new files
+        self.untitled_name: str | None = None
 
         # Apply custom theme
         vg_theme = build_text_area_theme()
@@ -200,6 +211,26 @@ class EditorTextArea(TextArea):
         app = self.app
         if hasattr(app, "update_tab_label"):
             app.update_tab_label(self)
+
+    # ==================== CSV Source Viewer ====================
+
+    @property
+    def csv_source_viewer(self):
+        """Get the CSV viewer associated with this editor (if viewing CSV as text).
+        
+        Returns:
+            CsvViewer or None
+        """
+        return self._csv_source_viewer
+
+    @csv_source_viewer.setter
+    def csv_source_viewer(self, viewer) -> None:
+        """Set the CSV viewer associated with this editor.
+        
+        Args:
+            viewer: CsvViewer instance or None
+        """
+        self._csv_source_viewer = viewer
 
     # ==================== Clipboard Actions ====================
 
@@ -620,6 +651,17 @@ class CsvViewer(DataTable):
             else:
                 values.append(str(cell))
         return values
+
+    def get_row_values(self, row_index: int) -> list[str]:
+        """Get the values of a specific row.
+        
+        Args:
+            row_index: The row index
+            
+        Returns:
+            List of string values for the row
+        """
+        return self._row_values_at(row_index)
 
     def _update_dirty_state(self) -> None:
         if self.total_rows == 0:

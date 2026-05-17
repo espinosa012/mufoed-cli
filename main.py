@@ -25,7 +25,7 @@ from ui.modals import (
     InfoModal,
     SettingsModal,
 )
-from ui.widgets import AsciiDirectoryTree
+from ui.widgets import AsciiDirectoryTree, EditorTabPane
 from ui.commands import SettingsCommandProvider
 
 
@@ -241,8 +241,8 @@ class VgNotebookApp(App):
             return
         
         # Handle CSV raw editor
-        if hasattr(content, "_csv_source_viewer"):
-            csv_viewer = content._csv_source_viewer
+        if isinstance(content, EditorTextArea) and content.csv_source_viewer is not None:
+            csv_viewer = content.csv_source_viewer
             if csv_viewer.file_path is None:
                 self._prompt_filename_and_save(csv_viewer)
                 return
@@ -351,10 +351,11 @@ class VgNotebookApp(App):
 
     def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
         """Handle tab activation."""
-        content = getattr(event.pane, "_vg_editor", None)
-        self._update_status_for_content(content)
-        if content is not None:
-            content.focus()
+        if isinstance(event.pane, EditorTabPane):
+            content = event.pane.editor
+            self._update_status_for_content(content)
+            if content is not None:
+                content.focus()
 
     def on_tabbed_content_cleared(self, event: TabbedContent.Cleared) -> None:
         """Handle all tabs being cleared."""
@@ -401,30 +402,26 @@ class VgNotebookApp(App):
     def action_toggle_csv_view(self) -> None:
         """Toggle between CSV grid view and raw text view."""
         pane = self.tab_manager.get_current_tab_pane()
-        if pane is None:
-            return
-        
-        current = getattr(pane, "_vg_editor", None)
-        if current is None:
+        if pane is None or pane.editor is None:
             return
 
-        if isinstance(current, CsvViewer):
-            self._switch_to_raw_csv_view(pane, current)
-        elif hasattr(current, "_csv_source_viewer"):
-            self._switch_to_csv_grid_view(pane, current)
+        if isinstance(pane.editor, CsvViewer):
+            self._switch_to_raw_csv_view(pane, pane.editor)
+        elif isinstance(pane.editor, EditorTextArea) and pane.editor.csv_source_viewer is not None:
+            self._switch_to_csv_grid_view(pane, pane.editor)
 
-    def _switch_to_raw_csv_view(self, pane, csv_viewer: CsvViewer) -> None:
+    def _switch_to_raw_csv_view(self, pane: EditorTabPane, csv_viewer: CsvViewer) -> None:
         """Switch from CSV grid to raw text view."""
         if csv_viewer.file_path is None:
             return
         
         csv_text = FileManager.csv_viewer_to_text(csv_viewer)
         raw_editor = EditorTextArea(csv_text, file_path=csv_viewer.file_path)
-        raw_editor._csv_source_viewer = csv_viewer
+        raw_editor.csv_source_viewer = csv_viewer
         raw_editor._on_cursor_move = lambda: self._update_csv_raw_status(raw_editor)
         
-        pane._vg_raw_editor = csv_viewer
-        pane._vg_editor = raw_editor
+        pane.raw_csv_editor = csv_viewer
+        pane.editor = raw_editor
         csv_viewer.remove()
         
         async def _mount_raw():
@@ -434,14 +431,14 @@ class VgNotebookApp(App):
         
         self.run_worker(_mount_raw())
 
-    def _switch_to_csv_grid_view(self, pane, raw_editor: EditorTextArea) -> None:
+    def _switch_to_csv_grid_view(self, pane: EditorTabPane, raw_editor: EditorTextArea) -> None:
         """Switch from raw text view to CSV grid."""
-        csv_viewer = getattr(pane, "_vg_raw_editor", None)
-        if csv_viewer is None:
+        if not pane.has_raw_csv_editor():
             return
         
-        pane._vg_editor = csv_viewer
-        del pane._vg_raw_editor
+        csv_viewer = pane.raw_csv_editor
+        pane.editor = csv_viewer
+        pane.clear_raw_csv_editor()
         raw_editor.remove()
         
         async def _mount_csv():
@@ -583,7 +580,7 @@ class VgNotebookApp(App):
         self.notify(f"Deleted {target_path.name}")
         
         # Remove from open files tracking
-        self.tab_manager._open_files.pop(target_path.resolve(), None)
+        self.tab_manager.remove_file_from_tracking(target_path)
         
         # Refresh sidebar
         self._refresh_sidebar_and_focus()
@@ -617,7 +614,7 @@ class VgNotebookApp(App):
         """
         if isinstance(content, CsvViewer):
             self.update_csv_status(content)
-        elif hasattr(content, "_csv_source_viewer"):
+        elif isinstance(content, EditorTextArea) and content.csv_source_viewer is not None:
             self._update_csv_raw_status(content)
         else:
             self._clear_csv_status()
@@ -657,7 +654,7 @@ class VgNotebookApp(App):
         except NoMatches:
             return
         
-        viewer = editor._csv_source_viewer
+        viewer = editor.csv_source_viewer
         total = viewer.total_rows
         row, _ = editor.cursor_location
         display_row = max(row + 1, 1)
@@ -671,7 +668,8 @@ class VgNotebookApp(App):
             return
         status.update("")
 
-    def _csv_row_preview(self, viewer: CsvViewer) -> Text | None:
+    @staticmethod
+    def _csv_row_preview(viewer: CsvViewer) -> Text | None:
         """Generate a preview of the current CSV row.
         
         Args:
@@ -685,7 +683,7 @@ class VgNotebookApp(App):
         
         row_index = viewer.cursor_row
         col_index = viewer.cursor_column
-        values = viewer._row_values_at(row_index)
+        values = viewer.get_row_values(row_index)
         delimiter = viewer.delimiter
         preview = Text()
         
@@ -711,10 +709,9 @@ class VgNotebookApp(App):
         self.config_manager.csv_delimiter = delimiter
         
         tabs = self.query_one("#main-tabs", TabbedContent)
-        for pane in tabs.query("TabPane"):
-            viewer = getattr(pane, "_vg_editor", None)
-            if isinstance(viewer, CsvViewer):
-                viewer.set_delimiter(delimiter)
+        for pane in tabs.query(EditorTabPane):
+            if isinstance(pane.editor, CsvViewer):
+                pane.editor.set_delimiter(delimiter)
         
         content = self.tab_manager.get_current_content()
         if isinstance(content, CsvViewer):

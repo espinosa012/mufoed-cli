@@ -4,10 +4,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from textual.widgets import TabbedContent, TabPane
+from textual.widgets import TabbedContent
 from textual.css.query import NoMatches
 
 from editor import CsvViewer, EditorTextArea
+from ui.widgets import EditorTabPane
 
 if TYPE_CHECKING:
     from textual.app import App
@@ -27,17 +28,19 @@ class TabManager:
         self._tab_counter = 1
         self._untitled_index = 1
 
-    def get_current_tab_pane(self) -> TabPane | None:
+    def get_current_tab_pane(self) -> EditorTabPane | None:
         """Get the currently active tab pane.
         
         Returns:
-            Current TabPane or None if no tabs exist
+            Current EditorTabPane or None if no tabs exist
         """
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         active = tabs.active
         if not active:
             return None
-        return tabs.get_pane(active)
+        pane = tabs.get_pane(active)
+        # Return None if it's not our custom pane type
+        return pane if isinstance(pane, EditorTabPane) else None
 
     def get_current_content(self):
         """Get the content (editor/viewer) of the current tab.
@@ -48,7 +51,7 @@ class TabManager:
         pane = self.get_current_tab_pane()
         if pane is None:
             return None
-        return getattr(pane, "_vg_editor", None)
+        return pane.editor
 
     def get_current_editor(self) -> EditorTextArea | None:
         """Get the current editor if it's an EditorTextArea.
@@ -59,19 +62,18 @@ class TabManager:
         content = self.get_current_content()
         return content if isinstance(content, EditorTextArea) else None
 
-    def find_pane_for_editor(self, editor) -> TabPane | None:
+    def find_pane_for_editor(self, editor) -> EditorTabPane | None:
         """Find the tab pane containing a specific editor.
         
         Args:
             editor: The editor to search for
             
         Returns:
-            TabPane containing the editor, or None
+            EditorTabPane containing the editor, or None
         """
         tabs = self.app.query_one("#main-tabs", TabbedContent)
-        for pane in tabs.query(TabPane):
-            ed = getattr(pane, "_vg_editor", None)
-            if ed is editor:
+        for pane in tabs.query(EditorTabPane):
+            if pane.editor is editor:
                 return pane
         return None
 
@@ -85,6 +87,14 @@ class TabManager:
             True if file is open, False otherwise
         """
         return file_path in self._open_files
+
+    def remove_file_from_tracking(self, file_path: Path) -> None:
+        """Remove a file from the open files tracking.
+        
+        Args:
+            file_path: Path to remove from tracking
+        """
+        self._open_files.pop(file_path.resolve(), None)
 
     def focus_open_file(self, file_path: Path) -> bool:
         """Focus an already-open file tab.
@@ -103,11 +113,9 @@ class TabManager:
         tabs.show_tab(pane_id)
         
         editor_pane = tabs.get_pane(pane_id)
-        if editor_pane:
-            ed = getattr(editor_pane, "_vg_editor", None)
-            if ed is not None:
-                ed.focus()
-                return True
+        if isinstance(editor_pane, EditorTabPane) and editor_pane.editor is not None:
+            editor_pane.editor.focus()
+            return True
         return False
 
     def add_tab(self, content, label: str, file_path: Path | None = None) -> str:
@@ -125,8 +133,8 @@ class TabManager:
         pane_id = f"tab-{self._tab_counter}"
         self._tab_counter += 1
         
-        pane = TabPane(label, id=pane_id)
-        pane._vg_editor = content
+        pane = EditorTabPane(label, id=pane_id)
+        pane.editor = content
 
         async def _add_and_focus():
             await tabs.add_pane(pane)
@@ -151,7 +159,7 @@ class TabManager:
         if active:
             async def _remove():
                 await tabs.remove_pane(active)
-                remaining = [pane for pane in tabs.query(TabPane) if pane.id]
+                remaining = [pane for pane in tabs.query(EditorTabPane) if pane.id]
                 if not remaining:
                     from ui.widgets import AsciiDirectoryTree
                     self.app.query_one("#sidebar", AsciiDirectoryTree).focus()
@@ -188,15 +196,13 @@ class TabManager:
             index: Zero-based tab index
         """
         tabs = self.app.query_one("#main-tabs", TabbedContent)
-        pane_ids = [pane.id for pane in tabs.query(TabPane) if pane.id]
+        pane_ids = [pane.id for pane in tabs.query(EditorTabPane) if pane.id]
         
         if index < len(pane_ids):
             tabs.show_tab(pane_ids[index])
             pane = tabs.get_pane(pane_ids[index])
-            if pane is not None:
-                content = getattr(pane, "_vg_editor", None)
-                if content is not None:
-                    content.focus()
+            if isinstance(pane, EditorTabPane) and pane.editor is not None:
+                pane.editor.focus()
 
     def get_next_untitled_name(self) -> str:
         """Get the next untitled file name.
@@ -217,12 +223,10 @@ class TabManager:
         dirty_editors = []
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         
-        for pane in tabs.query(TabPane):
-            ed = getattr(pane, "_vg_editor", None)
-            if ed is not None and getattr(ed, "dirty", False):
-                dirty_editors.append(ed)
-            csv_viewer = getattr(pane, "_vg_raw_editor", None)
-            if csv_viewer is not None and getattr(csv_viewer, "dirty", False):
-                dirty_editors.append(csv_viewer)
+        for pane in tabs.query(EditorTabPane):
+            if pane.editor is not None and getattr(pane.editor, "dirty", False):
+                dirty_editors.append(pane.editor)
+            if pane.has_raw_csv_editor() and getattr(pane.raw_csv_editor, "dirty", False):
+                dirty_editors.append(pane.raw_csv_editor)
         
         return dirty_editors

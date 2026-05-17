@@ -1,3 +1,7 @@
+editing
 editor
 main
+managers
+theme
 theme_manager
+ui

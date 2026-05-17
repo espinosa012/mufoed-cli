@@ -24,7 +24,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 py-modules = ["main", "editor", "theme_manager"]
-packages = ["ui", "ui.modals", "ui.widgets", "managers", "editing", "editing.assistants"]
+packages = ["ui", "ui.modals", "ui.widgets", "managers", "editing", "editing.assistants", "theme"]
 
 [project.scripts]
 vg-notebook = "main:main"
