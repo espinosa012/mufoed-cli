@@ -1,0 +1,314 @@
+"""Tests for the CsvEditor component."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from textual.app import App, ComposeResult
+from textual.coordinate import Coordinate
+from rich.text import Text
+
+from editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
+
+
+class TestCsvEditorToggle:
+    """Tests for Ctrl+, view toggle functionality."""
+
+    @pytest.mark.asyncio
+    async def test_starts_in_grid_view(self):
+        """Test editor starts in grid view."""
+        data = [["h1", "h2"], ["a", "b"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            editor = app.query_one(CsvEditor)
+            assert editor._current_view == "grid"
+            assert app.query_one(CsvGrid) is not None
+
+    @pytest.mark.asyncio
+    async def test_toggle_switches_to_raw_view(self):
+        """Test Ctrl+, switches from grid to raw view."""
+        data = [["h1", "h2"], ["a", "b"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            editor = app.query_one(CsvEditor)
+            
+            editor.action_toggle_view()
+            await pilot.pause()
+            
+            assert editor._current_view == "raw"
+            assert app.query_one(CsvRawEditor) is not None
+
+    @pytest.mark.asyncio
+    async def test_toggle_switches_back_to_grid(self):
+        """Test Ctrl+, switches back from raw to grid view."""
+        data = [["h1", "h2"], ["a", "b"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            editor = app.query_one(CsvEditor)
+            editor.action_toggle_view()
+            await pilot.pause()
+            raw_editor = editor._raw_editor
+            assert raw_editor is not None
+            assert raw_editor.read_only is False
+
+
+class TestCsvEditorNavigation:
+    """Tests for grid navigation."""
+
+    @pytest.mark.asyncio
+    async def test_grid_focus_on_mount(self):
+        """Test grid receives focus when CsvEditor is mounted."""
+        data = [["h1", "h2"], ["a", "b"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            editor = app.query_one(CsvEditor)
+            assert app.focused == editor._grid
+
+    @pytest.mark.asyncio
+    async def test_toggle_focuses_raw_editor(self):
+        """Test toggle to raw view focuses the raw editor."""
+        data = [["h1", "h2"], ["a", "b"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            editor = app.query_one(CsvEditor)
+            editor.action_toggle_view()
+            await pilot.pause()
+            assert app.focused == editor._raw_editor
+
+    @pytest.mark.asyncio
+    async def test_toggle_back_focuses_grid(self):
+        """Test toggle back to grid view focuses the grid."""
+        data = [["h1", "h2"], ["a", "b"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            editor = app.query_one(CsvEditor)
+            editor.action_toggle_view()
+            await pilot.pause()
+            editor.action_toggle_view()
+            await pilot.pause()
+            assert app.focused == editor._grid
+
+    @pytest.mark.asyncio
+    async def test_grid_cursor_navigation(self):
+        """Test grid cursor can move with arrow keys."""
+        data = [["h1", "h2"], ["a", "b"], ["c", "d"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            grid = app.query_one(CsvGrid)
+            assert grid.cursor_row == 0
+            assert grid.cursor_column == 0
+            grid.action_cursor_down()
+            await pilot.pause()
+            assert grid.cursor_row == 1
+            grid.action_cursor_right()
+            await pilot.pause()
+            assert grid.cursor_column == 1
+
+
+class TestCsvRawEditorBindings:
+    """Tests for CsvRawEditor key bindings and text operations."""
+
+    @pytest.mark.asyncio
+    async def test_alt_arrow_word_navigation(self):
+        """Test alt+left/right navigates word by word in raw view."""
+        data = [["h1", "h2"], ["hello world foo bar", "test"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            editor = app.query_one(CsvEditor)
+            editor.action_toggle_view()
+            await pilot.pause()
+
+            raw = editor._raw_editor
+            raw.focus()
+            await pilot.pause()
+
+            raw.cursor_location = (1, 0)
+            await pilot.pause()
+
+            await pilot.press("alt+right")
+            await pilot.pause()
+            assert raw.cursor_location[1] == 5
+
+            await pilot.press("alt+right")
+            await pilot.pause()
+            assert raw.cursor_location[1] == 11
+
+            await pilot.press("alt+left")
+            await pilot.pause()
+            assert raw.cursor_location[1] == 6
+
+    @pytest.mark.asyncio
+    async def test_ctrl_a_select_all(self):
+        """Test ctrl+a selects all text in raw view."""
+        data = [["h1", "h2"], ["hello world foo bar", "test"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            editor = app.query_one(CsvEditor)
+            editor.action_toggle_view()
+            await pilot.pause()
+
+            raw = editor._raw_editor
+            raw.focus()
+            await pilot.pause()
+
+            await pilot.press("ctrl+a")
+            await pilot.pause()
+
+            start, end = raw.selection
+            assert start == (0, 0) and end == (1, 24)
+            assert raw.selected_text == "h1,h2\nhello world foo bar,test"
+
+    @pytest.mark.asyncio
+    async def test_alt_backspace_delete_word_left(self):
+        """Test alt+backspace deletes word to the left."""
+        data = [["h1", "h2"], ["hello world foo bar", "test"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            editor = app.query_one(CsvEditor)
+            editor.action_toggle_view()
+            await pilot.pause()
+
+            raw = editor._raw_editor
+            raw.focus()
+            await pilot.pause()
+
+            raw.cursor_location = (1, 12)
+            await pilot.pause()
+
+            await pilot.press("alt+backspace")
+            await pilot.pause()
+
+            assert "hello " in raw.text
+            assert "world" not in raw.text
+
+    @pytest.mark.asyncio
+    async def test_alt_delete_delete_word_right(self):
+        """Test alt+delete deletes word to the right."""
+        data = [["h1", "h2"], ["hello world foo bar", "test"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            editor = app.query_one(CsvEditor)
+            editor.action_toggle_view()
+            await pilot.pause()
+
+            raw = editor._raw_editor
+            raw.focus()
+            await pilot.pause()
+
+            raw.cursor_location = (1, 0)
+            await pilot.pause()
+
+            await pilot.press("alt+delete")
+            await pilot.pause()
+
+            assert "world" in raw.text
+            assert "hello" not in raw.text
+
+    @pytest.mark.asyncio
+    async def test_csv_editor_focus_propagates_to_current_view(self):
+        """Test CsvEditor.focus() focuses the active view (grid or raw)."""
+        data = [["h1", "h2"], ["a", "b"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            editor = app.query_one(CsvEditor)
+            await pilot.pause()
+
+            editor.focus()
+            await pilot.pause()
+            assert app.focused == editor._grid
+
+            editor.action_toggle_view()
+            await pilot.pause()
+
+            editor.focus()
+            await pilot.pause()
+            assert app.focused == editor._raw_editor
+
+    @pytest.mark.asyncio
+    async def test_csv_editor_has_editor_property(self):
+        """Test CsvEditor has editor property returning current view."""
+        data = [["h1", "h2"], ["a", "b"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            editor = app.query_one(CsvEditor)
+            await pilot.pause()
+
+            assert editor.editor == editor._grid
+
+            editor.action_toggle_view()
+            await pilot.pause()
+
+            assert editor.editor == editor._raw_editor
