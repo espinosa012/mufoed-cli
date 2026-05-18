@@ -54,7 +54,7 @@ class CsvGrid(DataTable):
         classes: str | None = None,
     ) -> None:
         # data includes header as first row
-        super().__init__(show_header=True, id=_id, classes=classes)
+        super().__init__(show_header=True, show_row_labels=True, id=_id, classes=classes)
         self._delimiter = delimiter
         self._column_colors = column_colors or []
         self._editing_cell: Coordinate | None = None
@@ -96,12 +96,12 @@ class CsvGrid(DataTable):
         for col_idx, label in enumerate(header):
             self.add_column(str(label))
 
-        for row in self._csv_data[1:]:
+        for row_idx, row in enumerate(self._csv_data[1:], start=1):
             styled_row = [
                 self._styled_cell(str(val), col_idx)
                 for col_idx, val in enumerate(row)
             ]
-            self.add_row(*styled_row)
+            self.add_row(*styled_row, label=str(row_idx))
 
         if self.row_count > 0:
             self.cursor_coordinate = Coordinate(0, 0)
@@ -270,11 +270,10 @@ class CsvGrid(DataTable):
         row, col = self._editing_cell
         previous = self._edit_original
         if row == -1:
-            # Header row editing
+            # Header row editing - update data and reload
             if col < len(self._csv_data[0]):
                 self._csv_data[0][col] = self._edit_buffer
-                column_key = self._column_locations.get_key(col)
-                self.update_cell(column_key, column_key, self._styled_cell(self._edit_buffer, col))
+                self._load_data()
                 self._push_undo_header(col, previous)
                 self._notify_data_changed()
         else:
@@ -291,8 +290,7 @@ class CsvGrid(DataTable):
             # Header row - revert to original
             if col < len(self._csv_data[0]):
                 self._csv_data[0][col] = self._edit_original
-                column_key = self._column_locations.get_key(col)
-                self.update_cell(column_key, column_key, self._styled_cell(self._edit_original, col))
+                self._load_data()
                 self._notify_data_changed()
         else:
             self._set_cell_value(row, col, self._edit_original)
@@ -326,8 +324,7 @@ class CsvGrid(DataTable):
             # Undo header edit
             current = self._csv_data[0][col] if col < len(self._csv_data[0]) else ""
             self._csv_data[0][col] = previous
-            column_key = self._column_locations.get_key(col)
-            self.update_cell(column_key, column_key, self._styled_cell(previous, col))
+            self._load_data()
             self._redo_stack.append((row, col, current))
             self._notify_data_changed()
         else:
@@ -345,8 +342,7 @@ class CsvGrid(DataTable):
             # Redo header edit
             current = self._csv_data[0][col] if col < len(self._csv_data[0]) else ""
             self._csv_data[0][col] = value
-            column_key = self._column_locations.get_key(col)
-            self.update_cell(column_key, column_key, self._styled_cell(value, col))
+            self._load_data()
             self._undo_stack.append((row, col, current))
             self._notify_data_changed()
         else:
@@ -512,7 +508,12 @@ class CsvRawEditor(TextArea):
         _id: str | None = None,
         classes: str | None = None,
     ) -> None:
-        super().__init__(text, id=_id, classes=classes)
+        super().__init__(
+            text,
+            id=_id,
+            classes=classes,
+            show_line_numbers=True,
+        )
         self._delimiter = delimiter
         self._column_colors = column_colors or []
         self.cursor_blink = False

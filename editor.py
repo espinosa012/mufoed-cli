@@ -128,7 +128,13 @@ class EditorTextArea(TextArea):
         env_mode = language == "env"
         init_language = "bash" if env_mode else language
 
-        super().__init__(text, language=init_language, id=_id, classes=classes)
+        super().__init__(
+            text,
+            language=init_language,
+            id=_id,
+            classes=classes,
+            show_line_numbers=True,
+        )
 
         # Editor configuration
         self.cursor_blink = False
