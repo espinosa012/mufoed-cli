@@ -22,7 +22,7 @@ class TestBindings:
     def test_primary_bindings_use_ctrl(self):
         primary_actions = {
             "quit", "save_file", "close_tab",
-            "toggle_sidebar", "new_file", "toggle_focus", "select_all", "undo", "redo",
+            "toggle_sidebar", "new_file", "select_all", "undo", "redo",
         }
         for binding in VgNotebookApp.BINDINGS:
             if binding.action in primary_actions:
@@ -43,7 +43,7 @@ class TestBindings:
             if b.action == "toggle_focus"
         ]
         assert len(focus_bindings) == 1
-        assert focus_bindings[0].key == "ctrl+t"
+        assert focus_bindings[0].key == "alt+tab"
 
     def test_new_file_binding(self):
         new_file_bindings = [

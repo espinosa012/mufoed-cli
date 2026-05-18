@@ -10,7 +10,8 @@ try:
 except ImportError:  # pragma: no cover
     pdfplumber = None
 
-from editor import CsvViewer, EditorTextArea
+from editor import EditorTextArea
+from editors.csv_editor import CsvEditor
 
 
 class FileManager:
@@ -123,44 +124,29 @@ class FileManager:
         Raises:
             OSError: If file cannot be written
         """
+        # Preserve cursor position
+        cursor_pos = editor.cursor_location
+        
         FileManager.write_text_file(file_path, editor.text)
         editor.file_path = file_path
         editor.set_language_for_path(file_path)
         editor.mark_saved()
+        
+        # Restore cursor position
+        editor.cursor_location = cursor_pos
 
     @staticmethod
-    def save_csv_viewer(viewer: CsvViewer, file_path: Path) -> None:
-        """Save a CSV viewer's content to disk.
+    def save_csv_editor(editor: CsvEditor, file_path: Path) -> None:
+        """Save a CsvEditor's content to disk.
         
         Args:
-            viewer: The CSV viewer to save
+            editor: The CsvEditor to save
             file_path: Path to save to
             
         Raises:
             OSError: If file cannot be written
         """
-        buffer = io.StringIO()
-        writer = csv.writer(buffer, delimiter=viewer.delimiter)
-        writer.writerow(viewer._header_cache)
-        for row_index in range(len(viewer.rows)):
-            writer.writerow(viewer._row_values_at(row_index))
-        
-        FileManager.write_text_file(file_path, buffer.getvalue().rstrip("\n"))
-        viewer.file_path = file_path
-        viewer.mark_saved()
-
-    @staticmethod
-    def csv_viewer_to_text(viewer: CsvViewer) -> str:
-        """Convert CSV viewer content to text representation.
-        
-        Args:
-            viewer: The CSV viewer
-            
-        Returns:
-            CSV content as delimited text
-        """
-        lines = []
-        for row_index in range(len(viewer.rows)):
-            values = viewer._row_values_at(row_index)
-            lines.append(viewer.delimiter.join(values))
-        return "\n".join(lines)
+        csv_text = editor.to_csv_text()
+        FileManager.write_text_file(file_path, csv_text)
+        editor.file_path = file_path
+        editor.mark_saved()

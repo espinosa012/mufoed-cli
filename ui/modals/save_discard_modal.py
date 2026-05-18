@@ -12,6 +12,12 @@ from textual.widgets import Button, Static
 class SaveDiscardCancelModal(ModalScreen):
     """Modal for confirming save/discard/cancel operations."""
 
+    CSS = """
+    SaveDiscardCancelModal {
+        align: center middle;
+    }
+    """
+
     def __init__(self, filename: str, callback: Callable[[str], None]):
         """Initialize the modal.
         

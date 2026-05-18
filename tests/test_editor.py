@@ -5,7 +5,7 @@ from textual.app import App, ComposeResult
 from textual.coordinate import Coordinate
 from rich.text import Text
 
-from editor import CsvViewer, EditorTextArea
+from editor import EditorTextArea
 
 
 class _EditorHarnessApp(App):
@@ -155,41 +155,6 @@ class TestEditorTabBehavior:
     def test_ctrl_d_binding_present(self):
         keys = [binding.key for binding in EditorTextArea.BINDINGS]
         assert "ctrl+d" in keys
-
-
-class TestCsvUndoRedo:
-    @pytest.mark.asyncio
-    async def test_csv_undo_redo_single_cell(self):
-        class _App(App):
-            def compose(self) -> ComposeResult:
-                yield CsvViewer([["h1", "h2"], ["a", "b"]])
-
-            def on_mount(self) -> None:
-                self.query_one(CsvViewer).focus()
-
-        app = _App()
-        async with app.run_test() as pilot:
-            await pilot.pause()
-            viewer = app.query_one(CsvViewer)
-            viewer.cursor_coordinate = Coordinate(0, 0)
-            viewer._start_edit(initial="z")
-            viewer._commit_edit()
-
-            row_key = viewer._row_locations.get_key(0)
-            col_key = viewer._column_locations.get_key(0)
-            cell = viewer.get_cell(row_key, col_key)
-            assert isinstance(cell, Text)
-            assert cell.plain == "z"
-
-            viewer.action_undo()
-            cell = viewer.get_cell(row_key, col_key)
-            assert isinstance(cell, Text)
-            assert cell.plain == "a"
-
-            viewer.action_redo()
-            cell = viewer.get_cell(row_key, col_key)
-            assert isinstance(cell, Text)
-            assert cell.plain == "z"
 
 
 class TestMarkdownListContinuation:

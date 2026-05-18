@@ -14,7 +14,8 @@ from textual.css.query import NoMatches
 from textual.widgets import DirectoryTree, Footer, Header, Static, TabbedContent
 from rich.text import Text
 
-from editor import CsvViewer, EditorTextArea
+from editor import EditorTextArea
+from editors.csv_editor import CsvEditor
 from managers.config_manager import ConfigManager
 from managers.file_manager import FileManager
 from managers.tab_manager import TabManager
@@ -46,7 +47,6 @@ class VgNotebookApp(App):
         width: 1fr;
     }
     #save-modal {
-        align: center middle;
         padding: 1 2;
         width: 60;
         height: auto;
@@ -78,7 +78,7 @@ class VgNotebookApp(App):
         Binding("ctrl+w", "close_tab", "Close Tab", show=True, key_display="Ctrl+W"),
         Binding("ctrl+b", "toggle_sidebar", "Toggle Sidebar", show=True, key_display="Ctrl+B"),
         Binding("ctrl+n", "new_file", "New File", show=True, key_display="Ctrl+N"),
-        Binding("ctrl+t", "toggle_focus", "Toggle Focus", show=True, key_display="Ctrl+T"),
+        Binding("alt+tab", "toggle_focus", "Toggle Focus", show=True, key_display="Alt+Tab"),
         Binding("ctrl+p", "open_command_palette", "Command Palette", show=False, priority=True),
         Binding("ctrl+a", "select_all", "Select All", show=True, key_display="Ctrl+A"),
         Binding("ctrl+z", "undo", "Undo", show=True, key_display="Ctrl+Z"),
@@ -184,11 +184,7 @@ class VgNotebookApp(App):
         # If already open, just focus it
         if self.tab_manager.is_file_open(file_path):
             if self.tab_manager.focus_open_file(file_path):
-                content = self.tab_manager.get_current_content()
-                if isinstance(content, CsvViewer):
-                    self.update_csv_status(content)
-                else:
-                    self._clear_csv_status()
+                self._update_status_for_content(self.tab_manager.get_current_content())
             return
 
         # Read file content
@@ -216,9 +212,9 @@ class VgNotebookApp(App):
         # Create appropriate editor/viewer
         if ext == ".csv":
             csv_rows = FileManager.parse_csv(text, self.config_manager.csv_delimiter)
-            editor = CsvViewer(
-                csv_rows, 
-                file_path=file_path, 
+            editor = CsvEditor(
+                initial_data=csv_rows,
+                file_path=file_path,
                 delimiter=self.config_manager.csv_delimiter
             )
         else:
@@ -229,8 +225,8 @@ class VgNotebookApp(App):
         self.tab_manager.add_tab(editor, file_path.name, file_path)
         
         # Update status
-        if isinstance(editor, CsvViewer):
-            self.update_csv_status(editor)
+        if isinstance(editor, CsvEditor):
+            self._update_csv_editor_status(editor)
         else:
             self._clear_csv_status()
 
@@ -240,15 +236,8 @@ class VgNotebookApp(App):
         if content is None:
             return
         
-        # Handle CSV raw editor
-        if isinstance(content, EditorTextArea) and content.csv_source_viewer is not None:
-            csv_viewer = content.csv_source_viewer
-            if csv_viewer.file_path is None:
-                self._prompt_filename_and_save(csv_viewer)
-                return
-            self._save_content(csv_viewer, csv_viewer.file_path)
-        # Handle CSV viewer
-        elif isinstance(content, CsvViewer):
+        # Handle CsvEditor
+        if isinstance(content, CsvEditor):
             if content.file_path is None:
                 self._prompt_filename_and_save(content)
                 return
@@ -274,14 +263,16 @@ class VgNotebookApp(App):
             True if successful, False otherwise
         """
         try:
-            if isinstance(content, CsvViewer):
-                FileManager.save_csv_viewer(content, file_path)
+            # Check if file exists before saving (for sidebar refresh logic)
+            was_new_file = not file_path.exists()
+            
+            if isinstance(content, CsvEditor):
+                FileManager.save_csv_editor(content, file_path)
             else:
                 FileManager.save_editor(content, file_path)
             
-            # Refresh sidebar if needed
-            existed = file_path.exists()
-            if not existed and file_path.parent == self._root_dir:
+            # Refresh sidebar if we created a new file in root directory
+            if was_new_file and file_path.parent == self._root_dir:
                 self._refresh_sidebar()
             
             self.notify(f"Saved {file_path.name}")
@@ -400,53 +391,16 @@ class VgNotebookApp(App):
     # ==================== CSV View Toggle ====================
 
     def action_toggle_csv_view(self) -> None:
-        """Toggle between CSV grid view and raw text view."""
+        """Toggle between CSV grid view and raw text view.
+        
+        For CsvEditor, this is handled internally via Ctrl+, binding.
+        """
         pane = self.tab_manager.get_current_tab_pane()
         if pane is None or pane.editor is None:
             return
 
-        if isinstance(pane.editor, CsvViewer):
-            self._switch_to_raw_csv_view(pane, pane.editor)
-        elif isinstance(pane.editor, EditorTextArea) and pane.editor.csv_source_viewer is not None:
-            self._switch_to_csv_grid_view(pane, pane.editor)
-
-    def _switch_to_raw_csv_view(self, pane: EditorTabPane, csv_viewer: CsvViewer) -> None:
-        """Switch from CSV grid to raw text view."""
-        if csv_viewer.file_path is None:
-            return
-        
-        csv_text = FileManager.csv_viewer_to_text(csv_viewer)
-        raw_editor = EditorTextArea(csv_text, file_path=csv_viewer.file_path)
-        raw_editor.csv_source_viewer = csv_viewer
-        raw_editor._on_cursor_move = lambda: self._update_csv_raw_status(raw_editor)
-        
-        pane.raw_csv_editor = csv_viewer
-        pane.editor = raw_editor
-        csv_viewer.remove()
-        
-        async def _mount_raw():
-            await pane.mount(raw_editor)
-            raw_editor.focus()
-            self._update_csv_raw_status(raw_editor)
-        
-        self.run_worker(_mount_raw())
-
-    def _switch_to_csv_grid_view(self, pane: EditorTabPane, raw_editor: EditorTextArea) -> None:
-        """Switch from raw text view to CSV grid."""
-        if not pane.has_raw_csv_editor():
-            return
-        
-        csv_viewer = pane.raw_csv_editor
-        pane.editor = csv_viewer
-        pane.clear_raw_csv_editor()
-        raw_editor.remove()
-        
-        async def _mount_csv():
-            await pane.mount(csv_viewer)
-            csv_viewer.focus()
-            self.update_csv_status(csv_viewer)
-        
-        self.run_worker(_mount_csv())
+        if isinstance(pane.editor, CsvEditor):
+            pane.editor.action_toggle_view()
 
     # ==================== Editor Actions ====================
 
@@ -568,6 +522,8 @@ class VgNotebookApp(App):
         Args:
             target_path: Path to delete
         """
+        is_file = target_path.is_file()
+        
         try:
             if target_path.is_dir():
                 shutil.rmtree(target_path)
@@ -579,8 +535,10 @@ class VgNotebookApp(App):
 
         self.notify(f"Deleted {target_path.name}")
         
-        # Remove from open files tracking
+        # Remove from open files tracking and close tab if open
         self.tab_manager.remove_file_from_tracking(target_path)
+        if is_file:
+            self.tab_manager.close_tab_by_file_path(target_path)
         
         # Refresh sidebar
         self._refresh_sidebar_and_focus()
@@ -612,53 +570,40 @@ class VgNotebookApp(App):
         Args:
             content: Current editor or viewer
         """
-        if isinstance(content, CsvViewer):
-            self.update_csv_status(content)
-        elif isinstance(content, EditorTextArea) and content.csv_source_viewer is not None:
-            self._update_csv_raw_status(content)
+        if isinstance(content, CsvEditor):
+            self._update_csv_editor_status(content)
         else:
             self._clear_csv_status()
 
-    def update_csv_status(self, viewer: CsvViewer) -> None:
-        """Update status bar for CSV viewer.
+    def _update_csv_editor_status(self, editor) -> None:
+        """Update status bar for CsvEditor.
         
         Args:
-            viewer: The CSV viewer
+            editor: The CsvEditor
         """
         try:
             status = self.query_one("#status-bar", Static)
         except NoMatches:
             return
         
-        if viewer.total_rows == 0:
+        data = editor.data
+        if not data:
             status.update("Rows: 0 | Row: 0")
             return
         
-        row = viewer.cursor_row
+        row_count = len(data)
+        row = editor._grid.cursor_row if editor._current_view == "grid" and editor._grid else 0
         display_row = max(row + 1, 1)
-        info = Text(f"Rows: {viewer.total_rows} | Row: {display_row}")
-        preview = self._csv_row_preview(viewer)
-        if preview:
-            info.append(" | ")
-            info.append(preview)
+        info = Text(f"Rows: {row_count} | Row: {display_row}")
+        if editor._current_view == "grid" and editor._grid and row < len(data):
+            row_values = data[row]
+            preview = " | ".join(str(v) for v in row_values[:5])
+            if len(preview) > 30:
+                preview = preview[:30] + "..."
+            if preview:
+                info.append(" | ")
+                info.append(preview)
         status.update(info)
-
-    def _update_csv_raw_status(self, editor) -> None:
-        """Update status bar for CSV raw text view.
-        
-        Args:
-            editor: The raw text editor
-        """
-        try:
-            status = self.query_one("#status-bar", Static)
-        except NoMatches:
-            return
-        
-        viewer = editor.csv_source_viewer
-        total = viewer.total_rows
-        row, _ = editor.cursor_location
-        display_row = max(row + 1, 1)
-        status.update(f"Rows: {total} | Row: {display_row}")
 
     def _clear_csv_status(self) -> None:
         """Clear the status bar."""
@@ -667,36 +612,6 @@ class VgNotebookApp(App):
         except NoMatches:
             return
         status.update("")
-
-    @staticmethod
-    def _csv_row_preview(viewer: CsvViewer) -> Text | None:
-        """Generate a preview of the current CSV row.
-        
-        Args:
-            viewer: The CSV viewer
-            
-        Returns:
-            Formatted row preview or None
-        """
-        if viewer.total_rows == 0:
-            return None
-        
-        row_index = viewer.cursor_row
-        col_index = viewer.cursor_column
-        values = viewer.get_row_values(row_index)
-        delimiter = viewer.delimiter
-        preview = Text()
-        
-        for idx, value in enumerate(values):
-            if idx > 0:
-                preview.append(delimiter)
-            start = len(preview)
-            preview.append(value)
-            end = len(preview)
-            if idx == col_index and end > start:
-                preview.stylize("reverse", start, end)
-        
-        return preview
 
     # ==================== CSV Delimiter Config ====================
 
@@ -710,12 +625,10 @@ class VgNotebookApp(App):
         
         tabs = self.query_one("#main-tabs", TabbedContent)
         for pane in tabs.query(EditorTabPane):
-            if isinstance(pane.editor, CsvViewer):
-                pane.editor.set_delimiter(delimiter)
+            if isinstance(pane.editor, CsvEditor):
+                pane.editor.delimiter = delimiter
         
-        content = self.tab_manager.get_current_content()
-        if isinstance(content, CsvViewer):
-            self.update_csv_status(content)
+        self._update_status_for_content(self.tab_manager.get_current_content())
 
 
 def main() -> None:

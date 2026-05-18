@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from textual.widgets import TabbedContent
 from textual.css.query import NoMatches
 
-from editor import CsvViewer, EditorTextArea
+from editor import EditorTextArea
 from ui.widgets import EditorTabPane
 
 if TYPE_CHECKING:
@@ -95,6 +95,37 @@ class TabManager:
             file_path: Path to remove from tracking
         """
         self._open_files.pop(file_path.resolve(), None)
+
+    def close_tab_by_file_path(self, file_path: Path) -> bool:
+        """Close tab if file is open.
+        
+        Args:
+            file_path: Path of file whose tab should be closed
+            
+        Returns:
+            True if tab was closed, False if file wasn't open
+        """
+        tabs = self.app.query_one("#main-tabs", TabbedContent)
+        
+        # Find pane for this file
+        pane_id = self._open_files.get(file_path.resolve())
+        if pane_id is None:
+            return False
+        
+        # Check if pane exists
+        try:
+            pane = tabs.get_pane(pane_id)
+        except NoMatches:
+            self._open_files.pop(file_path.resolve(), None)
+            return False
+        
+        # Remove the tab
+        async def _remove():
+            await tabs.remove_pane(pane_id)
+        
+        self.app.run_worker(_remove())
+        self._open_files.pop(file_path.resolve(), None)
+        return True
 
     def focus_open_file(self, file_path: Path) -> bool:
         """Focus an already-open file tab.
@@ -226,7 +257,5 @@ class TabManager:
         for pane in tabs.query(EditorTabPane):
             if pane.editor is not None and getattr(pane.editor, "dirty", False):
                 dirty_editors.append(pane.editor)
-            if pane.has_raw_csv_editor() and getattr(pane.raw_csv_editor, "dirty", False):
-                dirty_editors.append(pane.raw_csv_editor)
         
         return dirty_editors

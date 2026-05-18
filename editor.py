@@ -22,7 +22,7 @@ from editing.assistants import (
 )
 from editing.language_detector import LanguageDetector
 from editing.text_utils import TextUtils
-from theme.theme_manager import build_text_area_theme, load_csv_theme
+from theme.theme_manager import build_text_area_theme
 
 if TYPE_CHECKING:
     # Avoid circular import for type hints
@@ -67,7 +67,6 @@ class EditorTextArea(TextArea):
 ] @list.marker
 
 [
-  (block_continuation)
   (block_quote_marker)
 ] @punctuation.special
 
@@ -148,9 +147,6 @@ class EditorTextArea(TextArea):
         # Cursor move callback
         self._on_cursor_move = None
         
-        # Optional: CSV source viewer (used when viewing CSV in raw text mode)
-        self._csv_source_viewer: CsvViewer | None = None
-        
         # Optional: Untitled name for new files
         self.untitled_name: str | None = None
 
@@ -211,26 +207,6 @@ class EditorTextArea(TextArea):
         app = self.app
         if hasattr(app, "update_tab_label"):
             app.update_tab_label(self)
-
-    # ==================== CSV Source Viewer ====================
-
-    @property
-    def csv_source_viewer(self):
-        """Get the CSV viewer associated with this editor (if viewing CSV as text).
-        
-        Returns:
-            CsvViewer or None
-        """
-        return self._csv_source_viewer
-
-    @csv_source_viewer.setter
-    def csv_source_viewer(self, viewer) -> None:
-        """Set the CSV viewer associated with this editor.
-        
-        Args:
-            viewer: CsvViewer instance or None
-        """
-        self._csv_source_viewer = viewer
 
     # ==================== Clipboard Actions ====================
 
@@ -379,12 +355,20 @@ class EditorTextArea(TextArea):
 
     def set_language_for_path(self, file_path: Path) -> None:
         """Update language based on new file path (after save)."""
+        # Preserve cursor position during language update
+        cursor_pos = self.cursor_location
+        
         language = LanguageDetector.detect_language(file_path)
         if language == "markdown":
             self._ensure_markdown_query_registered()
-        if language == "env":
+        elif language == "env":
             self._ensure_env_query_registered()
-        self.language = language
+        
+        if self.language != language:
+            self.language = language
+        
+        # Restore cursor position
+        self.cursor_location = cursor_pos
 
     def _ensure_markdown_query_registered(self) -> None:
         """Register custom Markdown highlighting query."""
@@ -538,346 +522,3 @@ class EditorTextArea(TextArea):
     def _should_insert_env_equals_on_space(self, line: str, col: int) -> bool:
         return self._env_assistant.should_insert_equals_on_space(line, col)
 
-
-class CsvViewer(DataTable):
-    """Editable CSV viewer with undo/redo support."""
-
-    BINDINGS = [
-        Binding("ctrl+c", "copy", "Copy", show=True),
-        Binding("ctrl+v", "paste", "Paste", show=True),
-        Binding("ctrl+z", "undo", "Undo", show=True),
-        Binding("ctrl+y", "redo", "Redo", show=True),
-        Binding("enter", "edit_cell", "Edit", show=False),
-        Binding("f2", "edit_cell", "Edit", show=False),
-        Binding("tab", "cursor_right", show=False),
-        Binding("shift+tab", "cursor_left", show=False),
-    ]
-
-    def __init__(
-        self,
-        rows: list[list[str]],
-        *,
-        file_path: Path | None = None,
-        delimiter: str = ",",
-        _id: str | None = None,
-        classes: str | None = None,
-    ) -> None:
-        super().__init__(show_header=True, id=_id, classes=classes)
-        self.file_path = file_path
-        self.delimiter = delimiter
-        self._dirty = False
-        self._initial_rows: list[list[str]] = []
-        self._csv_theme = load_csv_theme()
-        self._column_colors = self._csv_theme["column_colors"]
-        self._cursor_row_style = self._csv_theme["cursor_row"]
-        self._header_cache: list[str] = []
-        self._editing_cell: Coordinate | None = None
-        self._edit_buffer = ""
-        self._edit_original = ""
-        self._undo_stack: list[tuple[Coordinate, str]] = []
-        self._redo_stack: list[tuple[Coordinate, str]] = []
-        self.cursor_type = "cell"
-        self._load_rows(rows)
-
-    def set_delimiter(self, delimiter: str) -> None:
-        self.delimiter = delimiter
-
-    @property
-    def dirty(self) -> bool:
-        return self._dirty
-
-    @dirty.setter
-    def dirty(self, value: bool) -> None:
-        self._dirty = value
-
-    @property
-    def total_rows(self) -> int:
-        return len(self.rows)
-
-    def mark_saved(self) -> None:
-        self._initial_rows = [self._row_values_at(i) for i in range(len(self.rows))]
-        self._dirty = False
-        app = self.app
-        if hasattr(app, "update_tab_label"):
-            app.update_tab_label(self)
-
-    def _load_rows(self, rows: list[list[str]]) -> None:
-        self.clear(columns=True)
-        if not rows:
-            return
-
-        max_cols = max((len(row) for row in rows), default=0)
-        if max_cols == 0:
-            max_cols = 1
-
-        header = list(rows[0])
-        if len(header) < max_cols:
-            header += [""] * (max_cols - len(header))
-        self._header_cache = header
-
-        for index, label in enumerate(header):
-            self.add_column(str(label))
-
-        self._initial_rows = []
-        for row in rows[1:]:
-            row_values = list(row)
-            if len(row_values) < max_cols:
-                row_values += [""] * (max_cols - len(row_values))
-            self._initial_rows.append(list(row_values))
-            styled_row = [
-                self._styled_cell(value, col_index)
-                for col_index, value in enumerate(row_values)
-            ]
-            self.add_row(*styled_row)
-
-        if self.total_rows > 0:
-            self.cursor_coordinate = Coordinate(0, 0)
-
-    def _styled_cell(self, value: str, column_index: int) -> Text:
-        color = ""
-        if self._column_colors:
-            color = self._column_colors[column_index % len(self._column_colors)]
-        return Text(str(value), style=color if color else None)
-
-    def _row_values_at(self, row_index: int) -> list[str]:
-        if row_index < 0 or row_index >= len(self.rows):
-            return []
-        row_key = self._row_locations.get_key(row_index)
-        values: list[str] = []
-        for column in self.ordered_columns:
-            cell = self.get_cell(row_key, column.key)
-            if isinstance(cell, Text):
-                values.append(cell.plain)
-            else:
-                values.append(str(cell))
-        return values
-
-    def get_row_values(self, row_index: int) -> list[str]:
-        """Get the values of a specific row.
-        
-        Args:
-            row_index: The row index
-            
-        Returns:
-            List of string values for the row
-        """
-        return self._row_values_at(row_index)
-
-    def _update_dirty_state(self) -> None:
-        if self.total_rows == 0:
-            self._dirty = False
-            return
-        for index in range(len(self.rows)):
-            current = self._row_values_at(index)
-            if index >= len(self._initial_rows) or current != self._initial_rows[index]:
-                if not self._dirty:
-                    self._dirty = True
-                    app = self.app
-                    if hasattr(app, "update_tab_label"):
-                        app.update_tab_label(self)
-                return
-        if self._dirty:
-            self._dirty = False
-            app = self.app
-            if hasattr(app, "update_tab_label"):
-                app.update_tab_label(self)
-
-    def _notify_status(self) -> None:
-        app = self.app
-        if hasattr(app, "update_csv_status"):
-            app.update_csv_status(self)
-
-    def on_mount(self) -> None:
-        self._notify_status()
-
-    def watch_cursor_coordinate(self, _old: Coordinate, _new: Coordinate) -> None:
-        super().watch_cursor_coordinate(_old, _new)
-        self._notify_status()
-
-    def action_edit_cell(self) -> None:
-        self._start_edit()
-
-    def action_copy(self) -> None:
-        """Copy current cell value to clipboard."""
-        try:
-            row, col = self.cursor_coordinate
-            if row < 0:
-                return
-            value = self._cell_plain(row, col)
-            if value:
-                pyperclip.copy(value)
-        except PyperclipException:
-            # Clipboard not available - silently fail
-            pass
-
-    def action_cut(self) -> None:
-        try:
-            self.action_copy()
-        finally:
-            row, col = self.cursor_coordinate
-            if row < 0:
-                return
-            self._set_cell_value(row, col, "")
-
-    def action_paste(self) -> None:
-        """Paste clipboard content into cells."""
-        try:
-            content = pyperclip.paste()
-            if content:
-                self._paste_block(content)
-        except PyperclipException:
-            # Clipboard not available - silently fail
-            pass
-
-    def _paste_block(self, content: str) -> None:
-        rows = [line.split("\t") for line in content.splitlines()]
-        if not rows:
-            return
-        start_row, start_col = self.cursor_coordinate
-        if start_row < 0:
-            start_row = 0
-        for r_offset, row in enumerate(rows):
-            row_index = start_row + r_offset
-            if row_index >= self.total_rows:
-                break
-            for c_offset, value in enumerate(row):
-                col_index = start_col + c_offset
-                if col_index >= len(self.ordered_columns):
-                    break
-                self._set_cell_value(row_index, col_index, value)
-
-    def _start_edit(self, initial: str | None = None) -> None:
-        row, col = self.cursor_coordinate
-        if row < 0:
-            return
-        original = self._cell_plain(row, col)
-        self._editing_cell = Coordinate(row, col)
-        self._edit_original = original
-        if initial is None:
-            self._edit_buffer = original
-        else:
-            self._edit_buffer = initial
-            self._apply_edit_buffer()
-
-    def _apply_edit_buffer(self) -> None:
-        if self._editing_cell is None:
-            return
-        row, col = self._editing_cell
-        self._set_cell_value(row, col, self._edit_buffer)
-
-    def _commit_edit(self) -> None:
-        if self._editing_cell is None:
-            return
-        row, col = self._editing_cell
-        previous = self._edit_original
-        self._set_cell_value(row, col, self._edit_buffer)
-        self._push_undo(Coordinate(row, col), previous)
-        self._editing_cell = None
-
-    def _cancel_edit(self) -> None:
-        if self._editing_cell is None:
-            return
-        row, col = self._editing_cell
-        self._set_cell_value(row, col, self._edit_original)
-        self._editing_cell = None
-
-    def _set_cell_value(self, row: int, col: int, value: str) -> None:
-        if row < 0 or row >= len(self.rows) or col < 0 or col >= len(self.ordered_columns):
-            return
-        row_key = self._row_locations.get_key(row)
-        column_key = self._column_locations.get_key(col)
-        self.update_cell(
-            row_key,
-            column_key,
-            self._styled_cell(value, col),
-            update_width=True,
-        )
-        self._update_dirty_state()
-
-    def _cell_plain(self, row: int, col: int) -> str:
-        if row < 0 or row >= len(self.rows) or col < 0 or col >= len(self.ordered_columns):
-            return ""
-        row_key = self._row_locations.get_key(row)
-        column_key = self._column_locations.get_key(col)
-        cell = self.get_cell(row_key, column_key)
-        return cell.plain if isinstance(cell, Text) else str(cell)
-
-    def on_key(self, event: events.Key) -> None:
-        if self.total_rows == 0:
-            return
-        if self._editing_cell is not None:
-            if event.key == "escape":
-                event.stop()
-                event.prevent_default()
-                self._cancel_edit()
-                return
-            if event.key == "enter":
-                event.stop()
-                event.prevent_default()
-                self._commit_edit()
-                return
-            if event.key == "backspace":
-                event.stop()
-                event.prevent_default()
-                self._edit_buffer = self._edit_buffer[:-1]
-                self._apply_edit_buffer()
-                return
-            if event.character is not None and len(event.character) == 1:
-                event.stop()
-                event.prevent_default()
-                self._edit_buffer += event.character
-                self._apply_edit_buffer()
-                return
-            return
-
-        if event.key == "delete":
-            event.stop()
-            event.prevent_default()
-            row, col = self.cursor_coordinate
-            if row >= 0:
-                self._set_cell_value(row, col, "")
-            return
-
-        if event.key == "enter":
-            event.stop()
-            event.prevent_default()
-            self._start_edit()
-            return
-
-        if event.key == "backspace":
-            event.stop()
-            event.prevent_default()
-            row, col = self.cursor_coordinate
-            if row >= 0:
-                self._set_cell_value(row, col, "")
-            return
-
-        if event.character is not None and len(event.character) == 1:
-            event.stop()
-            event.prevent_default()
-            self._start_edit(initial=event.character)
-            return
-
-    def action_undo(self) -> None:
-        if not self._undo_stack:
-            return
-        coordinate, previous = self._undo_stack.pop()
-        row, col = coordinate
-        current = self._cell_plain(row, col)
-        self._set_cell_value(row, col, previous)
-        self._redo_stack.append((coordinate, current))
-
-    def action_redo(self) -> None:
-        if not self._redo_stack:
-            return
-        coordinate, value = self._redo_stack.pop()
-        row, col = coordinate
-        current = self._cell_plain(row, col)
-        self._set_cell_value(row, col, value)
-        self._undo_stack.append((coordinate, current))
-
-    def _push_undo(self, coordinate: Coordinate, previous: str) -> None:
-        current = self._cell_plain(coordinate.row, coordinate.column)
-        if current != previous:
-            self._undo_stack.append((coordinate, previous))
-            self._redo_stack.clear()
