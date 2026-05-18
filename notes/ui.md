@@ -1,0 +1,3 @@
+ - Usar iconos con estética de terminal 
+ - Poner iconos en el explorador según tipo de archivo o directorio
+ - Anchura del explorador ajustable por teclado

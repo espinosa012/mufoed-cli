@@ -54,7 +54,7 @@ class TestBindings:
         assert new_file_bindings[0].key == "ctrl+n"
 
     def test_binding_count(self):
-        assert len(VgNotebookApp.BINDINGS) == 20
+        assert len(VgNotebookApp.BINDINGS) == 22
 
 
 class TestTabIDSanitization:

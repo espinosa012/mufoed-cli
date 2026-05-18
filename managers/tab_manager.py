@@ -222,18 +222,62 @@ class TabManager:
 
     def select_tab_by_index(self, index: int) -> None:
         """Select a tab by its index.
-        
+
         Args:
             index: Zero-based tab index
         """
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         pane_ids = [pane.id for pane in tabs.query(EditorTabPane) if pane.id]
-        
+
         if index < len(pane_ids):
             tabs.show_tab(pane_ids[index])
             pane = tabs.get_pane(pane_ids[index])
             if isinstance(pane, EditorTabPane) and pane.editor is not None:
                 pane.editor.focus()
+
+    def select_next_tab(self) -> None:
+        """Select the next tab (cycles to first if at end)."""
+        tabs = self.app.query_one("#main-tabs", TabbedContent)
+        pane_ids = [pane.id for pane in tabs.query(EditorTabPane) if pane.id]
+
+        if not pane_ids:
+            return
+
+        current_index = -1
+        if tabs.active:
+            try:
+                current_pane = tabs.get_pane(tabs.active)
+                current_index = pane_ids.index(current_pane.id)
+            except (NoMatches, ValueError):
+                pass
+
+        next_index = (current_index + 1) % len(pane_ids)
+        tabs.show_tab(pane_ids[next_index])
+        pane = tabs.get_pane(pane_ids[next_index])
+        if isinstance(pane, EditorTabPane) and pane.editor is not None:
+            pane.editor.focus()
+
+    def select_previous_tab(self) -> None:
+        """Select the previous tab (cycles to last if at beginning)."""
+        tabs = self.app.query_one("#main-tabs", TabbedContent)
+        pane_ids = [pane.id for pane in tabs.query(EditorTabPane) if pane.id]
+
+        if not pane_ids:
+            return
+
+        current_index = -1
+        if tabs.active:
+            try:
+                current_pane = tabs.get_pane(tabs.active)
+                current_index = pane_ids.index(current_pane.id)
+            except (NoMatches, ValueError):
+                pass
+
+        prev_index = (current_index - 1) % len(pane_ids)
+        tabs.show_tab(pane_ids[prev_index])
+        pane = tabs.get_pane(pane_ids[prev_index])
+        if isinstance(pane, EditorTabPane) and pane.editor is not None:
+            pane.editor.focus()
 
     def get_next_untitled_name(self) -> str:
         """Get the next untitled file name.

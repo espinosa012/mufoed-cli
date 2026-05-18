@@ -7,6 +7,8 @@ from textual.app import ComposeResult
 from textual.screen import ModalScreen
 from textual.widgets import Input
 
+from .path_completer import PathCompleter
+
 
 class FilenamePromptModal(ModalScreen):
     """Modal for prompting user to enter a filename."""
@@ -16,14 +18,14 @@ class FilenamePromptModal(ModalScreen):
         align: center middle;
     }
     #filename-input {
-        width: 50;
+        width: 60;
         max-width: 90%;
     }
     """
 
     def __init__(self, default_name: str, callback: Callable[[str | None], None]):
         """Initialize the modal.
-        
+
         Args:
             default_name: Default filename to show
             callback: Function to call with filename (or None if cancelled)
@@ -33,7 +35,12 @@ class FilenamePromptModal(ModalScreen):
         self._callback = callback
 
     def compose(self) -> ComposeResult:
-        yield Input(value=self.default_name, placeholder="filename", id="filename-input")
+        yield Input(
+            value=self.default_name,
+            placeholder="path/to/file.txt",
+            id="filename-input",
+            suggester=PathCompleter(),
+        )
 
     def on_mount(self) -> None:
         self.query_one("#filename-input", Input).focus()

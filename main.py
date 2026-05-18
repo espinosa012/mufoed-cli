@@ -84,6 +84,8 @@ class VgNotebookApp(App):
         Binding("ctrl+z", "undo", "Undo", show=True, key_display="Ctrl+Z"),
         Binding("ctrl+y", "redo", "Redo", show=True, key_display="Ctrl+Y"),
         Binding("ctrl+comma", "toggle_csv_view", "Toggle CSV View", show=True, key_display="Ctrl+,"),
+        Binding("ctrl+pagedown", "next_tab", "Next Tab", show=True, key_display="Ctrl+PgDown"),
+        Binding("ctrl+pageup", "previous_tab", "Prev Tab", show=True, key_display="Ctrl+PgUp"),
     ]
     
     # Add tab selection bindings (Ctrl+1 through Ctrl+9)
@@ -332,6 +334,14 @@ class VgNotebookApp(App):
             self._show_dirty_modal(content, "close")
         else:
             self.tab_manager.remove_current_tab()
+
+    def action_next_tab(self) -> None:
+        """Select the next tab."""
+        self.tab_manager.select_next_tab()
+
+    def action_previous_tab(self) -> None:
+        """Select the previous tab."""
+        self.tab_manager.select_previous_tab()
 
     def action_new_file(self) -> None:
         """Create a new untitled file."""
