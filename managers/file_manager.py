@@ -11,7 +11,7 @@ except ImportError:  # pragma: no cover
     pdfplumber = None
 
 from editor import EditorTextArea
-from editors.csv_editor import CsvEditor
+from editors.csv import CsvEditor
 
 
 class FileManager:

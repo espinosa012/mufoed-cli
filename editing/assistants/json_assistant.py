@@ -26,12 +26,12 @@ class JsonAssistant(EditingAssistant):
         typed_char = self.get_typed_char(event)
 
         # Handle block expansion for { and [
-        if typed_char in {"{", "["}:
+        if typed_char in {"{", "["}:    # TODO: convertir el set en un miembro de la clase
             if await self._handle_block_insertion(event, typed_char):
                 return True
 
         # Handle quote insertion with colon
-        if typed_char in {'"', "'"}:
+        if typed_char in {'"', "'"}:    # TODO: convertir el set en un miembro de la clase
             if await self._handle_quote_insertion(event, typed_char):
                 return True
 
@@ -187,7 +187,8 @@ class JsonAssistant(EditingAssistant):
 
         return False
 
-    def get_block_indentation(self, line: str) -> tuple[str, str]:
+    @staticmethod
+    def get_block_indentation(line: str) -> tuple[str, str]:
         """Return (base_indent, inner_indent) for block expansion."""
         base_indent = TextUtils.line_indent(line)
         inner_indent = base_indent + " " * 4
@@ -273,7 +274,8 @@ class JsonAssistant(EditingAssistant):
 
         return True
 
-    def json_prefix_allows_key(self, prefix: str) -> bool:
+    @staticmethod
+    def json_prefix_allows_key(prefix: str) -> bool:
         """Check if prefix context allows a JSON key."""
         stripped = prefix.strip()
         if stripped == "":
@@ -284,7 +286,8 @@ class JsonAssistant(EditingAssistant):
             return True
         return False
 
-    def should_insert_comma_on_enter(self, line: str, col: int) -> bool:
+    @staticmethod
+    def should_insert_comma_on_enter(line: str, col: int) -> bool:
         """Check if Enter should add trailing comma."""
         effective_line = line.rstrip()
         if col not in {len(line), len(effective_line)}:

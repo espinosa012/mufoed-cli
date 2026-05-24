@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -28,10 +29,9 @@ if TYPE_CHECKING:
 class CsvDataFrame:
     """Wrapper around pandas DataFrame for CSV data management."""
 
-    def __init__(self, data: list[list[str]] | None = None, delimiter: str = ",") -> None:
-        self._delimiter = delimiter
+    def __init__(self, data: list[list[str]] | None = None) -> None:
         if data:
-            df = pd.DataFrame(data[1:], columns=data[0] if data else None)
+            df = pd.DataFrame(data[1:], columns=data[0])
         else:
             df = pd.DataFrame()
         self._df = df
@@ -95,7 +95,7 @@ class CsvDataFrame:
 
     def set_data(self, data: list[list[str]]) -> None:
         """Set new data (including header as first row)."""
-        if data and len(data) > 0:
+        if data:
             self._df = pd.DataFrame(data[1:], columns=data[0])
         else:
             self._df = pd.DataFrame()
@@ -252,31 +252,15 @@ class CsvGrid(DataTable):
 
     def action_commit_and_move_down(self) -> None:
         """Commit current edit and move to cell below."""
-        was_editing = self._editing_cell is not None
-        if was_editing:
-            self._commit_edit()
-        next_row = self.cursor_row + 1
-        self.cursor_coordinate = self.cursor_coordinate.down()
-        if was_editing:
-            self._start_edit()
+        self._commit_and_move(KeyEnum.ENTER)
 
     def action_commit_and_move_right(self) -> None:
         """Commit current edit and move to cell on the right."""
-        was_editing = self._editing_cell is not None
-        if was_editing:
-            self._commit_edit()
-        self.cursor_coordinate = self.cursor_coordinate.right()
-        if was_editing:
-            self._start_edit()
+        self._commit_and_move(KeyEnum.TAB)
 
     def action_commit_and_move_left(self) -> None:
         """Commit current edit and move to cell on the left."""
-        was_editing = self._editing_cell is not None
-        if was_editing:
-            self._commit_edit()
-        self.cursor_coordinate = self.cursor_coordinate.left()
-        if was_editing:
-            self._start_edit()
+        self._commit_and_move(KeyEnum.SHIFT_TAB)
 
     def action_move_to_header(self) -> None:
         """Move cursor to header row for editing."""
@@ -288,6 +272,18 @@ class CsvGrid(DataTable):
         self._editing_cell = Coordinate(-1, 0)
         self._edit_original = self._data_frame.get_header_value(0) if self._data_frame.column_count() > 0 else ""
         self._edit_buffer = self._edit_original
+
+    def _commit_and_move(self, direction: str) -> None:
+        """Commit edit and move to next cell based on direction."""
+        if self._editing_cell is not None:
+            self._commit_edit()
+        if direction == KeyEnum.ENTER:
+            self.action_cursor_down()
+        elif direction == KeyEnum.SHIFT_TAB:
+            self.action_cursor_left()
+        else:
+            self.action_cursor_right()
+        self._start_edit()
 
     def _start_edit(self, initial: str | None = None) -> None:
         """Begin cell editing."""
@@ -374,6 +370,19 @@ class CsvGrid(DataTable):
             self._undo_stack.append((row, col, previous))
             self._redo_stack.clear()
 
+    def _swap_cell_value(
+        self, row: int, col: int, new_value: str, target_stack: list
+    ) -> None:
+        """Swap cell value, pushing old value to target stack."""
+        if row == -1:
+            old = self._data_frame.get_header_value(col)
+            self._data_frame.set_header_value(col, new_value)
+            self._load_data()
+        else:
+            old = self._cell_plain(row, col)
+            self._set_cell_value(row, col, new_value)
+        target_stack.append((row, col, old))
+
     def action_undo(self) -> None:
         """Undo last edit."""
         if self._editing_cell is not None:
@@ -382,36 +391,16 @@ class CsvGrid(DataTable):
         if not self._undo_stack:
             return
         row, col, previous = self._undo_stack.pop()
-        if row == -1:
-            # Undo header edit
-            current = self._data_frame.get_header_value(col)
-            self._data_frame.set_header_value(col, previous)
-            self._load_data()
-            self._redo_stack.append((row, col, current))
-            self._notify_data_changed()
-        else:
-            current = self._cell_plain(row, col)
-            self._set_cell_value(row, col, previous)
-            self._redo_stack.append((row, col, current))
-            self._notify_data_changed()
+        self._swap_cell_value(row, col, previous, self._redo_stack)
+        self._notify_data_changed()
 
     def action_redo(self) -> None:
         """Redo last undone edit."""
         if not self._redo_stack:
             return
         row, col, value = self._redo_stack.pop()
-        if row == -1:
-            # Redo header edit
-            current = self._data_frame.get_header_value(col)
-            self._data_frame.set_header_value(col, value)
-            self._load_data()
-            self._undo_stack.append((row, col, current))
-            self._notify_data_changed()
-        else:
-            current = self._cell_plain(row, col)
-            self._set_cell_value(row, col, value)
-            self._undo_stack.append((row, col, current))
-            self._notify_data_changed()
+        self._swap_cell_value(row, col, value, self._undo_stack)
+        self._notify_data_changed()
 
     def action_copy(self) -> None:
         """Copy current cell value to clipboard."""
@@ -474,19 +463,12 @@ class CsvGrid(DataTable):
             if event.key == KeyEnum.ENTER:
                 event.stop()
                 event.prevent_default()
-                self._commit_edit()
-                self.action_cursor_down()
-                self._start_edit()
+                self._commit_and_move(KeyEnum.ENTER)
                 return
             if event.key == KeyEnum.TAB or event.key == KeyEnum.SHIFT_TAB:
                 event.stop()
                 event.prevent_default()
-                self._commit_edit()
-                if event.key == KeyEnum.SHIFT_TAB:
-                    self.action_cursor_left()
-                else:
-                    self.action_cursor_right()
-                self._start_edit()
+                self._commit_and_move(event.key)
                 return
             if event.key == KeyEnum.BACKSPACE:
                 event.stop()
@@ -505,48 +487,41 @@ class CsvGrid(DataTable):
                     self._apply_edit_buffer()
                 return
 
-        if event.key == KeyEnum.ENTER:
-            event.stop()
-            event.prevent_default()
-            if self._editing_cell is None:
-                self._start_edit()
-            else:
-                self._commit_edit()
-            self.cursor_coordinate = self.cursor_coordinate.down()
-            self._start_edit()
-            return
+        if not self._editing_cell:
+            if event.key == KeyEnum.ENTER:
+                event.stop()
+                event.prevent_default()
+                self._commit_and_move(KeyEnum.ENTER)
+                return
 
-        if event.key == KeyEnum.TAB or event.key == KeyEnum.SHIFT_TAB:
-            event.stop()
-            event.prevent_default()
-            self._commit_edit()
-            if event.key == KeyEnum.SHIFT_TAB:
-                self.action_cursor_left()
-            else:
-                self.action_cursor_right()
-            self._start_edit()
-            return
+            if event.key == KeyEnum.TAB or event.key == KeyEnum.SHIFT_TAB:
+                event.stop()
+                event.prevent_default()
+                self._commit_and_move(event.key)
+                return
 
-        if event.key == KeyEnum.BACKSPACE:
-            event.stop()
-            event.prevent_default()
-            row, col = self.cursor_coordinate
-            if row >= 0:
-                self._set_cell_value(row, col, "")
-                self._notify_data_changed()
-            return
+            if event.key == KeyEnum.BACKSPACE:
+                event.stop()
+                event.prevent_default()
+                row, col = self.cursor_coordinate
+                if row >= 0:
+                    self._set_cell_value(row, col, "")
+                    self._notify_data_changed()
+                return
 
-        if event.character is not None and len(event.character) == 1:
-            event.stop()
-            event.prevent_default()
-            if self._editing_cell is not None and self.cursor_coordinate != self._editing_cell:
-                self._commit_edit()
-            self._start_edit(initial=event.character)
-            return
+            if event.character is not None and len(event.character) == 1:
+                event.stop()
+                event.prevent_default()
+                if self._editing_cell is not None and self.cursor_coordinate != self._editing_cell:
+                    self._commit_edit()
+                self._start_edit(initial=event.character)
+                return
 
 
 class CsvRawEditor(TextArea):
     """Raw CSV text view with column-based coloring."""
+
+    _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
     BINDINGS = TextArea.BINDINGS + [
         Binding(KeyEnum.ALT_LEFT, "cursor_word_left", show=False),
@@ -608,9 +583,7 @@ class CsvRawEditor(TextArea):
             return [self._strip_ansi(line)]
 
     def _strip_ansi(self, text: str) -> str:
-        """Remove ANSI color codes from text."""
-        import re
-        return re.sub(r'\x1b\[[0-9;]*m', '', text)
+        return self._ANSI_RE.sub("", text)
 
     def set_data(self, data: list[list[str]]) -> None:
         """Set text from 2D data list."""
@@ -710,7 +683,7 @@ class CsvEditor(Container):
     def _get_grid(self) -> CsvGrid:
         """Get or create grid view."""
         if self._grid is None:
-            data_frame = CsvDataFrame(self._data, delimiter=self._delimiter)
+            data_frame = CsvDataFrame(self._data)
             self._grid = CsvGrid(
                 data_frame,
                 column_colors=self._column_colors,

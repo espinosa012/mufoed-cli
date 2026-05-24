@@ -7,7 +7,7 @@ from textual.widgets import TabPane
 
 if TYPE_CHECKING:
     from editor import EditorTextArea
-    from editors.csv_editor import CsvEditor
+    from editors.csv import CsvEditor
 
 
 class EditorTabPane(TabPane):

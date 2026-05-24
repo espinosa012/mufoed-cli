@@ -15,7 +15,7 @@ from textual.widgets import DirectoryTree, Footer, Header, Static, TabbedContent
 from rich.text import Text
 
 from editor import EditorTextArea
-from editors.csv_editor import CsvEditor
+from editors.csv import CsvEditor
 from editing.keys import KeyEnum
 from managers.config_manager import ConfigManager
 from managers.file_manager import FileManager

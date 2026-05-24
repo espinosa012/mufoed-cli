@@ -91,7 +91,8 @@ class MarkdownAssistant(EditingAssistant):
 
         return False
 
-    def should_expand_fence(self, line: str, col: int) -> bool:
+    @staticmethod
+    def should_expand_fence(line: str, col: int) -> bool:
         """Check if cursor is after `` and should expand to code fence."""
         if col < 2:
             return False
@@ -114,7 +115,8 @@ class MarkdownAssistant(EditingAssistant):
         )
         self.set_cursor_position(row + 1, len(indent))
 
-    def get_list_continuation(self, line: str) -> str | None:
+    @staticmethod
+    def get_list_continuation(line: str) -> str | None:
         """Get continuation prefix for list item, or None if not a list."""
         # Unordered list (-, *, +)
         unordered = re.match(r"^(\s*)([-*+])\s+", line)
@@ -130,7 +132,8 @@ class MarkdownAssistant(EditingAssistant):
 
         return None
 
-    def is_empty_list_item(self, line: str) -> bool:
+    @staticmethod
+    def is_empty_list_item(line: str) -> bool:
         """Check if line is an empty list item (marker + space only)."""
         if re.match(r"^\s*[-*+]\s*$", line):
             return True

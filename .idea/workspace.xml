@@ -4,25 +4,18 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1e31cf38-e770-4ce1-8684-08ebad23d966" name="Changes" comment="more">
+    <list default="true" id="1e31cf38-e770-4ce1-8684-08ebad23d966" name="Changes" comment="KeyEnum">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/editing/assistants/base.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/base.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/editing/assistants/env_assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/env_assistant.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/editing/assistants/json_assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/json_assistant.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/editing/assistants/markdown_assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/markdown_assistant.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/editing/assistants/pairs_assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/pairs_assistant.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/editor.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/editors/csv_editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/editors/csv_editor.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/editors/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/editors/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/editors/csv_editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/editors/csv.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/managers/file_manager.py" beforeDir="false" afterPath="$PROJECT_DIR$/managers/file_manager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/notes/tasklist.md" beforeDir="false" afterPath="$PROJECT_DIR$/notes/tasklist.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_csv_editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_csv_editor.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_editor.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_main.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ui/modals/delete_confirm_modal.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/modals/delete_confirm_modal.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ui/modals/filename_prompt_modal.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/modals/filename_prompt_modal.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ui/modals/path_completer.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/modals/path_completer.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ui/modals/save_discard_modal.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/modals/save_discard_modal.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ui/modals/settings_modal.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/modals/settings_modal.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ui/widgets/ascii_directory_tree.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/widgets/ascii_directory_tree.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ui/widgets/editor_tab_pane.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/widgets/editor_tab_pane.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -131,12 +124,29 @@
       <option name="project" value="LOCAL" />
       <updated>1779648344457</updated>
     </task>
-    <option name="localTasksCounter" value="5" />
+    <task id="LOCAL-00005" summary="KeyEnum">
+      <option name="closed" value="true" />
+      <created>1779649236724</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1779649236724</updated>
+    </task>
+    <task id="LOCAL-00006" summary="KeyEnum">
+      <option name="closed" value="true" />
+      <created>1779649250333</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1779649250333</updated>
+    </task>
+    <option name="localTasksCounter" value="7" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="more" />
-    <option name="LAST_COMMIT_MESSAGE" value="more" />
+    <MESSAGE value="KeyEnum" />
+    <option name="LAST_COMMIT_MESSAGE" value="KeyEnum" />
   </component>
   <component name="github-copilot-workspace">
     <instructionFileLocations>

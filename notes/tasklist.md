@@ -9,3 +9,4 @@ assad 1. Guardar los ficheros nuevos en la ruta que queramos, no la raíz del di
  11. conectarnos a drive de forma sencilla
  12. añadir guardar como con control mayus s
  13. añadir Pandas como dependencia para cargar los csv.
+ 14. visualización del estado de git, el estilo en que se hace en otras aplicaciones, no hay que reinventar nada. es importante tanto poder ver qué ficheros están modificados, como, entrando en cada uno de ellos, ver claramente el diff. idealmente, estaría bien poder hacer commit, push, rollback, volver a commits anteriores, etc. todo esto con navegación de teclado.

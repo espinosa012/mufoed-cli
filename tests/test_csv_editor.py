@@ -9,7 +9,7 @@ from textual.app import App, ComposeResult
 from textual.coordinate import Coordinate
 from rich.text import Text
 
-from editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
+from editors.csv import CsvEditor, CsvDataFrame, CsvGrid, CsvRawEditor
 from editing.keys import KeyEnum
 
 
@@ -429,11 +429,9 @@ class TestCsvGridHeaderEditing:
 
             grid = editor._grid
 
-            # Go to header
             await pilot.press(KeyEnum.HOME)
             await pilot.pause()
 
-            # Copy (should use header value)
             grid.action_copy()
             await pilot.pause()
 
@@ -441,5 +439,151 @@ class TestCsvGridHeaderEditing:
             try:
                 value = pyperclip.paste()
                 assert value == "h1"
-            except:
-                pass  # Clipboard may not work in test
+            except Exception:
+                pass
+
+    @pytest.mark.asyncio
+    async def test_data_row_undo(self):
+        """Test undo for data row cell edit."""
+        data = [["h1", "h2"], ["a", "b"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            editor = app.query_one(CsvEditor)
+            await pilot.pause()
+
+            grid = editor._grid
+
+            grid._start_edit()
+            grid._edit_buffer = "CHANGED"
+            grid._apply_edit_buffer()
+            grid._commit_edit()
+            await pilot.pause()
+
+            assert grid._data_frame.get_value(0, 0) == "CHANGED"
+
+            await pilot.press(KeyEnum.CTRL_Z)
+            await pilot.pause()
+
+            assert grid._data_frame.get_value(0, 0) == "a"
+
+    @pytest.mark.asyncio
+    async def test_data_row_redo(self):
+        """Test redo restores undone data row edit."""
+        data = [["h1", "h2"], ["x", "y"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            editor = app.query_one(CsvEditor)
+            await pilot.pause()
+
+            grid = editor._grid
+
+            grid._start_edit()
+            grid._edit_buffer = "MODIFIED"
+            grid._apply_edit_buffer()
+            grid._commit_edit()
+            await pilot.pause()
+
+            assert grid._data_frame.get_value(0, 0) == "MODIFIED"
+
+            await pilot.press(KeyEnum.CTRL_Z)
+            await pilot.pause()
+            assert grid._data_frame.get_value(0, 0) == "x"
+
+            await pilot.press(KeyEnum.CTRL_Y)
+            await pilot.pause()
+            assert grid._data_frame.get_value(0, 0) == "MODIFIED"
+
+    @pytest.mark.asyncio
+    async def test_data_row_cut_paste(self):
+        """Test cut and paste on a data row cell."""
+        data = [["h1", "h2"], ["hello", "world"]]
+
+        class _App(App):
+            def compose(self) -> ComposeResult:
+                yield CsvEditor(initial_data=data)
+
+        app = _App()
+        async with app.run_test() as pilot:
+            editor = app.query_one(CsvEditor)
+            await pilot.pause()
+
+            grid = editor._grid
+            assert grid._data_frame.get_value(0, 0) == "hello"
+
+            import pyperclip
+            try:
+                pyperclip.copy("test")
+            except pyperclip.PyperclipException:
+                pass
+
+            grid.action_cut()
+            await pilot.pause()
+            assert grid._data_frame.get_value(0, 0) == ""
+
+    def test_data_frame_get_value_out_of_bounds(self):
+        data = [["a", "b"], ["1", "2"]]
+        df = CsvDataFrame(data)
+        assert df.get_value(-1, 0) == ""
+        assert df.get_value(0, -1) == ""
+        assert df.get_value(10, 0) == ""
+        assert df.get_value(0, 10) == ""
+
+    def test_data_frame_set_value_out_of_bounds(self):
+        data = [["a", "b"], ["1", "2"]]
+        df = CsvDataFrame(data)
+        df.set_value(-1, 0, "x")
+        assert df.get_value(0, 0) == "1"
+        df.set_value(0, 10, "y")
+        assert df.get_value(0, 1) == "2"
+
+    def test_data_frame_delimiter_default(self):
+        data = [["col1", "col2"], ["v1", "v2"]]
+        df = CsvDataFrame(data)
+        assert df.header == ["col1", "col2"]
+        assert df.data == [["v1", "v2"]]
+
+    def test_data_frame_empty(self):
+        df = CsvDataFrame()
+        assert df.data == []
+        assert df.header == []
+        assert df.row_count() == 0
+        assert df.column_count() == 0
+
+    def test_csv_editor_dirty_state(self):
+        data = [["h"], ["v"]]
+        editor = CsvEditor(initial_data=data)
+        assert editor.dirty is False
+        editor.dirty = True
+        assert editor.dirty is True
+
+    def test_csv_editor_delimiter_setter(self):
+        editor = CsvEditor(delimiter=";")
+        assert editor.delimiter == ";"
+        editor.delimiter = "|"
+        assert editor.delimiter == "|"
+
+    def test_csv_editor_header_property(self):
+        data = [["name", "age"], ["Alice", "30"]]
+        editor = CsvEditor(initial_data=data)
+        assert editor.header == ["name", "age"]
+
+    def test_csv_editor_data_property(self):
+        data = [["name", "age"], ["Alice", "30"]]
+        editor = CsvEditor(initial_data=data)
+        assert editor.data == [["Alice", "30"]]
+
+    def test_csv_editor_empty_constructor(self):
+        editor = CsvEditor()
+        assert editor.header == []
+        assert editor.data == []
+        assert editor.dirty is False
