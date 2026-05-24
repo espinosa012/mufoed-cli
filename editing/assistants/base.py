@@ -52,7 +52,7 @@ class EditingAssistant:
         """Set cursor to (row, col)."""
         self.editor.cursor_location = (row, col)
 
-    def get_selection(self) -> tuple[tuple[int, int], tuple[int, int]]:
+    def get_selection(self):
         """Get current selection start and end."""
         return self.editor.selection
 
@@ -62,4 +62,5 @@ class EditingAssistant:
         end: tuple[int, int],
     ) -> None:
         """Set selection range."""
-        self.editor.selection = (start, end)
+        Selection = type(self.editor.selection)
+        self.editor.selection = Selection(start, end)

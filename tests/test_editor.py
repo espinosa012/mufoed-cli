@@ -6,6 +6,7 @@ from textual.coordinate import Coordinate
 from rich.text import Text
 
 from editor import EditorTextArea
+from editing.keys import KeyEnum
 
 
 class _EditorHarnessApp(App):
@@ -154,7 +155,7 @@ class TestEditorTabBehavior:
 
     def test_ctrl_d_binding_present(self):
         keys = [binding.key for binding in EditorTextArea.BINDINGS]
-        assert "ctrl+d" in keys
+        assert KeyEnum.CTRL_D in keys
 
 
 class TestMarkdownListContinuation:
@@ -502,7 +503,7 @@ class TestJsonEditingAssist:
         app = _EditorHarnessApp(editor)
         async with app.run_test() as pilot:
             await pilot.pause()
-            await pilot.press("enter")
+            await pilot.press(KeyEnum.ENTER)
 
         assert editor.text == '  "name": 1,\n  '
 
@@ -514,7 +515,7 @@ class TestJsonEditingAssist:
         app = _EditorHarnessApp(editor)
         async with app.run_test() as pilot:
             await pilot.pause()
-            await pilot.press("enter")
+            await pilot.press(KeyEnum.ENTER)
 
         assert editor.text == '  "name":,\n  '
 
@@ -584,7 +585,7 @@ class TestEnvEditingAssist:
         app = _EditorHarnessApp(editor)
         async with app.run_test() as pilot:
             await pilot.pause()
-            await pilot.press("enter")
+            await pilot.press(KeyEnum.ENTER)
 
         assert editor.text == "API_KEY=\n"
 

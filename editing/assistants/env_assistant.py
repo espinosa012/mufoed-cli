@@ -6,6 +6,7 @@ import re
 from typing import TYPE_CHECKING
 
 from editing.assistants.base import EditingAssistant
+from editing.keys import KeyEnum
 from editing.text_utils import TextUtils
 
 if TYPE_CHECKING:
@@ -25,7 +26,7 @@ class EnvAssistant(EditingAssistant):
                 return True
 
         # Handle Enter to insert = before newline
-        if event.key == "enter":
+        if event.key == KeyEnum.ENTER:
             if await self._handle_enter_with_equals(event):
                 return True
 

@@ -8,6 +8,7 @@ from textual.containers import Container
 from textual.message import Message
 from textual.widgets import Static
 
+from editing.keys import KeyEnum
 from .path_completer import PathCompleterInput
 
 
@@ -76,7 +77,7 @@ class FilenamePromptModal(Container):
         self._submit()
 
     def on_key(self, event) -> None:
-        if event.key == "escape":
+        if event.key == KeyEnum.ESCAPE:
             event.stop()
             self._callback(None)
             self.remove()

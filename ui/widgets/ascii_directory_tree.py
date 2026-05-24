@@ -5,6 +5,8 @@ from __future__ import annotations
 from textual.binding import Binding
 from textual.widgets import DirectoryTree
 
+from editing.keys import KeyEnum
+
 
 class AsciiDirectoryTree(DirectoryTree):
     """Directory tree with ASCII icons for terminal-friendly display."""
@@ -15,7 +17,7 @@ class AsciiDirectoryTree(DirectoryTree):
 
     BINDINGS = [
         *DirectoryTree.BINDINGS,
-        Binding("delete", "request_delete_path", show=False, priority=True),
+        Binding(KeyEnum.DELETE, "request_delete_path", show=False, priority=True),
     ]
 
     def action_request_delete_path(self) -> None:

@@ -8,6 +8,8 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Static
 
+from editing.keys import KeyEnum
+
 
 class SettingsModal(ModalScreen):
     """Modal for configuring application settings."""
@@ -80,7 +82,7 @@ class SettingsModal(ModalScreen):
         self._callback(raw)
 
     def on_key(self, event) -> None:
-        if event.key == "escape":
+        if event.key == KeyEnum.ESCAPE:
             event.stop()
             event.prevent_default()
             self.app.pop_screen()

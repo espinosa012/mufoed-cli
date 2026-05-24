@@ -10,6 +10,7 @@ from textual.coordinate import Coordinate
 from rich.text import Text
 
 from editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
+from editing.keys import KeyEnum
 
 
 class TestCsvEditorToggle:
@@ -173,15 +174,15 @@ class TestCsvRawEditorBindings:
             raw.cursor_location = (1, 0)
             await pilot.pause()
 
-            await pilot.press("alt+right")
+            await pilot.press(KeyEnum.ALT_RIGHT)
             await pilot.pause()
             assert raw.cursor_location[1] == 5
 
-            await pilot.press("alt+right")
+            await pilot.press(KeyEnum.ALT_RIGHT)
             await pilot.pause()
             assert raw.cursor_location[1] == 11
 
-            await pilot.press("alt+left")
+            await pilot.press(KeyEnum.ALT_LEFT)
             await pilot.pause()
             assert raw.cursor_location[1] == 6
 
@@ -204,7 +205,7 @@ class TestCsvRawEditorBindings:
             raw.focus()
             await pilot.pause()
 
-            await pilot.press("ctrl+a")
+            await pilot.press(KeyEnum.CTRL_A)
             await pilot.pause()
 
             start, end = raw.selection
@@ -233,7 +234,7 @@ class TestCsvRawEditorBindings:
             raw.cursor_location = (1, 12)
             await pilot.pause()
 
-            await pilot.press("alt+backspace")
+            await pilot.press(KeyEnum.ALT_BACKSPACE)
             await pilot.pause()
 
             assert "hello " in raw.text
@@ -261,7 +262,7 @@ class TestCsvRawEditorBindings:
             raw.cursor_location = (1, 0)
             await pilot.pause()
 
-            await pilot.press("alt+delete")
+            await pilot.press(KeyEnum.ALT_DELETE)
             await pilot.pause()
 
             assert "world" in raw.text
@@ -336,7 +337,7 @@ class TestCsvGridHeaderEditing:
             assert grid.cursor_row == 0
 
             # Press Home to go to header
-            await pilot.press("home")
+            await pilot.press(KeyEnum.HOME)
             await pilot.pause()
 
             # Cursor should move to header (row -1 conceptually, but we track via coordinate)
@@ -360,7 +361,7 @@ class TestCsvGridHeaderEditing:
             grid = editor._grid
 
             # Use Home to go to header first
-            await pilot.press("home")
+            await pilot.press(KeyEnum.HOME)
             await pilot.pause()
 
             # Now _editing_cell should be set to (-1, 0) for header editing
@@ -394,7 +395,7 @@ class TestCsvGridHeaderEditing:
             grid = editor._grid
 
             # Go to header with Home key
-            await pilot.press("home")
+            await pilot.press(KeyEnum.HOME)
             await pilot.pause()
 
             # Start edit on header
@@ -407,7 +408,7 @@ class TestCsvGridHeaderEditing:
             assert grid._data_frame.get_header_value(0) == "NEW_HEADER"
 
             # Undo
-            await pilot.press("ctrl+z")
+            await pilot.press(KeyEnum.CTRL_Z)
             await pilot.pause()
 
             assert grid._data_frame.get_header_value(0) == "h1"
@@ -429,7 +430,7 @@ class TestCsvGridHeaderEditing:
             grid = editor._grid
 
             # Go to header
-            await pilot.press("home")
+            await pilot.press(KeyEnum.HOME)
             await pilot.pause()
 
             # Copy (should use header value)

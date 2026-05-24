@@ -18,6 +18,7 @@ from textual.widgets import DataTable, Input, TextArea
 
 import pandas as pd
 import pyperclip
+from editing.keys import KeyEnum
 from theme.theme_manager import load_csv_theme
 
 if TYPE_CHECKING:
@@ -118,21 +119,21 @@ class CsvGrid(DataTable):
     """Tabular CSV view with editable cells."""
 
     BINDINGS = [
-        Binding("enter", "commit_and_move_down", show=False),
-        Binding("f2", "start_edit", show=False),
-        Binding("tab", "commit_and_move_right", show=False),
-        Binding("shift+tab", "commit_and_move_left", show=False),
-        Binding("right", "cursor_right", show=False),
-        Binding("left", "cursor_left", show=False),
-        Binding("down", "cursor_down", show=False),
-        Binding("up", "cursor_up", show=False),
-        Binding("ctrl+z", "undo", "Undo", show=False),
-        Binding("ctrl+y", "redo", "Redo", show=False),
-        Binding("ctrl+c", "copy", "Copy", show=False),
-        Binding("ctrl+x", "cut", "Cut", show=False),
-        Binding("ctrl+v", "paste", "Paste", show=False),
-        Binding("home", "move_to_header", "Header", show=False),
-        Binding("ctrl+up", "move_to_header", show=False),
+        Binding(KeyEnum.ENTER, "commit_and_move_down", show=False),
+        Binding(KeyEnum.F2, "start_edit", show=False),
+        Binding(KeyEnum.TAB, "commit_and_move_right", show=False),
+        Binding(KeyEnum.SHIFT_TAB, "commit_and_move_left", show=False),
+        Binding(KeyEnum.RIGHT, "cursor_right", show=False),
+        Binding(KeyEnum.LEFT, "cursor_left", show=False),
+        Binding(KeyEnum.DOWN, "cursor_down", show=False),
+        Binding(KeyEnum.UP, "cursor_up", show=False),
+        Binding(KeyEnum.CTRL_Z, "undo", "Undo", show=False),
+        Binding(KeyEnum.CTRL_Y, "redo", "Redo", show=False),
+        Binding(KeyEnum.CTRL_C, "copy", "Copy", show=False),
+        Binding(KeyEnum.CTRL_X, "cut", "Cut", show=False),
+        Binding(KeyEnum.CTRL_V, "paste", "Paste", show=False),
+        Binding(KeyEnum.HOME, "move_to_header", "Header", show=False),
+        Binding(KeyEnum.CTRL_UP, "move_to_header", show=False),
     ]
 
     def __init__(
@@ -465,29 +466,29 @@ class CsvGrid(DataTable):
             return
 
         if self._editing_cell is not None:
-            if event.key == "escape":
+            if event.key == KeyEnum.ESCAPE:
                 event.stop()
                 event.prevent_default()
                 self._cancel_edit()
                 return
-            if event.key == "enter":
+            if event.key == KeyEnum.ENTER:
                 event.stop()
                 event.prevent_default()
                 self._commit_edit()
                 self.action_cursor_down()
                 self._start_edit()
                 return
-            if event.key == "tab" or event.key == "shift+tab":
+            if event.key == KeyEnum.TAB or event.key == KeyEnum.SHIFT_TAB:
                 event.stop()
                 event.prevent_default()
                 self._commit_edit()
-                if event.key == "shift+tab":
+                if event.key == KeyEnum.SHIFT_TAB:
                     self.action_cursor_left()
                 else:
                     self.action_cursor_right()
                 self._start_edit()
                 return
-            if event.key == "backspace":
+            if event.key == KeyEnum.BACKSPACE:
                 event.stop()
                 event.prevent_default()
                 self._edit_buffer = self._edit_buffer[:-1]
@@ -504,7 +505,7 @@ class CsvGrid(DataTable):
                     self._apply_edit_buffer()
                 return
 
-        if event.key == "enter":
+        if event.key == KeyEnum.ENTER:
             event.stop()
             event.prevent_default()
             if self._editing_cell is None:
@@ -515,18 +516,18 @@ class CsvGrid(DataTable):
             self._start_edit()
             return
 
-        if event.key == "tab" or event.key == "shift+tab":
+        if event.key == KeyEnum.TAB or event.key == KeyEnum.SHIFT_TAB:
             event.stop()
             event.prevent_default()
             self._commit_edit()
-            if event.key == "shift+tab":
+            if event.key == KeyEnum.SHIFT_TAB:
                 self.action_cursor_left()
             else:
                 self.action_cursor_right()
             self._start_edit()
             return
 
-        if event.key == "backspace":
+        if event.key == KeyEnum.BACKSPACE:
             event.stop()
             event.prevent_default()
             row, col = self.cursor_coordinate
@@ -548,16 +549,16 @@ class CsvRawEditor(TextArea):
     """Raw CSV text view with column-based coloring."""
 
     BINDINGS = TextArea.BINDINGS + [
-        Binding("alt+left", "cursor_word_left", show=False),
-        Binding("alt+right", "cursor_word_right", show=False),
-        Binding("alt+shift+left", "cursor_word_left", show=False),
-        Binding("alt+shift+right", "cursor_word_right", show=False),
-        Binding("alt+backspace", "delete_word_left", show=False, priority=True),
-        Binding("alt+delete", "delete_word_right", show=False, priority=True),
-        Binding("ctrl+a", "select_all", show=False, priority=True),
-        Binding("super+a", "select_all", show=False, priority=True),
-        Binding("ctrl+w", "request_close_tab", show=False, priority=True),
-        Binding("super+w", "request_close_tab", show=False, priority=True),
+        Binding(KeyEnum.ALT_LEFT, "cursor_word_left", show=False),
+        Binding(KeyEnum.ALT_RIGHT, "cursor_word_right", show=False),
+        Binding(KeyEnum.ALT_SHIFT_LEFT, "cursor_word_left", show=False),
+        Binding(KeyEnum.ALT_SHIFT_RIGHT, "cursor_word_right", show=False),
+        Binding(KeyEnum.ALT_BACKSPACE, "delete_word_left", show=False, priority=True),
+        Binding(KeyEnum.ALT_DELETE, "delete_word_right", show=False, priority=True),
+        Binding(KeyEnum.CTRL_A, "select_all", show=False, priority=True),
+        Binding(KeyEnum.SUPER_A, "select_all", show=False, priority=True),
+        Binding(KeyEnum.CTRL_W, "request_close_tab", show=False, priority=True),
+        Binding(KeyEnum.SUPER_W, "request_close_tab", show=False, priority=True),
     ]
 
     def __init__(
@@ -645,7 +646,7 @@ class CsvEditor(Container):
     """
 
     BINDINGS = [
-        Binding("ctrl+comma", "toggle_view", "Toggle CSV View", show=True),
+        Binding(KeyEnum.CTRL_COMMA, "toggle_view", "Toggle CSV View", show=True),
     ]
 
     def __init__(

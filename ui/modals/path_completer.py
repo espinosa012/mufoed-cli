@@ -13,6 +13,8 @@ from textual.containers import Container
 from textual.suggester import Suggester
 from textual.widgets import Input
 
+from editing.keys import KeyEnum
+
 
 class PathInput(Input):
     """Input subclass that intercepts Tab for path cycling."""
@@ -25,7 +27,7 @@ class PathInput(Input):
 
     BINDINGS = [
         *Input.BINDINGS,
-        Binding("tab", "cycle_path", "Cycle Path", show=False),
+        Binding(KeyEnum.TAB, "cycle_path", "Cycle Path", show=False),
     ]
 
     def __init__(

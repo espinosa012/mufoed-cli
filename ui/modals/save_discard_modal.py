@@ -8,6 +8,8 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Static
 
+from editing.keys import KeyEnum
+
 
 class SaveDiscardCancelModal(ModalScreen):
     """Modal for confirming save/discard/cancel operations."""
@@ -49,7 +51,7 @@ class SaveDiscardCancelModal(ModalScreen):
         self.app.pop_screen()
 
     def on_key(self, event) -> None:
-        if event.key == "escape":
+        if event.key == KeyEnum.ESCAPE:
             event.stop()
             event.prevent_default()
             self._callback("cancel")

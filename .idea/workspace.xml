@@ -6,24 +6,23 @@
   <component name="ChangeListManager">
     <list default="true" id="1e31cf38-e770-4ce1-8684-08ebad23d966" name="Changes" comment="more">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/AGENTS.md" beforeDir="false" afterPath="$PROJECT_DIR$/AGENTS.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/editing/text_utils.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/text_utils.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/editing/assistants/base.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/base.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/editing/assistants/env_assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/env_assistant.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/editing/assistants/json_assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/json_assistant.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/editing/assistants/markdown_assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/markdown_assistant.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/editing/assistants/pairs_assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/pairs_assistant.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/editor.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/editors/csv_editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/editors/csv_editor.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/notes/bugs.md" beforeDir="false" afterPath="$PROJECT_DIR$/notes/bugs.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/notes/tasklist.md" beforeDir="false" afterPath="$PROJECT_DIR$/notes/tasklist.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/pyproject.toml" beforeDir="false" afterPath="$PROJECT_DIR$/pyproject.toml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/sample-files/test.env" beforeDir="false" afterPath="$PROJECT_DIR$/sample-files/test.env" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/sample-files/test.md" beforeDir="false" afterPath="$PROJECT_DIR$/sample-files/test.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_csv_editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_csv_editor.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_editor.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_main.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_main.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ui/modals/delete_confirm_modal.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/modals/delete_confirm_modal.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ui/modals/filename_prompt_modal.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/modals/filename_prompt_modal.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ui/modals/path_completer.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/modals/path_completer.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/uv.lock" beforeDir="false" afterPath="$PROJECT_DIR$/uv.lock" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/vg_notebook.egg-info/PKG-INFO" beforeDir="false" afterPath="$PROJECT_DIR$/vg_notebook.egg-info/PKG-INFO" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/vg_notebook.egg-info/SOURCES.txt" beforeDir="false" afterPath="$PROJECT_DIR$/vg_notebook.egg-info/SOURCES.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/vg_notebook.egg-info/requires.txt" beforeDir="false" afterPath="$PROJECT_DIR$/vg_notebook.egg-info/requires.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/vg_notebook.egg-info/top_level.txt" beforeDir="false" afterPath="$PROJECT_DIR$/vg_notebook.egg-info/top_level.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ui/modals/save_discard_modal.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/modals/save_discard_modal.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ui/modals/settings_modal.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/modals/settings_modal.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ui/widgets/ascii_directory_tree.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/widgets/ascii_directory_tree.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -124,7 +123,15 @@
       <option name="project" value="LOCAL" />
       <updated>1779128295765</updated>
     </task>
-    <option name="localTasksCounter" value="4" />
+    <task id="LOCAL-00004" summary="more">
+      <option name="closed" value="true" />
+      <created>1779648344457</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1779648344457</updated>
+    </task>
+    <option name="localTasksCounter" value="5" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">

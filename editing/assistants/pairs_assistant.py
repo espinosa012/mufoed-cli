@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from editing.assistants.base import EditingAssistant
+from editing.keys import KeyEnum
 from editing.text_utils import TextUtils
 
 if TYPE_CHECKING:
@@ -25,7 +26,7 @@ class PairsAssistant(EditingAssistant):
     async def handle_key(self, event: events.Key) -> bool:
         """Handle auto-pair insertion and deletion."""
         # Handle backspace to delete empty pairs
-        if event.key == "backspace":
+        if event.key == KeyEnum.BACKSPACE:
             return await self._handle_backspace_in_pair(event)
 
         # Handle opening char when text is selected - wrap selection

@@ -16,6 +16,7 @@ from rich.text import Text
 
 from editor import EditorTextArea
 from editors.csv_editor import CsvEditor
+from editing.keys import KeyEnum
 from managers.config_manager import ConfigManager
 from managers.file_manager import FileManager
 from managers.tab_manager import TabManager
@@ -73,26 +74,31 @@ class VgNotebookApp(App):
     """
 
     BINDINGS = [
-        Binding("ctrl+q", "quit", "Quit", show=True, key_display="Ctrl+Q"),
-        Binding("ctrl+s", "save_file", "Save", show=True, key_display="Ctrl+S"),
-        Binding("ctrl+w", "close_tab", "Close Tab", show=True, key_display="Ctrl+W"),
-        Binding("ctrl+b", "toggle_sidebar", "Toggle Sidebar", show=True, key_display="Ctrl+B"),
-        Binding("ctrl+n", "new_file", "New File", show=True, key_display="Ctrl+N"),
-        Binding("alt+tab", "toggle_focus", "Toggle Focus", show=True, key_display="Alt+Tab"),
-        Binding("ctrl+p", "open_command_palette", "Command Palette", show=False, priority=True),
-        Binding("ctrl+a", "select_all", "Select All", show=True, key_display="Ctrl+A"),
-        Binding("ctrl+z", "undo", "Undo", show=True, key_display="Ctrl+Z"),
-        Binding("ctrl+y", "redo", "Redo", show=True, key_display="Ctrl+Y"),
-        Binding("ctrl+comma", "toggle_csv_view", "Toggle CSV View", show=True, key_display="Ctrl+,"),
-        Binding("ctrl+pagedown", "next_tab", "Next Tab", show=True, key_display="Ctrl+PgDown"),
-        Binding("ctrl+pageup", "previous_tab", "Prev Tab", show=True, key_display="Ctrl+PgUp"),
+        Binding(KeyEnum.CTRL_Q, "quit", "Quit", show=True, key_display="Ctrl+Q"),
+        Binding(KeyEnum.CTRL_S, "save_file", "Save", show=True, key_display="Ctrl+S"),
+        Binding(KeyEnum.CTRL_W, "close_tab", "Close Tab", show=True, key_display="Ctrl+W"),
+        Binding(KeyEnum.CTRL_B, "toggle_sidebar", "Toggle Sidebar", show=True, key_display="Ctrl+B"),
+        Binding(KeyEnum.CTRL_N, "new_file", "New File", show=True, key_display="Ctrl+N"),
+        Binding(KeyEnum.ALT_TAB, "toggle_focus", "Toggle Focus", show=True, key_display="Alt+Tab"),
+        Binding(KeyEnum.CTRL_P, "open_command_palette", "Command Palette", show=False, priority=True),
+        Binding(KeyEnum.CTRL_A, "select_all", "Select All", show=True, key_display="Ctrl+A"),
+        Binding(KeyEnum.CTRL_Z, "undo", "Undo", show=True, key_display="Ctrl+Z"),
+        Binding(KeyEnum.CTRL_Y, "redo", "Redo", show=True, key_display="Ctrl+Y"),
+        Binding(KeyEnum.CTRL_COMMA, "toggle_csv_view", "Toggle CSV View", show=True, key_display="Ctrl+,"),
+        Binding(KeyEnum.CTRL_PAGEDOWN, "next_tab", "Next Tab", show=True, key_display="Ctrl+PgDown"),
+        Binding(KeyEnum.CTRL_PAGEUP, "previous_tab", "Prev Tab", show=True, key_display="Ctrl+PgUp"),
     ]
     
     # Add tab selection bindings (Ctrl+1 through Ctrl+9)
+    CTRL_NUMS = [
+        KeyEnum.CTRL_1, KeyEnum.CTRL_2, KeyEnum.CTRL_3,
+        KeyEnum.CTRL_4, KeyEnum.CTRL_5, KeyEnum.CTRL_6,
+        KeyEnum.CTRL_7, KeyEnum.CTRL_8, KeyEnum.CTRL_9,
+    ]
     for i in range(1, 10):
         BINDINGS.append(
             Binding(
-                f"ctrl+{i}",
+                CTRL_NUMS[i - 1],
                 f"select_tab_{i}",
                 f"Tab {i}",
                 show=False,

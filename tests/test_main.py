@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from editor import EditorTextArea
+from editing.keys import KeyEnum
 from main import VgNotebookApp
 from ui.modals import FilenamePromptModal, SaveDiscardCancelModal, SettingsModal
 from textual.widgets import TabbedContent
@@ -43,7 +44,7 @@ class TestBindings:
             if b.action == "toggle_focus"
         ]
         assert len(focus_bindings) == 1
-        assert focus_bindings[0].key == "alt+tab"
+        assert focus_bindings[0].key == KeyEnum.ALT_TAB
 
     def test_new_file_binding(self):
         new_file_bindings = [
@@ -51,7 +52,7 @@ class TestBindings:
             if b.action == "new_file"
         ]
         assert len(new_file_bindings) == 1
-        assert new_file_bindings[0].key == "ctrl+n"
+        assert new_file_bindings[0].key == KeyEnum.CTRL_N
 
     def test_binding_count(self):
         assert len(VgNotebookApp.BINDINGS) == 22

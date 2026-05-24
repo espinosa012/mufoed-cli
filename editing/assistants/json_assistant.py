@@ -6,6 +6,7 @@ import re
 from typing import TYPE_CHECKING
 
 from editing.assistants.base import EditingAssistant
+from editing.keys import KeyEnum
 from editing.text_utils import TextUtils
 
 if TYPE_CHECKING:
@@ -35,7 +36,7 @@ class JsonAssistant(EditingAssistant):
                 return True
 
         # Handle Enter to add trailing comma
-        if event.key == "enter":
+        if event.key == KeyEnum.ENTER:
             if await self._handle_enter_with_comma(event):
                 return True
 

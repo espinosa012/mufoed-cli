@@ -20,6 +20,7 @@ from editing.assistants import (
     MarkdownAssistant,
     PairsAssistant,
 )
+from editing.keys import KeyEnum
 from editing.language_detector import LanguageDetector
 from editing.text_utils import TextUtils
 from theme.theme_manager import build_text_area_theme
@@ -86,29 +87,29 @@ class EditorTextArea(TextArea):
 
     BINDINGS = [
         *TextArea.BINDINGS,
-        Binding("ctrl+a", "select_all", show=False, priority=True),
-        Binding("ctrl+d", "duplicate_selection_or_line", show=False, priority=True),
-        Binding("super+a", "select_all", show=False, priority=True),
-        Binding("super+c", "copy", show=False, priority=True),
-        Binding("super+x", "cut", show=False, priority=True),
-        Binding("super+v", "paste", show=False, priority=True),
-        Binding("ctrl+w", "request_close_tab", show=False, priority=True),
-        Binding("ctrl+backspace", "delete_word_left", show=False, priority=True),
-        Binding("ctrl+delete", "delete_word_right", show=False, priority=True),
-        Binding("alt+backspace", "delete_word_left", show=False, priority=True),
-        Binding("alt+delete", "delete_word_right", show=False, priority=True),
-        Binding("shift+left", "cursor_left(True)", show=False, priority=True),
-        Binding("shift+right", "cursor_right(True)", show=False, priority=True),
-        Binding("shift+up", "cursor_up(True)", show=False, priority=True),
-        Binding("shift+down", "cursor_down(True)", show=False, priority=True),
-        Binding("ctrl+left", "cursor_word_left", show=False, priority=True),
-        Binding("ctrl+right", "cursor_word_right", show=False, priority=True),
-        Binding("ctrl+shift+left", "cursor_word_left(True)", show=False, priority=True),
-        Binding("ctrl+shift+right", "cursor_word_right(True)", show=False, priority=True),
-        Binding("alt+left", "cursor_word_left", show=False, priority=True),
-        Binding("alt+right", "cursor_word_right", show=False, priority=True),
-        Binding("alt+shift+left", "cursor_word_left(True)", show=False, priority=True),
-        Binding("alt+shift+right", "cursor_word_right(True)", show=False, priority=True),
+        Binding(KeyEnum.CTRL_A, "select_all", show=False, priority=True),
+        Binding(KeyEnum.CTRL_D, "duplicate_selection_or_line", show=False, priority=True),
+        Binding(KeyEnum.SUPER_A, "select_all", show=False, priority=True),
+        Binding(KeyEnum.SUPER_C, "copy", show=False, priority=True),
+        Binding(KeyEnum.SUPER_X, "cut", show=False, priority=True),
+        Binding(KeyEnum.SUPER_V, "paste", show=False, priority=True),
+        Binding(KeyEnum.CTRL_W, "request_close_tab", show=False, priority=True),
+        Binding(KeyEnum.CTRL_BACKSPACE, "delete_word_left", show=False, priority=True),
+        Binding(KeyEnum.CTRL_DELETE, "delete_word_right", show=False, priority=True),
+        Binding(KeyEnum.ALT_BACKSPACE, "delete_word_left", show=False, priority=True),
+        Binding(KeyEnum.ALT_DELETE, "delete_word_right", show=False, priority=True),
+        Binding(KeyEnum.SHIFT_LEFT, "cursor_left(True)", show=False, priority=True),
+        Binding(KeyEnum.SHIFT_RIGHT, "cursor_right(True)", show=False, priority=True),
+        Binding(KeyEnum.SHIFT_UP, "cursor_up(True)", show=False, priority=True),
+        Binding(KeyEnum.SHIFT_DOWN, "cursor_down(True)", show=False, priority=True),
+        Binding(KeyEnum.CTRL_LEFT, "cursor_word_left", show=False, priority=True),
+        Binding(KeyEnum.CTRL_RIGHT, "cursor_word_right", show=False, priority=True),
+        Binding(KeyEnum.CTRL_SHIFT_LEFT, "cursor_word_left(True)", show=False, priority=True),
+        Binding(KeyEnum.CTRL_SHIFT_RIGHT, "cursor_word_right(True)", show=False, priority=True),
+        Binding(KeyEnum.ALT_LEFT, "cursor_word_left", show=False, priority=True),
+        Binding(KeyEnum.ALT_RIGHT, "cursor_word_right", show=False, priority=True),
+        Binding(KeyEnum.ALT_SHIFT_LEFT, "cursor_word_left(True)", show=False, priority=True),
+        Binding(KeyEnum.ALT_SHIFT_RIGHT, "cursor_word_right(True)", show=False, priority=True),
     ]
 
     def __init__(
