@@ -42,9 +42,20 @@ class ConfigManager:
         self._config["csv"].setdefault("column_widths", {})[file_path] = widths
         self._save_config()
 
+    @property
+    def sidebar_width(self) -> int:
+        """Get the configured sidebar width."""
+        return self._config.get("sidebar_width", 24)
+
+    @sidebar_width.setter
+    def sidebar_width(self, value: int) -> None:
+        """Set the sidebar width and save config."""
+        self._config["sidebar_width"] = max(12, min(value, 60))
+        self._save_config()
+
     def _load_config(self) -> dict:
         """Load configuration from disk."""
-        default = {"csv": {"delimiter": ",", "column_widths": {}}}
+        default = {"csv": {"delimiter": ",", "column_widths": {}}, "sidebar_width": 24}
         if not self._config_path.exists():
             return default
         try:
@@ -53,8 +64,8 @@ class ConfigManager:
             return default
         if not isinstance(raw, dict):
             return default
-        csv_section = raw.get("csv")
         result = dict(default)
+        csv_section = raw.get("csv")
         if isinstance(csv_section, dict):
             configured = csv_section.get("delimiter")
             if isinstance(configured, str) and len(configured) == 1:
@@ -65,6 +76,9 @@ class ConfigManager:
                     k: v for k, v in stored_widths.items()
                     if isinstance(v, list) and all(isinstance(w, int) for w in v)
                 }
+        stored_sidebar = raw.get("sidebar_width")
+        if isinstance(stored_sidebar, int):
+            result["sidebar_width"] = max(12, min(stored_sidebar, 60))
         return result
 
     def _save_config(self) -> bool:

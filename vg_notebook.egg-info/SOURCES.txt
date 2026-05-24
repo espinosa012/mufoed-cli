@@ -3,6 +3,7 @@ editor.py
 main.py
 pyproject.toml
 editing/__init__.py
+editing/keys.py
 editing/language_detector.py
 editing/text_utils.py
 editing/assistants/__init__.py
@@ -12,7 +13,7 @@ editing/assistants/json_assistant.py
 editing/assistants/markdown_assistant.py
 editing/assistants/pairs_assistant.py
 editors/__init__.py
-editors/csv_editor.py
+editors/csv.py
 managers/__init__.py
 managers/config_manager.py
 managers/file_manager.py
