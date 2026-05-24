@@ -1,0 +1,179 @@
+{
+  "keywords": [
+    {
+      "keyword": "False",
+      "color": "bright_magenta",
+      "category": "boolean_value"
+    },
+    {
+      "keyword": "None",
+      "color": "bright_magenta",
+      "category": "constant"
+    },
+    {
+      "keyword": "True",
+      "color": "bright_magenta",
+      "category": "boolean_value"
+    },
+    {
+      "keyword": "and",
+      "color": "bright_cyan",
+      "category": "logical_operator"
+    },
+    {
+      "keyword": "as",
+      "color": "bright_cyan",
+      "category": "import_context"
+    },
+    {
+      "keyword": "assert",
+      "color": "bright_yellow",
+      "category": "debugging"
+    },
+    {
+      "keyword": "async",
+      "color": "bright_cyan",
+      "category": "concurrency"
+    },
+    {
+      "keyword": "await",
+      "color": "bright_cyan",
+      "category": "concurrency"
+    },
+    {
+      "keyword": "break",
+      "color": "bright_red",
+      "category": "loop_control"
+    },
+    {
+      "keyword": "class",
+      "color": "bright_blue",
+      "category": "definition"
+    },
+    {
+      "keyword": "continue",
+      "color": "bright_red",
+      "category": "loop_control"
+    },
+    {
+      "keyword": "def",
+      "color": "bright_blue",
+      "category": "definition"
+    },
+    {
+      "keyword": "del",
+      "color": "bright_red",
+      "category": "variable_manipulation"
+    },
+    {
+      "keyword": "elif",
+      "color": "bright_cyan",
+      "category": "conditional"
+    },
+    {
+      "keyword": "else",
+      "color": "bright_cyan",
+      "category": "conditional"
+    },
+    {
+      "keyword": "except",
+      "color": "bright_yellow",
+      "category": "exception_handling"
+    },
+    {
+      "keyword": "finally",
+      "color": "bright_yellow",
+      "category": "exception_handling"
+    },
+    {
+      "keyword": "for",
+      "color": "bright_cyan",
+      "category": "loop"
+    },
+    {
+      "keyword": "from",
+      "color": "bright_cyan",
+      "category": "import"
+    },
+    {
+      "keyword": "global",
+      "color": "bright_yellow",
+      "category": "scope"
+    },
+    {
+      "keyword": "if",
+      "color": "bright_cyan",
+      "category": "conditional"
+    },
+    {
+      "keyword": "import",
+      "color": "bright_cyan",
+      "category": "import"
+    },
+    {
+      "keyword": "in",
+      "color": "bright_cyan",
+      "category": "membership_operator"
+    },
+    {
+      "keyword": "is",
+      "color": "bright_cyan",
+      "category": "identity_operator"
+    },
+    {
+      "keyword": "lambda",
+      "color": "bright_blue",
+      "category": "definition"
+    },
+    {
+      "keyword": "nonlocal",
+      "color": "bright_yellow",
+      "category": "scope"
+    },
+    {
+      "keyword": "not",
+      "color": "bright_cyan",
+      "category": "logical_operator"
+    },
+    {
+      "keyword": "or",
+      "color": "bright_cyan",
+      "category": "logical_operator"
+    },
+    {
+      "keyword": "pass",
+      "color": "bright_red",
+      "category": "placeholder"
+    },
+    {
+      "keyword": "raise",
+      "color": "bright_yellow",
+      "category": "exception_handling"
+    },
+    {
+      "keyword": "return",
+      "color": "bright_red",
+      "category": "control_flow"
+    },
+    {
+      "keyword": "try",
+      "color": "bright_yellow",
+      "category": "exception_handling"
+    },
+    {
+      "keyword": "while",
+      "color": "bright_cyan",
+      "category": "loop"
+    },
+    {
+      "keyword": "with",
+      "color": "bright_cyan",
+      "category": "context_manager"
+    },
+    {
+      "keyword": "yield",
+      "color": "bright_red",
+      "category": "control_flow"
+    }
+  ]
+}

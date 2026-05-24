@@ -181,6 +181,28 @@ class VgNotebookApp(App):
         """Handle file selection from directory tree."""
         self._open_file_in_tab(event.path)
 
+    def _create_editor_for_path(
+        self,
+        file_path: Path,
+        text: str,
+        ext: str,
+        lang: str | None,
+        read_only: bool,
+    ) -> EditorTextArea | CsvEditor:
+        """Create the appropriate editor widget for a file path."""
+        if ext == ".csv":
+            csv_rows = FileManager.parse_csv(text, self.config_manager.csv_delimiter)
+            stored_widths = self.config_manager.column_widths.get(str(file_path.resolve()))
+            return CsvEditor(
+                initial_data=csv_rows,
+                file_path=file_path,
+                delimiter=self.config_manager.csv_delimiter,
+                column_widths=stored_widths,
+            )
+        editor = EditorTextArea(text, file_path=file_path, language=lang)
+        editor.read_only = read_only
+        return editor
+
     def _open_file_in_tab(self, file_path: Path) -> None:
         """Open a file in a new or existing tab.
         
@@ -217,17 +239,7 @@ class VgNotebookApp(App):
         if ext == ".md":
             lang = "markdown"
 
-        # Create appropriate editor/viewer
-        if ext == ".csv":
-            csv_rows = FileManager.parse_csv(text, self.config_manager.csv_delimiter)
-            editor = CsvEditor(
-                initial_data=csv_rows,
-                file_path=file_path,
-                delimiter=self.config_manager.csv_delimiter
-            )
-        else:
-            editor = EditorTextArea(text, file_path=file_path, language=lang)
-            editor.read_only = read_only
+        editor = self._create_editor_for_path(file_path, text, ext, lang, read_only)
 
         # Add to tabs
         self.tab_manager.add_tab(editor, file_path.name, file_path)
@@ -279,8 +291,8 @@ class VgNotebookApp(App):
             else:
                 FileManager.save_editor(content, file_path)
             
-            # Refresh sidebar if we created a new file in root directory
-            if was_new_file and file_path.parent == self._root_dir:
+            # Refresh sidebar if we saved a file under the root directory
+            if was_new_file and file_path.is_relative_to(self._root_dir):
                 self._refresh_sidebar()
             
             self.notify(f"Saved {file_path.name}")
@@ -322,10 +334,13 @@ class VgNotebookApp(App):
         Returns:
             Resolved Path or None if invalid
         """
-        cleaned = Path(raw_name.strip()).name
+        cleaned = raw_name.strip()
         if not cleaned:
             return None
-        path = self._root_dir / cleaned
+        rel = Path(cleaned)
+        if not rel.name:
+            return None
+        path = (self._root_dir / rel).resolve()
         if path.suffix == "":
             path = path.with_suffix(".md")
         return path
@@ -377,33 +392,7 @@ class VgNotebookApp(App):
         """
         self.tab_manager.update_tab_label(editor)
 
-    # Tab selection actions (Ctrl+1 through Ctrl+9)
-    def action_select_tab_1(self) -> None:
-        self.tab_manager.select_tab_by_index(0)
-
-    def action_select_tab_2(self) -> None:
-        self.tab_manager.select_tab_by_index(1)
-
-    def action_select_tab_3(self) -> None:
-        self.tab_manager.select_tab_by_index(2)
-
-    def action_select_tab_4(self) -> None:
-        self.tab_manager.select_tab_by_index(3)
-
-    def action_select_tab_5(self) -> None:
-        self.tab_manager.select_tab_by_index(4)
-
-    def action_select_tab_6(self) -> None:
-        self.tab_manager.select_tab_by_index(5)
-
-    def action_select_tab_7(self) -> None:
-        self.tab_manager.select_tab_by_index(6)
-
-    def action_select_tab_8(self) -> None:
-        self.tab_manager.select_tab_by_index(7)
-
-    def action_select_tab_9(self) -> None:
-        self.tab_manager.select_tab_by_index(8)
+    # Tab selection actions (Ctrl+1 through Ctrl+9) — generated below
 
     # ==================== CSV View Toggle ====================
 
@@ -443,24 +432,22 @@ class VgNotebookApp(App):
 
     def action_toggle_sidebar(self) -> None:
         """Toggle sidebar visibility."""
-        sidebar = self.query_one("#sidebar", AsciiDirectoryTree)
         self._sidebar_visible = not self._sidebar_visible
         if self._sidebar_visible:
-            sidebar.remove_class("hidden")
-            sidebar.display = True
+            self._sidebar.remove_class("hidden")
+            self._sidebar.display = True
         else:
-            sidebar.add_class("hidden")
-            sidebar.display = False
+            self._sidebar.add_class("hidden")
+            self._sidebar.display = False
 
     def action_toggle_focus(self) -> None:
         """Toggle focus between sidebar and editor."""
         editor = self.tab_manager.get_current_content()
-        sidebar = self.query_one("#sidebar", AsciiDirectoryTree)
-        if sidebar.has_focus:
+        if self._sidebar.has_focus:
             if editor:
                 editor.focus()
         else:
-            sidebar.focus()
+            self._sidebar.focus()
 
     # ==================== Quit & Dirty Handling ====================
 
@@ -480,36 +467,40 @@ class VgNotebookApp(App):
             context: Either "close" or "quit"
         """
         fname = editor.file_path.name if editor.file_path else "untitled"
+        self.push_screen(SaveDiscardCancelModal(
+            fname,
+            lambda result: self._handle_dirty_result(editor, result, context),
+        ))
 
-        def callback(result: str):
-            if result == "save":
-                def after_save(success: bool) -> None:
-                    if not success:
-                        return
-                    self.tab_manager.remove_current_tab()
-                    if context == "quit":
-                        self.action_quit()
+    def _handle_dirty_result(self, editor, result: str, context: str) -> None:
+        """Handle the result of the save/discard/cancel modal."""
+        if result == "save":
+            self._handle_dirty_save(editor, context)
+        elif result == "discard":
+            editor.dirty = False
+            self.tab_manager.remove_current_tab()
+            if context == "quit":
+                self.action_quit()
 
-                if editor.file_path is None:
-                    self._prompt_filename_and_save(editor, after_save=after_save)
-                    return
-                
-                if self._save_content(editor, editor.file_path):
-                    after_save(True)
-            elif result == "discard":
-                editor.dirty = False
-                self.tab_manager.remove_current_tab()
-                if context == "quit":
-                    self.action_quit()
+    def _handle_dirty_save(self, editor, context: str) -> None:
+        """Save the editor and continue with the original action."""
+        def after_save(success: bool) -> None:
+            if not success:
+                return
+            self.tab_manager.remove_current_tab()
+            if context == "quit":
+                self.action_quit()
 
-        self.push_screen(SaveDiscardCancelModal(fname, callback))
+        if editor.file_path is None:
+            self._prompt_filename_and_save(editor, after_save=after_save)
+        elif self._save_content(editor, editor.file_path):
+            after_save(True)
 
     # ==================== File Deletion ====================
 
     def action_prompt_delete_path(self) -> None:
         """Prompt to delete a file/directory from sidebar."""
-        sidebar = self.query_one("#sidebar", AsciiDirectoryTree)
-        node = sidebar.cursor_node
+        node = self._sidebar.cursor_node
         if node is None or node.data is None:
             return
 
@@ -558,25 +549,23 @@ class VgNotebookApp(App):
             self.tab_manager.close_tab_by_file_path(target_path)
         
         # Refresh sidebar
-        self._refresh_sidebar_and_focus()
+        self._refresh_sidebar(focus=True)
 
-    def _refresh_sidebar(self) -> None:
-        """Refresh the directory tree."""
-        sidebar = self.query_one("#sidebar", AsciiDirectoryTree)
+    @property
+    def _sidebar(self) -> AsciiDirectoryTree:
+        return self.query_one("#sidebar", AsciiDirectoryTree)
+
+    def _refresh_sidebar(self, focus: bool = False) -> None:
+        """Refresh the directory tree.
         
+        Args:
+            focus: If True, focus the sidebar after reload.
+        """
+        sidebar = self._sidebar
         async def _reload_tree() -> None:
             await sidebar.reload()
-        
-        self.run_worker(_reload_tree())
-
-    def _refresh_sidebar_and_focus(self) -> None:
-        """Refresh the directory tree and focus it."""
-        sidebar = self.query_one("#sidebar", AsciiDirectoryTree)
-        
-        async def _reload_tree() -> None:
-            await sidebar.reload()
-            sidebar.focus()
-        
+            if focus:
+                sidebar.focus()
         self.run_worker(_reload_tree())
 
     # ==================== Status Bar ====================
@@ -646,6 +635,16 @@ class VgNotebookApp(App):
                 pane.editor.delimiter = delimiter
         
         self._update_status_for_content(self.tab_manager.get_current_content())
+
+
+def _make_tab_select_action(n: int):
+    def _action(self) -> None:
+        self.tab_manager.select_tab_by_index(n - 1)
+    return _action
+
+
+for _i in range(1, 10):
+    setattr(VgNotebookApp, f"action_select_tab_{_i}", _make_tab_select_action(_i))
 
 
 def main() -> None:

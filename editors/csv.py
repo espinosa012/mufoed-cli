@@ -118,6 +118,8 @@ class CsvDataFrame:
 class CsvGrid(DataTable):
     """Tabular CSV view with editable cells."""
 
+    DEFAULT_COLUMN_WIDTH = 16
+
     BINDINGS = [
         Binding(KeyEnum.ENTER, "commit_and_move_down", show=False),
         Binding(KeyEnum.F2, "start_edit", show=False),
@@ -134,6 +136,9 @@ class CsvGrid(DataTable):
         Binding(KeyEnum.CTRL_V, "paste", "Paste", show=False),
         Binding(KeyEnum.HOME, "move_to_header", "Header", show=False),
         Binding(KeyEnum.CTRL_UP, "move_to_header", show=False),
+        Binding(KeyEnum.ALT_ENTER, "insert_row_below", "Insert Row", show=False),
+        Binding(KeyEnum.CTRL_SHIFT_LEFT, "narrow_column", "Narrow Col", show=False),
+        Binding(KeyEnum.CTRL_SHIFT_RIGHT, "widen_column", "Widen Col", show=False),
     ]
 
     def __init__(
@@ -141,6 +146,7 @@ class CsvGrid(DataTable):
         data_frame: CsvDataFrame,
         *,
         column_colors: list[str] | None = None,
+        column_widths: list[int] | None = None,
         _id: str | None = None,
         classes: str | None = None,
     ) -> None:
@@ -153,6 +159,10 @@ class CsvGrid(DataTable):
         self._redo_stack: list[tuple[int, int, str]] = []
         self.cursor_type = "cell"
         self._data_frame = data_frame
+        self._column_widths: list[int] = list(column_widths) if column_widths else []
+        self._resizing_col: int | None = None
+        self._resize_start_x: int = 0
+        self._resize_start_width: int = 0
         self._load_data()
 
     @property
@@ -183,7 +193,13 @@ class CsvGrid(DataTable):
 
         header = self._data_frame.header
         for col_idx, label in enumerate(header):
-            self.add_column(str(label))
+            width = self._column_widths[col_idx] if col_idx < len(self._column_widths) else self.DEFAULT_COLUMN_WIDTH
+            self.add_column(str(label), width=width)
+
+        if not self._column_widths:
+            self._column_widths = [self.DEFAULT_COLUMN_WIDTH] * len(header)
+        elif len(self._column_widths) < len(header):
+            self._column_widths.extend([self.DEFAULT_COLUMN_WIDTH] * (len(header) - len(self._column_widths)))
 
         data_rows = self._data_frame.data
         for row_idx, row in enumerate(data_rows, start=1):
@@ -273,6 +289,37 @@ class CsvGrid(DataTable):
         self._edit_original = self._data_frame.get_header_value(0) if self._data_frame.column_count() > 0 else ""
         self._edit_buffer = self._edit_original
 
+    def action_insert_row_below(self) -> None:
+        """Insert a new empty row below the current cursor position."""
+        if self._editing_cell is not None:
+            self._commit_edit()
+        if not self.rows:
+            return
+        cursor_row, cursor_col = self.cursor_coordinate
+        insert_at = cursor_row + 1
+        self._data_frame.insert_row(insert_at)
+        self._undo_stack.append((-2, insert_at, "insert_row"))
+        self._redo_stack.clear()
+        self._load_data()
+        self.cursor_coordinate = Coordinate(insert_at, cursor_col)
+        self._notify_data_changed()
+
+    def action_widen_column(self) -> None:
+        """Widen the current column by 2 characters."""
+        _, col = self.cursor_coordinate
+        if 0 <= col < len(self._column_widths):
+            self._column_widths[col] = min(self._column_widths[col] + 2, 80)
+            self._load_data()
+            self._save_widths_callback()
+
+    def action_narrow_column(self) -> None:
+        """Narrow the current column by 2 characters."""
+        _, col = self.cursor_coordinate
+        if 0 <= col < len(self._column_widths):
+            self._column_widths[col] = max(self._column_widths[col] - 2, 3)
+            self._load_data()
+            self._save_widths_callback()
+
     def _commit_and_move(self, direction: str) -> None:
         """Commit edit and move to next cell based on direction."""
         if self._editing_cell is not None:
@@ -314,13 +361,12 @@ class CsvGrid(DataTable):
             return
         row, col = self._editing_cell
         if row == -1:
-            # Header row editing - update data frame and reload display
             self._data_frame.set_header_value(col, self._edit_buffer)
-            # Reload to update column headers
             self._load_data()
             self._notify_data_changed()
         else:
             self._set_cell_value(row, col, self._edit_buffer)
+            self._refresh_cell_display(row, col)
 
     def _commit_edit(self) -> None:
         """Commit current edit."""
@@ -329,7 +375,6 @@ class CsvGrid(DataTable):
         row, col = self._editing_cell
         previous = self._edit_original
         if row == -1:
-            # Header row editing - update data and reload
             self._data_frame.set_header_value(col, self._edit_buffer)
             self._load_data()
             self._push_undo_header(col, previous)
@@ -345,12 +390,12 @@ class CsvGrid(DataTable):
             return
         row, col = self._editing_cell
         if row == -1:
-            # Header row - revert to original
             self._data_frame.set_header_value(col, self._edit_original)
             self._load_data()
             self._notify_data_changed()
         else:
             self._set_cell_value(row, col, self._edit_original)
+            self._refresh_cell_display(row, col)
         self._editing_cell = None
 
     def _push_undo_header(self, col: int, previous: str) -> None:
@@ -381,7 +426,15 @@ class CsvGrid(DataTable):
         else:
             old = self._cell_plain(row, col)
             self._set_cell_value(row, col, new_value)
+            self._refresh_cell_display(row, col)
         target_stack.append((row, col, old))
+
+    def _refresh_cell_display(self, row: int, col: int) -> None:
+        """Update the DataTable cell to reflect the data frame value."""
+        row_key = self._row_locations.get_key(row)
+        col_key = self.ordered_columns[col].key
+        styled = self._styled_cell(self._cell_plain(row, col), col)
+        self.update_cell(row_key, col_key, styled)
 
     def action_undo(self) -> None:
         """Undo last edit."""
@@ -391,6 +444,12 @@ class CsvGrid(DataTable):
         if not self._undo_stack:
             return
         row, col, previous = self._undo_stack.pop()
+        if row == -2:
+            self._data_frame.delete_row(col)
+            self._redo_stack.append((-2, col, "insert_row"))
+            self._load_data()
+            self._notify_data_changed()
+            return
         self._swap_cell_value(row, col, previous, self._redo_stack)
         self._notify_data_changed()
 
@@ -399,6 +458,12 @@ class CsvGrid(DataTable):
         if not self._redo_stack:
             return
         row, col, value = self._redo_stack.pop()
+        if row == -2:
+            self._data_frame.insert_row(col)
+            self._undo_stack.append((-2, col, "insert_row"))
+            self._load_data()
+            self._notify_data_changed()
+            return
         self._swap_cell_value(row, col, value, self._undo_stack)
         self._notify_data_changed()
 
@@ -476,6 +541,18 @@ class CsvGrid(DataTable):
                 self._edit_buffer = self._edit_buffer[:-1]
                 self._apply_edit_buffer()
                 return
+            if event.key == KeyEnum.DELETE:
+                event.stop()
+                event.prevent_default()
+                self._edit_buffer = ""
+                self._apply_edit_buffer()
+                return
+            if event.key == KeyEnum.ALT_ENTER:
+                event.stop()
+                event.prevent_default()
+                self._commit_edit()
+                self.action_insert_row_below()
+                return
             if event.character is not None and len(event.character) == 1:
                 event.stop()
                 event.prevent_default()
@@ -506,7 +583,28 @@ class CsvGrid(DataTable):
                 row, col = self.cursor_coordinate
                 if row >= 0:
                     self._set_cell_value(row, col, "")
-                    self._notify_data_changed()
+                    self._refresh_cell_display(row, col)
+                return
+
+            if event.key == KeyEnum.DELETE:
+                event.stop()
+                event.prevent_default()
+                row, col = self.cursor_coordinate
+                if row == -1:
+                    previous = self._data_frame.get_header_value(col)
+                    self._data_frame.set_header_value(col, "")
+                    self._push_undo_header(col, previous)
+                else:
+                    previous = self._cell_plain(row, col)
+                    self._set_cell_value(row, col, "")
+                    self._push_undo(row, col, previous)
+                self._refresh_cell_display(row, col)
+                return
+
+            if event.key == KeyEnum.ALT_ENTER:
+                event.stop()
+                event.prevent_default()
+                self.action_insert_row_below()
                 return
 
             if event.character is not None and len(event.character) == 1:
@@ -516,6 +614,59 @@ class CsvGrid(DataTable):
                     self._commit_edit()
                 self._start_edit(initial=event.character)
                 return
+
+    @property
+    def column_widths(self) -> list[int]:
+        return list(self._column_widths)
+
+    @column_widths.setter
+    def column_widths(self, widths: list[int]) -> None:
+        self._column_widths = list(widths)
+        self._load_data()
+
+    def _column_boundaries(self) -> list[tuple[int, int, int]]:
+        """Return [(left, right, col_index), ...] for each column."""
+        row_label_width = len(str(max(self.row_count, 1))) + 2
+        boundaries = []
+        x_left = row_label_width + 1
+        for col_idx, width in enumerate(self._column_widths):
+            x_right = x_left + width
+            boundaries.append((x_left, x_right, col_idx))
+            x_left = x_right + 1
+        return boundaries
+
+    def on_mouse_down(self, event: events.MouseDown) -> None:
+        if self._resizing_col is not None:
+            return
+        boundaries = self._column_boundaries()
+        for left, right, col_idx in boundaries:
+            if right - 2 <= event.x <= right + 1:
+                self._resizing_col = col_idx
+                self._resize_start_x = event.x
+                self._resize_start_width = self._column_widths[col_idx]
+                self.capture_mouse()
+                event.stop()
+                return
+
+    def on_mouse_up(self, event: events.MouseUp) -> None:
+        if self._resizing_col is not None:
+            self.release_mouse()
+            self._resizing_col = None
+            self._save_widths_callback()
+            event.stop()
+
+    def on_mouse_move(self, event: events.MouseMove) -> None:
+        if self._resizing_col is None:
+            return
+        dx = event.x - self._resize_start_x
+        new_width = max(3, self._resize_start_width + dx)
+        if new_width != self._column_widths[self._resizing_col]:
+            self._column_widths[self._resizing_col] = new_width
+            self._load_data()
+
+    def _save_widths_callback(self) -> None:
+        if hasattr(self, "_save_widths"):
+            self._save_widths()
 
 
 class CsvRawEditor(TextArea):
@@ -628,12 +779,14 @@ class CsvEditor(Container):
         *,
         file_path: Path | None = None,
         delimiter: str = ",",
+        column_widths: list[int] | None = None,
         _id: str | None = None,
         classes: str | None = None,
     ) -> None:
         super().__init__(id=_id, classes=classes)
         self.file_path = file_path
         self._delimiter = delimiter
+        self._column_widths: list[int] | None = list(column_widths) if column_widths else None
         # _data includes header row at index 0
         self._data = list(initial_data) if initial_data else []
         self._dirty = False
@@ -687,13 +840,26 @@ class CsvEditor(Container):
             self._grid = CsvGrid(
                 data_frame,
                 column_colors=self._column_colors,
+                column_widths=self._column_widths,
             )
             self._grid._data_change_callback = self._on_data_changed
             self._grid._undo_stack = self._undo_stack
             self._grid._redo_stack = self._redo_stack
+            self._grid._save_widths = self._save_column_widths
         else:
             self._grid.set_data(self._data)
         return self._grid
+
+    def _save_column_widths(self) -> None:
+        """Persist column widths to config."""
+        if self._grid and self._grid.column_widths:
+            self._column_widths = self._grid.column_widths
+        if hasattr(self.app, "config_manager") and self._column_widths:
+            file_path = self.file_path
+            if file_path:
+                self.app.config_manager.set_column_widths(
+                    str(file_path.resolve()), self._column_widths
+                )
 
     def _get_raw_editor(self) -> CsvRawEditor:
         """Get or create raw editor view."""

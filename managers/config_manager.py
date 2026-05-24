@@ -32,9 +32,19 @@ class ConfigManager:
         self._config["csv"]["delimiter"] = value
         self._save_config()
 
+    @property
+    def column_widths(self) -> dict[str, list[int]]:
+        """Get stored column widths keyed by file path."""
+        return self._config["csv"].get("column_widths", {})
+
+    def set_column_widths(self, file_path: str, widths: list[int]) -> None:
+        """Store column widths for a file."""
+        self._config["csv"].setdefault("column_widths", {})[file_path] = widths
+        self._save_config()
+
     def _load_config(self) -> dict:
         """Load configuration from disk."""
-        default = {"csv": {"delimiter": ","}}
+        default = {"csv": {"delimiter": ",", "column_widths": {}}}
         if not self._config_path.exists():
             return default
         try:
@@ -44,12 +54,18 @@ class ConfigManager:
         if not isinstance(raw, dict):
             return default
         csv_section = raw.get("csv")
-        delimiter = default["csv"]["delimiter"]
+        result = dict(default)
         if isinstance(csv_section, dict):
             configured = csv_section.get("delimiter")
             if isinstance(configured, str) and len(configured) == 1:
-                delimiter = configured
-        return {"csv": {"delimiter": delimiter}}
+                result["csv"]["delimiter"] = configured
+            stored_widths = csv_section.get("column_widths")
+            if isinstance(stored_widths, dict):
+                result["csv"]["column_widths"] = {
+                    k: v for k, v in stored_widths.items()
+                    if isinstance(v, list) and all(isinstance(w, int) for w in v)
+                }
+        return result
 
     def _save_config(self) -> bool:
         """Save configuration to disk.

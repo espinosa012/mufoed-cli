@@ -4,18 +4,14 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1e31cf38-e770-4ce1-8684-08ebad23d966" name="Changes" comment="KeyEnum">
+    <list default="true" id="1e31cf38-e770-4ce1-8684-08ebad23d966" name="Changes" comment="updating">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/editing/assistants/json_assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/json_assistant.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/editing/assistants/markdown_assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/assistants/markdown_assistant.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/editors/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/editors/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/editors/csv_editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/editors/csv.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/config.json" beforeDir="false" afterPath="$PROJECT_DIR$/config.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/editing/keys.py" beforeDir="false" afterPath="$PROJECT_DIR$/editing/keys.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/editors/csv.py" beforeDir="false" afterPath="$PROJECT_DIR$/editors/csv.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/managers/file_manager.py" beforeDir="false" afterPath="$PROJECT_DIR$/managers/file_manager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/managers/config_manager.py" beforeDir="false" afterPath="$PROJECT_DIR$/managers/config_manager.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/notes/tasklist.md" beforeDir="false" afterPath="$PROJECT_DIR$/notes/tasklist.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_csv_editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_csv_editor.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_main.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ui/widgets/editor_tab_pane.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/widgets/editor_tab_pane.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -140,13 +136,22 @@
       <option name="project" value="LOCAL" />
       <updated>1779649250333</updated>
     </task>
-    <option name="localTasksCounter" value="7" />
+    <task id="LOCAL-00007" summary="updating">
+      <option name="closed" value="true" />
+      <created>1779650760721</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1779650760721</updated>
+    </task>
+    <option name="localTasksCounter" value="8" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="more" />
     <MESSAGE value="KeyEnum" />
-    <option name="LAST_COMMIT_MESSAGE" value="KeyEnum" />
+    <MESSAGE value="updating" />
+    <option name="LAST_COMMIT_MESSAGE" value="updating" />
   </component>
   <component name="github-copilot-workspace">
     <instructionFileLocations>

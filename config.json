@@ -1,5 +1,12 @@
 {
   "csv": {
-    "delimiter": ";"
+    "delimiter": ";",
+    "column_widths": {
+      "/Users/espinosa012/vg-notebook/sample-files/test.csv": [
+        33,
+        16,
+        16
+      ]
+    }
   }
 }

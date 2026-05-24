@@ -70,6 +70,7 @@ class KeyEnum(StrEnum):
     CTRL_9 = "ctrl+9"
 
     ALT_TAB = "alt+tab"
+    ALT_ENTER = "alt+enter"
     ALT_LEFT = "alt+left"
     ALT_RIGHT = "alt+right"
     ALT_BACKSPACE = "alt+backspace"
