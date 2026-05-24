@@ -1,32 +1,64 @@
-"""Path completer with real-time suggestion popup."""
+"""Path completer with suggestion popup for file save dialogs."""
 
 from __future__ import annotations
 
+import asyncio
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Callable
 
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Container
 from textual.suggester import Suggester
+from textual.widgets import Input
 
-if TYPE_CHECKING:
-    pass
+
+class PathInput(Input):
+    """Input subclass that intercepts Tab for path cycling."""
+
+    CSS = """
+    PathInput {
+        height: 1;
+    }
+    """
+
+    BINDINGS = [
+        *Input.BINDINGS,
+        Binding("tab", "cycle_path", "Cycle Path", show=False),
+    ]
+
+    def __init__(
+        self,
+        value: str = "./",
+        placeholder: str = "",
+        on_tab: Callable[[], None] | None = None,
+        on_change: Callable[[str], None] | None = None,
+    ) -> None:
+        self._on_tab_callback = on_tab
+        self._on_change_callback = on_change
+        super().__init__(value=value, placeholder=placeholder)
+
+    def action_cycle_path(self) -> None:
+        if self._on_tab_callback:
+            self._on_tab_callback()
 
 
 class PathSuggester(Suggester):
-    """Suggester that provides multiple path completions based on filesystem."""
+    """Suggester that provides path completions based on filesystem."""
 
     def __init__(self, case_sensitive: bool = False) -> None:
         super().__init__(use_cache=False, case_sensitive=case_sensitive)
 
     async def get_suggestion(self, value: str) -> str | None:
-        """Get a single suggestion (first match)."""
-        suggestions = await self.get_suggestions(value)
+        if not value or not value.strip():
+            return None
+        suggestions = await self.get_suggestions(value.strip())
         if suggestions:
             return suggestions[0]
         return None
 
     async def get_suggestions(self, value: str) -> list[str]:
-        """Get all matching suggestions for the given path."""
         if not value or not value.strip():
             return []
 
@@ -48,7 +80,6 @@ class PathSuggester(Suggester):
         return []
 
     async def _handle_relative_path(self, value: str) -> list[str]:
-        """Handle relative paths starting with '.' or plain names."""
         if value.startswith('.'):
             rest = value[1:].lstrip('/\\')
             if not rest:
@@ -78,10 +109,9 @@ class PathSuggester(Suggester):
         if not parent.is_dir():
             return []
 
-        return self._list_matching(parent, prefix, value)
+        return self._list_matching(parent, prefix)
 
     def _list_directory(self, directory: Path) -> list[str]:
-        """List directory contents formatted for suggestions."""
         try:
             entries = []
             for entry in os.scandir(directory):
@@ -97,8 +127,7 @@ class PathSuggester(Suggester):
         except (OSError, PermissionError):
             return []
 
-    def _list_matching(self, parent: Path, prefix: str, full_value: str) -> list[str]:
-        """List directory entries matching prefix."""
+    def _list_matching(self, parent: Path, prefix: str) -> list[str]:
         try:
             entries = []
             for entry in os.scandir(parent):
@@ -115,3 +144,96 @@ class PathSuggester(Suggester):
             return entries[:20]
         except (OSError, PermissionError):
             return []
+
+
+class PathCompleterInput(Container):
+    """Input widget with path autocomplete popup and Tab cycling."""
+
+    CSS = """
+    PathCompleterInput {
+        height: 3;
+    }
+    PathCompleterInput > PathInput {
+        height: 1;
+    }
+    """
+
+    def __init__(
+        self,
+        value: str = "./",
+        placeholder: str = "",
+        on_change: Callable[[str], None] | None = None,
+        id: str | None = None,
+    ) -> None:
+        super().__init__(id=id)
+        self._placeholder = placeholder
+        self._on_change_callback = on_change
+        self._suggestions: list[str] = []
+        self._tab_index = -1
+        self._suggester = PathSuggester()
+
+    def compose(self) -> ComposeResult:
+        yield PathInput(
+            value="./",
+            placeholder=self._placeholder,
+            on_tab=self._cycle_tab,
+            on_change=self._on_input_changed_from_child,
+        )
+
+    @property
+    def value(self) -> str:
+        return self._input.value
+
+    @value.setter
+    def value(self, v: str) -> None:
+        self._input.value = v
+
+    @property
+    def _input(self) -> PathInput:
+        return self.query_one(PathInput)
+
+    def focus(self) -> bool:
+        return self._input.focus()
+
+    def _cycle_tab(self) -> None:
+        """Sync wrapper for Tab cycling (calls async version)."""
+        asyncio.create_task(self._cycle_tab_async())
+
+    async def _cycle_tab_async(self) -> None:
+        """Cycle through directory suggestions on Tab press."""
+        current = self._input.value
+        cursor_pos = self._input.cursor_position
+
+        if cursor_pos >= len(current):
+            base_path = current if current.endswith('/') else current.rstrip('/')
+            suggestions = await self._suggester.get_suggestions(current)
+            self._suggestions = suggestions
+            self._tab_index = -1
+        else:
+            base_path = current.rstrip('/')
+
+        directories = [s for s in self._suggestions if s.endswith('/')]
+        if not directories:
+            return
+
+        self._tab_index = (self._tab_index + 1) % len(directories)
+        suggestion = directories[self._tab_index].rstrip('/')
+
+        if '/' in base_path and base_path != './':
+            parts = base_path.rsplit('/', 1)
+            new_value = parts[0] + '/' + suggestion + '/'
+        else:
+            new_value = './' + suggestion + '/'
+
+        self._input.value = new_value
+        self._input.cursor_position = len(new_value) - 1
+
+    def _on_input_changed_from_child(self, value: str) -> None:
+        """Handle changes from PathInput."""
+        if self._on_change_callback:
+            self._on_change_callback(value)
+        self._tab_index = -1
+        asyncio.create_task(self._suggester.get_suggestions(value))
+
+    def on_mount(self) -> None:
+        self._input.focus()

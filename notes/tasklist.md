@@ -1,4 +1,4 @@
- 1. Guardar los ficheros nuevos en la ruta que queramos, no la raíz del directorio abierto. Sistema de autocompletado en función de la estructura de directorios del sistema.
+assad 1. Guardar los ficheros nuevos en la ruta que queramos, no la raíz del directorio abierto. Sistema de autocompletado en función de la estructura de directorios del sistema.
  3. Implementar multiedición (2 o más pantallas de editor) mediante algún comando
  4. Añadir número de línea a la izquierda del editor y contador del total de líneas del fichero en la parte inferior de la pantalla.
  5. Grabación de voz para crear notas de voz y transcripcion mediante api key de llm
@@ -7,3 +7,5 @@
  8. soporte para html y xml
  9. Abrir un directorio remoto conectándonos por sshs
  11. conectarnos a drive de forma sencilla
+ 12. añadir guardar como con control mayus s
+ 13. añadir Pandas como dependencia para cargar los csv.

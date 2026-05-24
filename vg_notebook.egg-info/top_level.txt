@@ -1,5 +1,6 @@
 editing
 editor
+editors
 main
 managers
 theme

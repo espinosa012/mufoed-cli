@@ -10,6 +10,7 @@ dependencies = [
     "textual[syntax]>=0.40.0",
     "pyperclip>=1.8.0",
     "pdfplumber>=0.11.0",
+    "pandas",
 ]
 
 [project.optional-dependencies]
@@ -24,7 +25,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 py-modules = ["main", "editor", "theme_manager"]
-packages = ["ui", "ui.modals", "ui.widgets", "managers", "editing", "editing.assistants", "theme"]
+packages = ["ui", "ui.modals", "ui.widgets", "managers", "editing", "editing.assistants", "editors", "theme"]
 
 [project.scripts]
 vg-notebook = "main:main"

@@ -22,11 +22,11 @@ class TextUtils:
         """Compute the cursor location after inserting text at start position."""
         row, col = start
         if not text:
-            return (row, col)
+            return row, col
         parts = text.split("\n")
         if len(parts) == 1:
-            return (row, col + len(parts[0]))
-        return (row + len(parts) - 1, len(parts[-1]))
+            return row, col + len(parts[0])
+        return row + len(parts) - 1, len(parts[-1])
 
     @staticmethod
     def ordered_locations(

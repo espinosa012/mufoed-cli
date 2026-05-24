@@ -13,14 +13,105 @@ from textual import events
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.coordinate import Coordinate
-from textual.containers import Container
-from textual.widgets import DataTable, TextArea
+from textual.containers import Container, Horizontal
+from textual.widgets import DataTable, Input, TextArea
 
+import pandas as pd
 import pyperclip
 from theme.theme_manager import load_csv_theme
 
 if TYPE_CHECKING:
     pass
+
+
+class CsvDataFrame:
+    """Wrapper around pandas DataFrame for CSV data management."""
+
+    def __init__(self, data: list[list[str]] | None = None, delimiter: str = ",") -> None:
+        self._delimiter = delimiter
+        if data:
+            df = pd.DataFrame(data[1:], columns=data[0] if data else None)
+        else:
+            df = pd.DataFrame()
+        self._df = df
+
+    @property
+    def data(self) -> list[list[str]]:
+        """Get data rows (excluding header) as list of lists."""
+        if self._df.empty:
+            return []
+        return self._df.values.tolist()
+
+    @property
+    def header(self) -> list[str]:
+        """Get header row."""
+        if self._df.empty:
+            return []
+        return self._df.columns.tolist()
+
+    @property
+    def df(self) -> pd.DataFrame:
+        """Get the underlying DataFrame."""
+        return self._df
+
+    def row_count(self) -> int:
+        """Get number of data rows."""
+        return len(self._df)
+
+    def column_count(self) -> int:
+        """Get number of columns."""
+        return len(self._df.columns)
+
+    def get_value(self, row_idx: int, col_idx: int) -> str:
+        """Get cell value at row, col position."""
+        if row_idx < 0 or row_idx >= self.row_count():
+            return ""
+        if col_idx < 0 or col_idx >= self.column_count():
+            return ""
+        return str(self._df.iloc[row_idx, col_idx])
+
+    def set_value(self, row_idx: int, col_idx: int, value: str) -> None:
+        """Set cell value at row, col position."""
+        if row_idx < 0 or row_idx >= self.row_count():
+            return
+        if col_idx < 0 or col_idx >= self.column_count():
+            return
+        self._df.iloc[row_idx, col_idx] = value
+
+    def get_header_value(self, col_idx: int) -> str:
+        """Get header value at column index."""
+        if col_idx < 0 or col_idx >= self.column_count():
+            return ""
+        return str(self._df.columns[col_idx])
+
+    def set_header_value(self, col_idx: int, value: str) -> None:
+        """Set header value at column index."""
+        if col_idx < 0 or col_idx >= self.column_count():
+            return
+        old_cols = list(self._df.columns)
+        old_cols[col_idx] = value
+        self._df.columns = pd.Index(old_cols)
+
+    def set_data(self, data: list[list[str]]) -> None:
+        """Set new data (including header as first row)."""
+        if data and len(data) > 0:
+            self._df = pd.DataFrame(data[1:], columns=data[0])
+        else:
+            self._df = pd.DataFrame()
+
+    def insert_row(self, row_idx: int) -> None:
+        """Insert empty row at index."""
+        new_row = pd.DataFrame([[""] * self.column_count()], columns=self._df.columns)
+        if row_idx >= len(self._df):
+            self._df = pd.concat([self._df, new_row], ignore_index=True)
+        else:
+            self._df = pd.concat([self._df.iloc[:row_idx], new_row, self._df.iloc[row_idx:]], ignore_index=True)
+
+    def delete_row(self, row_idx: int) -> None:
+        """Delete row at index."""
+        if row_idx < 0 or row_idx >= len(self._df):
+            return
+        self._df = self._df.drop(row_idx).reset_index(drop=True)
 
 
 class CsvGrid(DataTable):
@@ -46,16 +137,13 @@ class CsvGrid(DataTable):
 
     def __init__(
         self,
-        data: list[list[str]],
+        data_frame: CsvDataFrame,
         *,
-        delimiter: str = ",",
         column_colors: list[str] | None = None,
         _id: str | None = None,
         classes: str | None = None,
     ) -> None:
-        # data includes header as first row
         super().__init__(show_header=True, show_row_labels=True, id=_id, classes=classes)
-        self._delimiter = delimiter
         self._column_colors = column_colors or []
         self._editing_cell: Coordinate | None = None
         self._edit_buffer = ""
@@ -63,40 +151,41 @@ class CsvGrid(DataTable):
         self._undo_stack: list[tuple[int, int, str]] = []
         self._redo_stack: list[tuple[int, int, str]] = []
         self.cursor_type = "cell"
-        # data includes header row at index 0
-        self._csv_data = list(data) if data else []
+        self._data_frame = data_frame
         self._load_data()
+
+    @property
+    def data_frame(self) -> CsvDataFrame:
+        """Get the data frame."""
+        return self._data_frame
 
     @property
     def data(self) -> list[list[str]]:
         """Get data rows (excluding header)."""
-        if not self._csv_data:
-            return []
-        return [list(row) for row in self._csv_data[1:]]
+        return self._data_frame.data
 
     @property
     def header(self) -> list[str]:
         """Get header row."""
-        if not self._csv_data:
-            return []
-        return list(self._csv_data[0])
+        return self._data_frame.header
 
     def set_data(self, data: list[list[str]]) -> None:
         """Set new data (including header as first row)."""
-        self._csv_data = list(data) if data else []
+        self._data_frame.set_data(data)
         self._load_data()
 
     def _load_data(self) -> None:
         """Load data into the table."""
         self.clear(columns=True)
-        if not self._csv_data:
+        if self._data_frame.df.empty:
             return
 
-        header = self._csv_data[0]
+        header = self._data_frame.header
         for col_idx, label in enumerate(header):
             self.add_column(str(label))
 
-        for row_idx, row in enumerate(self._csv_data[1:], start=1):
+        data_rows = self._data_frame.data
+        for row_idx, row in enumerate(data_rows, start=1):
             styled_row = [
                 self._styled_cell(str(val), col_idx)
                 for col_idx, val in enumerate(row)
@@ -133,41 +222,15 @@ class CsvGrid(DataTable):
 
     def _cell_plain(self, row: int, col: int) -> str:
         """Get plain text of a cell."""
-        if row < 0 or row >= len(self.rows) or col < 0 or col >= len(self.ordered_columns):
-            return ""
-        row_key = self._row_locations.get_key(row)
-        column_key = self._column_locations.get_key(col)
-        cell = self.get_cell(row_key, column_key)
-        return cell.plain if isinstance(cell, Text) else str(cell)
+        return self._data_frame.get_value(row, col)
 
     def _set_cell_value(self, row: int, col: int, value: str) -> None:
         """Set a cell value."""
-        if row < 0 or row >= len(self.rows) or col < 0 or col >= len(self.ordered_columns):
-            return
-        row_key = self._row_locations.get_key(row)
-        column_key = self._column_locations.get_key(col)
-        self.update_cell(row_key, column_key, self._styled_cell(value, col), update_width=True)
+        self._data_frame.set_value(row, col, value)
 
     def update_cell(self, row_key, column_key, value, *, update_width=False):
         """Override to track data changes when cells are updated."""
-        # Call parent's update_cell to update the visual display
         super().update_cell(row_key, column_key, value, update_width=update_width)
-        
-        # Extract plain value if it's a Text object
-        plain_value = value.plain if hasattr(value, 'plain') else str(value)
-        
-        # Find the row and column indices from the keys
-        for row_idx in range(len(self.rows)):
-            if self._row_locations.get_key(row_idx) == row_key:
-                for col_idx in range(len(self.ordered_columns)):
-                    if self._column_locations.get_key(col_idx) == column_key:
-                        # row_idx 0 = first data row (index 1 in _csv_data, since 0 is header)
-                        csv_row_index = row_idx + 1
-                        if csv_row_index < len(self._csv_data) and col_idx < len(self._csv_data[csv_row_index]):
-                            self._csv_data[csv_row_index][col_idx] = plain_value
-                        break
-                break
-        
         self._notify_data_changed()
 
     def _notify_data_changed(self) -> None:
@@ -222,7 +285,7 @@ class CsvGrid(DataTable):
         self.cursor_coordinate = Coordinate(0, 0)
         # Then set header editing mode
         self._editing_cell = Coordinate(-1, 0)
-        self._edit_original = self._csv_data[0][0] if len(self._csv_data) > 0 and len(self._csv_data[0]) > 0 else ""
+        self._edit_original = self._data_frame.get_header_value(0) if self._data_frame.column_count() > 0 else ""
         self._edit_buffer = self._edit_original
 
     def _start_edit(self, initial: str | None = None) -> None:
@@ -237,7 +300,7 @@ class CsvGrid(DataTable):
                 return
         # Get header value if row is -1
         if row == -1:
-            original = self._csv_data[0][col] if col < len(self._csv_data[0]) else ""
+            original = self._data_frame.get_header_value(col)
         else:
             original = self._cell_plain(row, col)
         self._editing_cell = Coordinate(row, col)
@@ -254,12 +317,11 @@ class CsvGrid(DataTable):
             return
         row, col = self._editing_cell
         if row == -1:
-            # Header row editing - update _csv_data and reload display
-            if col < len(self._csv_data[0]):
-                self._csv_data[0][col] = self._edit_buffer
-                # Reload to update column headers
-                self._load_data()
-                self._notify_data_changed()
+            # Header row editing - update data frame and reload display
+            self._data_frame.set_header_value(col, self._edit_buffer)
+            # Reload to update column headers
+            self._load_data()
+            self._notify_data_changed()
         else:
             self._set_cell_value(row, col, self._edit_buffer)
 
@@ -271,11 +333,10 @@ class CsvGrid(DataTable):
         previous = self._edit_original
         if row == -1:
             # Header row editing - update data and reload
-            if col < len(self._csv_data[0]):
-                self._csv_data[0][col] = self._edit_buffer
-                self._load_data()
-                self._push_undo_header(col, previous)
-                self._notify_data_changed()
+            self._data_frame.set_header_value(col, self._edit_buffer)
+            self._load_data()
+            self._push_undo_header(col, previous)
+            self._notify_data_changed()
         else:
             self._set_cell_value(row, col, self._edit_buffer)
             self._push_undo(row, col, previous)
@@ -288,17 +349,17 @@ class CsvGrid(DataTable):
         row, col = self._editing_cell
         if row == -1:
             # Header row - revert to original
-            if col < len(self._csv_data[0]):
-                self._csv_data[0][col] = self._edit_original
-                self._load_data()
-                self._notify_data_changed()
+            self._data_frame.set_header_value(col, self._edit_original)
+            self._load_data()
+            self._notify_data_changed()
         else:
             self._set_cell_value(row, col, self._edit_original)
         self._editing_cell = None
 
     def _push_undo_header(self, col: int, previous: str) -> None:
         """Push undo entry for header edit."""
-        if self._csv_data[0][col] != previous:
+        current = self._data_frame.get_header_value(col)
+        if current != previous:
             self._undo_stack.append((-1, col, previous))
             self._redo_stack.clear()
 
@@ -322,8 +383,8 @@ class CsvGrid(DataTable):
         row, col, previous = self._undo_stack.pop()
         if row == -1:
             # Undo header edit
-            current = self._csv_data[0][col] if col < len(self._csv_data[0]) else ""
-            self._csv_data[0][col] = previous
+            current = self._data_frame.get_header_value(col)
+            self._data_frame.set_header_value(col, previous)
             self._load_data()
             self._redo_stack.append((row, col, current))
             self._notify_data_changed()
@@ -340,8 +401,8 @@ class CsvGrid(DataTable):
         row, col, value = self._redo_stack.pop()
         if row == -1:
             # Redo header edit
-            current = self._csv_data[0][col] if col < len(self._csv_data[0]) else ""
-            self._csv_data[0][col] = value
+            current = self._data_frame.get_header_value(col)
+            self._data_frame.set_header_value(col, value)
             self._load_data()
             self._undo_stack.append((row, col, current))
             self._notify_data_changed()
@@ -356,7 +417,7 @@ class CsvGrid(DataTable):
         row, col = self.cursor_coordinate
         if row == -1:
             # Header row
-            value = self._csv_data[0][col] if col < len(self._csv_data[0]) else ""
+            value = self._data_frame.get_header_value(col)
         else:
             value = self._cell_plain(row, col)
         try:
@@ -368,7 +429,7 @@ class CsvGrid(DataTable):
         """Cut current cell value to clipboard."""
         row, col = self.cursor_coordinate
         if row == -1:
-            value = self._csv_data[0][col] if col < len(self._csv_data[0]) else ""
+            value = self._data_frame.get_header_value(col)
             original = value
         else:
             value = self._cell_plain(row, col)
@@ -389,7 +450,7 @@ class CsvGrid(DataTable):
         except PyperclipException:
             return
         if row == -1:
-            original = self._csv_data[0][col] if col < len(self._csv_data[0]) else ""
+            original = self._data_frame.get_header_value(col)
         else:
             original = self._cell_plain(row, col)
         self._start_edit()
@@ -648,9 +709,9 @@ class CsvEditor(Container):
     def _get_grid(self) -> CsvGrid:
         """Get or create grid view."""
         if self._grid is None:
+            data_frame = CsvDataFrame(self._data, delimiter=self._delimiter)
             self._grid = CsvGrid(
-                self._data,
-                delimiter=self._delimiter,
+                data_frame,
                 column_colors=self._column_colors,
             )
             self._grid._data_change_callback = self._on_data_changed

@@ -133,8 +133,8 @@ class TestAppInit:
 
             app.action_save_file()
             await pilot.pause()
-            assert isinstance(app.screen, FilenamePromptModal)
-            app.pop_screen()
+            assert app.query_one(FilenamePromptModal) is not None
+            app.query_one(FilenamePromptModal).remove()
 
             app.action_close_tab()
             await pilot.pause()

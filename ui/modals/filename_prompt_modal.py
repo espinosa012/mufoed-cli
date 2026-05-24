@@ -4,62 +4,79 @@ from __future__ import annotations
 from typing import Callable
 
 from textual.app import ComposeResult
-from textual.screen import ModalScreen
-from textual.widgets import Input
+from textual.containers import Container
+from textual.message import Message
+from textual.widgets import Static
 
-from .path_completer import PathCompleter
+from .path_completer import PathCompleterInput
 
 
-class FilenamePromptModal(ModalScreen):
-    """Modal for prompting user to enter a filename."""
+class FilenamePromptModal(Container):
+    """Modal for prompting user to enter a filename with path autocomplete."""
+
+    class Submit(Message):
+        """Posted when the user submits a filename."""
+
+        def __init__(self, value: str) -> None:
+            self.value = value
+            super().__init__()
 
     CSS = """
-    Screen {
+    FilenamePromptModal {
         align: center middle;
+        width: 50;
+        height: auto;
+        background: $surface;
+        border: solid $primary;
+        padding: 0;
+        border-radius: 1;
+    }
+    .modal-title {
+        width: 100%;
+        height: 1;
+        margin: 0;
     }
     #filename-input {
-        width: 60;
-        max-width: 90%;
+        height: 3;
+    }
+    .hint-text {
+        width: 100%;
+        height: 1;
+        margin: 0;
     }
     """
 
     def __init__(self, default_name: str, callback: Callable[[str | None], None]):
-        """Initialize the modal.
-
-        Args:
-            default_name: Default filename to show
-            callback: Function to call with filename (or None if cancelled)
-        """
         super().__init__()
         self.default_name = default_name
         self._callback = callback
 
     def compose(self) -> ComposeResult:
-        yield Input(
-            value=self.default_name,
-            placeholder="path/to/file.txt",
+        yield Static("Save As", classes="modal-title")
+        yield PathCompleterInput(
+            value="./",
+            placeholder=self.default_name,
             id="filename-input",
-            suggester=PathCompleter(),
         )
+        yield Static("Enter: Save | Esc: Cancel", classes="hint-text")
 
     def on_mount(self) -> None:
-        self.query_one("#filename-input", Input).focus()
+        self.query_one("#filename-input", PathCompleterInput).focus()
 
     def _submit(self) -> None:
-        name = self.query_one("#filename-input", Input).value.strip()
+        name = self.query_one("#filename-input", PathCompleterInput).value.strip()
         if not name:
             self.app.notify("Filename is required", severity="warning")
             return
         self._callback(name)
-        self.app.pop_screen()
+        self.remove()
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
+    def on_input_submitted(self, event) -> None:
         event.stop()
         self._submit()
 
     def on_key(self, event) -> None:
         if event.key == "escape":
             event.stop()
-            event.prevent_default()
             self._callback(None)
-            self.app.pop_screen()
+            self.remove()

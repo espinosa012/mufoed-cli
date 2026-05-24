@@ -375,7 +375,7 @@ class TestCsvGridHeaderEditing:
             grid._apply_edit_buffer()
             await pilot.pause()
 
-            assert grid._csv_data[0][0] == "NEW_HEADER"
+            assert grid._data_frame.get_header_value(0) == "NEW_HEADER"
 
     @pytest.mark.asyncio
     async def test_header_undo(self):
@@ -404,13 +404,13 @@ class TestCsvGridHeaderEditing:
             grid._commit_edit()
             await pilot.pause()
 
-            assert grid._csv_data[0][0] == "NEW_HEADER"
+            assert grid._data_frame.get_header_value(0) == "NEW_HEADER"
 
             # Undo
             await pilot.press("ctrl+z")
             await pilot.pause()
 
-            assert grid._csv_data[0][0] == "h1"
+            assert grid._data_frame.get_header_value(0) == "h1"
 
     @pytest.mark.asyncio
     async def test_copy_header_cell(self):

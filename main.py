@@ -285,7 +285,7 @@ class VgNotebookApp(App):
 
     def _prompt_filename_and_save(self, editor, after_save=None) -> None:
         """Prompt for filename and save.
-        
+
         Args:
             editor: Editor or viewer to save
             after_save: Optional callback after successful save
@@ -299,12 +299,13 @@ class VgNotebookApp(App):
             if file_path is None:
                 self.notify("Filename is required", severity="warning")
                 return
-            
+
             success = self._save_content(editor, file_path)
             if success and after_save is not None:
                 after_save(True)
 
-        self.push_screen(FilenamePromptModal(default_name, callback))
+        modal = FilenamePromptModal(default_name, callback)
+        self.mount(modal)
 
     def _resolve_new_file_path(self, raw_name: str) -> Path | None:
         """Resolve a raw filename to a full path.
