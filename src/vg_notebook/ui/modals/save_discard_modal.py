@@ -42,21 +42,24 @@ class SaveDiscardCancelModal(ModalScreen):
     def on_mount(self) -> None:
         self.query_one("#save", Button).focus()
 
+    def _answer(self, result: str) -> None:
+        # Close first: the callback may mount a prompt or push another modal.
+        self.app.pop_screen()
+        self._callback(result)
+
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "save":
-            self._callback("save")
+            self._answer("save")
         elif event.button.id == "discard":
-            self._callback("discard")
+            self._answer("discard")
         else:
-            self._callback("cancel")
-        self.app.pop_screen()
+            self._answer("cancel")
 
     def on_key(self, event) -> None:
         if event.key == KeyEnum.ESCAPE:
             event.stop()
             event.prevent_default()
-            self._callback("cancel")
-            self.app.pop_screen()
+            self._answer("cancel")
             return
         if event.key in {"tab", "right", "down"}:
             event.stop()

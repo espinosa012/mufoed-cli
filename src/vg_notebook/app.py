@@ -22,6 +22,7 @@ from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
 from vg_notebook.ui.commands import SettingsCommandProvider
 from vg_notebook.ui.modals import (
+    ConfirmModal,
     DeleteConfirmModal,
     FilenamePromptModal,
     InfoModal,
@@ -346,9 +347,31 @@ class VgNotebookApp(App):
                 self.notify("Filename is required", severity="warning")
                 return
 
-            success = self._save_content(editor, file_path)
-            if success and after_save is not None:
-                after_save(True)
+            if (
+                self.tab_manager.is_file_open(file_path)
+                and self.tab_manager.editor_for_path(file_path) is not editor
+            ):
+                self.notify(
+                    f"'{file_path.name}' is already open in another tab", severity="warning"
+                )
+                return
+
+            def save() -> None:
+                if self._save_content(editor, file_path) and after_save is not None:
+                    after_save(True)
+
+            if file_path.exists():
+
+                def on_overwrite(confirmed: bool) -> None:
+                    if confirmed:
+                        save()
+
+                self.push_screen(
+                    ConfirmModal(f"'{file_path.name}' already exists. Overwrite?", on_overwrite)
+                )
+                return
+
+            save()
 
         modal = FilenamePromptModal(default_name, callback)
         self.mount(modal)

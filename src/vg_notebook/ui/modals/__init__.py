@@ -1,5 +1,6 @@
 """Modal dialogs for vg-notebook."""
 
+from .confirm_modal import ConfirmModal
 from .delete_confirm_modal import DeleteConfirmModal
 from .filename_prompt_modal import FilenamePromptModal
 from .info_modal import InfoModal
@@ -10,6 +11,7 @@ __all__ = [
     "SaveDiscardCancelModal",
     "FilenamePromptModal",
     "DeleteConfirmModal",
+    "ConfirmModal",
     "InfoModal",
     "SettingsModal",
 ]

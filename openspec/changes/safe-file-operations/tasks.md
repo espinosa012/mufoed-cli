@@ -28,8 +28,8 @@
 
 ## 4. "Guardar como"
 
-- [ ] 4.1 Crear `ui/modals/confirm_modal.py` (`ConfirmModal`: mensaje, Yes/No y Esc = No) siguiendo el patrón de `DeleteConfirmModal`, y exportarlo en `ui/modals/__init__.py`. Tests del modal: Yes, No y Esc.
-- [ ] 4.2 Añadir al callback de `_prompt_filename_and_save` las comprobaciones de D5. Tests de app para "Confirmar la sobrescritura", "Rechazar la sobrescritura" (incluido que en el flujo de cerrar con cambios la pestaña no se cierra) y "Destino abierto en otra pestaña". Verificar que los tests existentes de guardar sin título siguen pasando.
+- [x] 4.1 Crear `ui/modals/confirm_modal.py` (`ConfirmModal`: mensaje, Yes/No y Esc = No) siguiendo el patrón de `DeleteConfirmModal`, y exportarlo en `ui/modals/__init__.py`. Tests del modal: Yes, No y Esc.
+- [x] 4.2 Añadir al callback de `_prompt_filename_and_save` las comprobaciones de D5. Tests de app para "Confirmar la sobrescritura", "Rechazar la sobrescritura" (incluido que en el flujo de cerrar con cambios la pestaña no se cierra) y "Destino abierto en otra pestaña". Verificar que los tests existentes de guardar sin título siguen pasando.
 
 ## 5. Borrado
 
@@ -67,3 +67,8 @@
 ## Línea base
 
 - 2026-11-27, rama `fix/safe-file-operations` (8bb3719): `uv run pytest -q` da **350 passed**; `ruff check` sin avisos; `pyright` con 0 errores y 42 warnings (los de los tests).
+
+## Notas de implementación
+
+- **4.2: bug previo encontrado (B19).** `SaveDiscardCancelModal` y `DeleteConfirmModal` ejecutaban el callback antes de `pop_screen()`. En el flujo de cerrar con cambios, la petición de nombre se montaba sobre el diálogo y se destruía con él, y salir con varios ficheros modificados cerraba el segundo diálogo al instante. Como el escenario "Rechazar la sobrescritura" en el flujo de cerrar lo requería, se invirtió el orden (cerrar y después invocar) en ambos diálogos y en el nuevo `ConfirmModal`. Tests de regresión en `TestOrdenDeLosDialogos`; con el orden antiguo fallan 3 tests.
+- **3.1**: al registrar antes de montar, una segunda apertura llega a `focus_open_file` cuando el pane aún no existe. En ese caso se devuelve sin hacer nada, porque el worker de la primera apertura muestra y enfoca la pestaña.

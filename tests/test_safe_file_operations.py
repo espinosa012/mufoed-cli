@@ -180,3 +180,145 @@ class TestOpenPathsUnder:
         manager = self._manager([inner.resolve()])
         assert manager.open_paths_under(link) == []
         assert manager.open_paths_under(real) == [inner.resolve()]
+
+
+# --------------------------------------------------------------- guardar como
+
+
+class TestConfirmModal:
+    @pytest.mark.parametrize(("action", "expected"), [("yes", True), ("no", False), ("esc", False)])
+    async def test_answers(self, action: str, expected: bool):
+        from textual.app import App
+
+        from vg_notebook.ui.modals import ConfirmModal
+
+        answers: list[bool] = []
+        app = App()
+        async with app.run_test() as pilot:
+            app.push_screen(ConfirmModal("Sure?", answers.append))
+            await _settle(pilot)
+            if action == "esc":
+                await pilot.press("escape")
+            else:
+                await pilot.click(f"#confirm-{action}")
+            await _settle(pilot)
+            assert answers == [expected]
+            assert not isinstance(app.screen, ConfirmModal)
+
+
+class TestGuardarComo:
+    async def test_confirm_overwrite(self, root: Path):
+        from vg_notebook.ui.modals import ConfirmModal
+
+        (root / "ideas.md").write_text("viejo\n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await _save_untitled_as(app, pilot, "ideas", text="nuevo")
+            assert isinstance(app.screen, ConfirmModal)
+            await pilot.click("#confirm-yes")
+            await _settle(pilot)
+            assert (root / "ideas.md").read_text(encoding="utf-8") == "nuevo"
+            assert _tab_labels(app) == ["ideas.md"]
+
+    async def test_reject_overwrite(self, root: Path):
+        from vg_notebook.ui.modals import ConfirmModal
+
+        (root / "ideas.md").write_text("viejo\n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await _save_untitled_as(app, pilot, "ideas", text="nuevo")
+            assert isinstance(app.screen, ConfirmModal)
+            await pilot.click("#confirm-no")
+            await _settle(pilot)
+            assert (root / "ideas.md").read_text(encoding="utf-8") == "viejo\n"
+            assert _tab_labels(app) == ["untitled-1"]
+            editor = app.tab_manager.get_current_content()
+            assert editor.file_path is None and editor.dirty
+
+    async def test_reject_overwrite_in_close_flow_keeps_tab(self, root: Path):
+        from vg_notebook.ui.modals import ConfirmModal, FilenamePromptModal, SaveDiscardCancelModal
+
+        (root / "ideas.md").write_text("viejo\n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            app.action_new_file()
+            await _settle(pilot)
+            app.tab_manager.get_current_content().insert("nuevo")
+            await pilot.pause()
+            app.action_close_tab()
+            await _settle(pilot)
+            assert isinstance(app.screen, SaveDiscardCancelModal)
+            await pilot.click("#save")
+            await _settle(pilot)
+            prompt = app.query_one(FilenamePromptModal)
+            prompt._callback("ideas")
+            prompt.remove()
+            await _settle(pilot)
+            assert isinstance(app.screen, ConfirmModal)
+            await pilot.click("#confirm-no")
+            await _settle(pilot)
+            assert _tab_labels(app) == ["untitled-1"]
+            assert (root / "ideas.md").read_text(encoding="utf-8") == "viejo\n"
+
+    async def test_destination_open_in_another_tab(self, root: Path, monkeypatch):
+        target = root / "ideas.md"
+        target.write_text("abierto\n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            app._open_file_in_tab(target)
+            await _settle(pilot)
+            messages = _capture_notifications(app, monkeypatch)
+            await _save_untitled_as(app, pilot, "ideas", text="nuevo")
+            assert any("already open in another tab" in m for m in messages)
+            assert target.read_text(encoding="utf-8") == "abierto\n"
+            assert _tab_labels(app) == ["ideas.md", "untitled-1"]
+
+
+class TestOrdenDeLosDialogos:
+    """Dialogs close before running their callback (found while testing D5)."""
+
+    async def test_close_untitled_with_changes_shows_filename_prompt(self, root: Path):
+        from vg_notebook.ui.modals import FilenamePromptModal, SaveDiscardCancelModal
+
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            app.action_new_file()
+            await _settle(pilot)
+            app.tab_manager.get_current_content().insert("texto")
+            await pilot.pause()
+            app.action_close_tab()
+            await _settle(pilot)
+            assert isinstance(app.screen, SaveDiscardCancelModal)
+            await pilot.click("#save")
+            await _settle(pilot)
+            assert not isinstance(app.screen, SaveDiscardCancelModal)
+            prompt = app.query_one(FilenamePromptModal)
+            prompt._callback("guardado")
+            prompt.remove()
+            await _settle(pilot, 3)
+            assert (root / "guardado.md").read_text(encoding="utf-8") == "texto"
+            assert _tab_labels(app) == []
+
+    async def test_quit_with_two_dirty_files_asks_for_each(self, root: Path):
+        from vg_notebook.ui.modals import SaveDiscardCancelModal
+
+        a, b = root / "a.md", root / "b.md"
+        a.write_text("a\n", encoding="utf-8")
+        b.write_text("b\n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            for path in (a, b):
+                app._open_file_in_tab(path)
+                await _settle(pilot)
+                app.tab_manager.get_current_content().insert("x")
+                await pilot.pause()
+            app.action_quit()
+            await _settle(pilot)
+            assert isinstance(app.screen, SaveDiscardCancelModal)
+            await pilot.click("#discard")
+            await _settle(pilot, 3)
+            assert isinstance(app.screen, SaveDiscardCancelModal)  # asks for the second file
+            await pilot.click("#discard")
+            await _settle(pilot, 3)
+            assert not app.is_running
+        assert a.read_text(encoding="utf-8") == "a\n" and b.read_text(encoding="utf-8") == "b\n"

@@ -61,19 +61,19 @@ class DeleteConfirmModal(ModalScreen):
     def on_mount(self) -> None:
         self.query_one("#confirm-delete", Button).focus()
 
-    def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id == "confirm-delete":
-            self._callback(True)
-        elif event.button.id == "cancel-delete":
-            self._callback(False)
+    def _answer(self, confirmed: bool) -> None:
+        # Close first: the callback may push another modal (permanent delete).
         self.app.pop_screen()
+        self._callback(confirmed)
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        self._answer(event.button.id == "confirm-delete")
 
     def on_key(self, event) -> None:
         if event.key == KeyEnum.ESCAPE:
             event.stop()
             event.prevent_default()
-            self._callback(False)
-            self.app.pop_screen()
+            self._answer(False)
             return
         if event.key in {"tab", "right", "down"}:
             event.stop()
