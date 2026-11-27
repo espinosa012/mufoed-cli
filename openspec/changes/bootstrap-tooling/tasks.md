@@ -50,7 +50,7 @@
 - [x] 7.2 Ejecutar `uv run ruff format` sobre `src` y `tests` en un commit aislado. Crear `.git-blame-ignore-revs` con el hash de ese commit. Verificar que `uv run ruff format --check` no reporta nada y que `uv run pytest -q` sigue en verde.
 - [x] 7.3 Corregir los avisos de `ruff check`, aplicando solo cambios equivalentes (`--fix` para `I`, `UP` y `F401`, y revisión manual del resto). Las excepciones van en línea con `# noqa: <regla>` y referencia al change que las resolverá. Verificar que `uv run ruff check` sale con código 0 y los tests siguen en verde.
 - [x] 7.4 Añadir `[tool.pyright]` (`include = ["src", "tests"]`, `pythonVersion = "3.11"`, `typeCheckingMode = "basic"`) y corregir los errores. Los ligados a `hasattr(self.app, ...)` se suprimen en línea con `# pyright: ignore[<regla>]  # TODO(document-model-and-messages)`. Verificar que `uv run pyright` termina con 0 errores, y anotar al final de este fichero el número de supresiones añadidas.
-- [ ] 7.5 Añadir `.pre-commit-config.yaml` según D9. Verificar con `uv run pre-commit run --all-files`, que debe pasar.
+- [x] 7.5 Añadir `.pre-commit-config.yaml` según D9. Verificar con `uv run pre-commit run --all-files`, que debe pasar.
 
 ## 8. Script de lanzamiento
 
@@ -99,3 +99,4 @@
   - En `tests` se aplicó la relajación prevista en D6, mediante `executionEnvironments` de pyright y solo para `tests/`: `reportOptionalMemberAccess = "none"` y `reportAttributeAccessIssue = "warning"` (41 warnings). Los 4 errores restantes se corrigieron con `cast`.
 - **4.5 entry point**: `uv run vg-notebook` arranca y pinta la UI sin errores dentro de un pty. En un pty sin emulador no se puede inyectar `Ctrl+Q` (pasa igual con el código anterior al cambio), así que el cierre se verifica manualmente en 11.2.
 - **`.python-version`** (`3.11`): añadido para que `uv` use la versión mínima soportada en lugar del Python más reciente que encuentre (en esta máquina, 3.15).
+- **7.5 pre-commit**: la primera ejecución con `--all-files` reescribió espacios finales y finales de fichero en `sample-files/`, `notes/` y en los `.md` históricos, eliminando saltos de línea Markdown de dos espacios. La configuración ahora preserva los saltos de línea en `.md` y excluye `sample-files/` y `notes/`. Esas 12 modificaciones quedaron sin commitear en el árbol de trabajo, pendientes de que el usuario decida revertirlas (`git restore`). Los hooks pasan sobre todo el código y la configuración.
