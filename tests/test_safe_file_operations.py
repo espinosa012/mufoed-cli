@@ -107,3 +107,76 @@ class TestEscrituraAtomica:
             await _settle(pilot)
         assert link.is_symlink()
         assert real.read_text(encoding="utf-8").startswith("x")
+
+
+# ------------------------------------------------- registro de ficheros abiertos
+
+
+async def _save_untitled_as(app: VgNotebookApp, pilot, name: str, text: str = "nuevo") -> None:
+    """Create an untitled tab with ``text`` and answer the filename prompt with ``name``."""
+    from vg_notebook.ui.modals import FilenamePromptModal
+
+    app.action_new_file()
+    await _settle(pilot)
+    editor = app.tab_manager.get_current_content()
+    assert isinstance(editor, EditorTextArea)
+    editor.insert(text)
+    app.action_save_file()
+    await _settle(pilot)
+    modal = app.query_one(FilenamePromptModal)
+    modal._callback(name)
+    modal.remove()
+    await _settle(pilot)
+
+
+class TestRegistro:
+    async def test_rapid_double_open_creates_one_tab(self, root: Path):
+        target = root / "a.md"
+        target.write_text("a\n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            app._open_file_in_tab(target)
+            app._open_file_in_tab(target)  # before the first tab is mounted
+            await _settle(pilot, 3)
+            assert _tab_labels(app) == ["a.md"]
+
+    async def test_reopen_after_save_as_activates_same_tab(self, root: Path):
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await _save_untitled_as(app, pilot, "ideas")
+            assert (root / "ideas.md").exists()
+            assert _tab_labels(app) == ["ideas.md"]
+            app._open_file_in_tab(root / "ideas.md")
+            await _settle(pilot)
+            assert _tab_labels(app) == ["ideas.md"]
+
+
+class TestOpenPathsUnder:
+    def _manager(self, paths: list[Path]):
+        from vg_notebook.managers.tab_manager import TabManager
+
+        manager = TabManager(app=None)  # type: ignore[arg-type]
+        manager._open_files = {path: f"tab-{i}" for i, path in enumerate(paths)}
+        return manager
+
+    def test_file_directory_subdirectory_and_prefix(self, tmp_path: Path):
+        docs = tmp_path / "docs"
+        (docs / "sub").mkdir(parents=True)
+        (tmp_path / "docs2").mkdir()
+        a, b, c = docs / "a.md", docs / "sub" / "b.md", tmp_path / "docs2" / "c.md"
+        manager = self._manager([a, b, c])
+        assert manager.open_paths_under(a) == [a]
+        assert sorted(manager.open_paths_under(docs)) == sorted([a, b])
+        assert manager.open_paths_under(docs / "sub") == [b]
+        assert manager.open_paths_under(tmp_path / "docs2") == [c]  # not docs/*
+
+    def test_symlink_only_covers_the_link(self, tmp_path: Path):
+        real = tmp_path / "proyecto"
+        real.mkdir()
+        inner = real / "x.md"
+        inner.write_text("x", encoding="utf-8")
+        link = tmp_path / "atajo"
+        link.symlink_to(real)
+        manager = self._manager([inner.resolve()])
+        assert manager.open_paths_under(link) == []
+        assert manager.open_paths_under(real) == [inner.resolve()]

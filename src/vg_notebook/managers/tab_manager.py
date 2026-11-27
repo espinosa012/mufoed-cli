@@ -89,44 +89,56 @@ class TabManager:
         """
         return file_path in self._open_files
 
-    def remove_file_from_tracking(self, file_path: Path) -> None:
-        """Remove a file from the open files tracking.
+    def editor_for_path(self, file_path: Path):
+        """Return the editor registered for ``file_path`` (None if not open or not mounted)."""
+        pane_id = self._open_files.get(file_path)
+        if pane_id is None:
+            return None
+        tabs = self.app.query_one("#main-tabs", TabbedContent)
+        try:
+            pane = tabs.get_pane(pane_id)
+        except NoMatches:
+            return None
+        return pane.editor if isinstance(pane, EditorTabPane) else None
 
-        Args:
-            file_path: Path to remove from tracking
+    def register_saved_path(self, editor, file_path: Path) -> None:
+        """Track ``file_path`` as the file of ``editor``'s tab (after "save as")."""
+        pane = self.find_pane_for_editor(editor)
+        if pane is None or pane.id is None:
+            return
+        for path, pane_id in list(self._open_files.items()):
+            if pane_id == pane.id:
+                del self._open_files[path]
+        self._open_files[file_path.resolve()] = pane.id
+
+    def open_paths_under(self, target: Path) -> list[Path]:
+        """Open file paths equal to ``target`` or inside it.
+
+        A symbolic link only covers the link path itself: tabs opened through the
+        link are tracked by their resolved path, whose file is not deleted.
         """
-        self._open_files.pop(file_path.resolve(), None)
+        base = target.absolute() if target.is_symlink() else target.resolve()
+        return [path for path in self._open_files if path == base or base in path.parents]
 
-    def close_tab_by_file_path(self, file_path: Path) -> bool:
-        """Close tab if file is open.
-
-        Args:
-            file_path: Path of file whose tab should be closed
+    def close_tabs_under(self, target: Path) -> list[Path]:
+        """Close (without prompting) every tab whose file is ``target`` or inside it.
 
         Returns:
-            True if tab was closed, False if file wasn't open
+            The paths whose tabs were closed.
         """
         tabs = self.app.query_one("#main-tabs", TabbedContent)
+        closed = self.open_paths_under(target)
+        for path in closed:
+            pane_id = self._open_files.pop(path)
 
-        # Find pane for this file
-        pane_id = self._open_files.get(file_path.resolve())
-        if pane_id is None:
-            return False
+            async def _remove(pane_id: str = pane_id) -> None:
+                try:
+                    await tabs.remove_pane(pane_id)
+                except NoMatches:
+                    pass
 
-        # Check if pane exists
-        try:
-            tabs.get_pane(pane_id)
-        except NoMatches:
-            self._open_files.pop(file_path.resolve(), None)
-            return False
-
-        # Remove the tab
-        async def _remove():
-            await tabs.remove_pane(pane_id)
-
-        self.app.run_worker(_remove())
-        self._open_files.pop(file_path.resolve(), None)
-        return True
+            self.app.run_worker(_remove())
+        return closed
 
     def focus_open_file(self, file_path: Path) -> bool:
         """Focus an already-open file tab.
@@ -142,9 +154,13 @@ class TabManager:
 
         pane_id = self._open_files[file_path]
         tabs = self.app.query_one("#main-tabs", TabbedContent)
+        try:
+            editor_pane = tabs.get_pane(pane_id)
+        except NoMatches:
+            # Still being mounted: its own worker shows and focuses it.
+            return True
         tabs.show_tab(pane_id)
 
-        editor_pane = tabs.get_pane(pane_id)
         if isinstance(editor_pane, EditorTabPane) and editor_pane.editor is not None:
             editor_pane.editor.focus()
             return True
@@ -167,14 +183,15 @@ class TabManager:
 
         pane = EditorTabPane(label, id=pane_id)
         pane.editor = content
+        # Track immediately so a second open request reuses this tab (B2).
+        if file_path is not None:
+            self._open_files[file_path] = pane_id
 
         async def _add_and_focus():
             await tabs.add_pane(pane)
             await pane.mount(content)
             tabs.show_tab(pane_id)
             content.focus()
-            if file_path is not None:
-                self._open_files[file_path] = pane_id
 
         self.app.run_worker(_add_and_focus())
         return pane_id

@@ -309,11 +309,15 @@ class VgNotebookApp(App):
         try:
             # Check if file exists before saving (for sidebar refresh logic)
             was_new_file = not file_path.exists()
+            previous_path = getattr(content, "file_path", None)
 
             if isinstance(content, CsvEditor):
                 FileManager.save_csv_editor(content, file_path)
             else:
                 FileManager.save_editor(content, file_path)
+
+            if previous_path != file_path:
+                self.tab_manager.register_saved_path(content, file_path)
 
             # Refresh sidebar if we saved a file under the root directory
             if was_new_file and file_path.is_relative_to(self._root_dir):
@@ -560,8 +564,6 @@ class VgNotebookApp(App):
         Args:
             target_path: Path to delete
         """
-        is_file = target_path.is_file()
-
         try:
             if target_path.is_dir():
                 shutil.rmtree(target_path)
@@ -573,10 +575,8 @@ class VgNotebookApp(App):
 
         self.notify(f"Deleted {target_path.name}")
 
-        # Remove from open files tracking and close tab if open
-        self.tab_manager.remove_file_from_tracking(target_path)
-        if is_file:
-            self.tab_manager.close_tab_by_file_path(target_path)
+        # Close the tabs of the deleted file / of the files inside the directory
+        self.tab_manager.close_tabs_under(target_path)
 
         # Refresh sidebar
         self._refresh_sidebar(focus=True)

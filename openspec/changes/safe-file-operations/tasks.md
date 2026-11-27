@@ -23,8 +23,8 @@
 
 ## 3. Registro de ficheros abiertos
 
-- [ ] 3.1 En `TabManager.add_tab`, registrar la ruta antes de lanzar el worker (D4). Test "Aperturas rápidas": dos llamadas seguidas a `_open_file_in_tab` sin `pause` entre ellas dan una sola pestaña.
-- [ ] 3.2 Añadir a `TabManager` los métodos `register_saved_path`, `open_paths_under`, `editor_for_path` y `close_tabs_under`. Eliminar `remove_file_from_tracking` y `close_tab_by_file_path`. Llamar a `register_saved_path` desde `_save_content` cuando cambia la ruta del editor. Tests unitarios de `open_paths_under`: fichero, directorio, subdirectorio, rutas con prefijo común que no son descendientes (`docs` frente a `docs2`) y enlace simbólico (D3). Test de app para "Reabrir tras guardar con nombre".
+- [x] 3.1 En `TabManager.add_tab`, registrar la ruta antes de lanzar el worker (D4). Test "Aperturas rápidas": dos llamadas seguidas a `_open_file_in_tab` sin `pause` entre ellas dan una sola pestaña.
+- [x] 3.2 Añadir a `TabManager` los métodos `register_saved_path`, `open_paths_under`, `editor_for_path` y `close_tabs_under`. Eliminar `remove_file_from_tracking` y `close_tab_by_file_path`. Llamar a `register_saved_path` desde `_save_content` cuando cambia la ruta del editor. Tests unitarios de `open_paths_under`: fichero, directorio, subdirectorio, rutas con prefijo común que no son descendientes (`docs` frente a `docs2`) y enlace simbólico (D3). Test de app para "Reabrir tras guardar con nombre".
 
 ## 4. "Guardar como"
 
