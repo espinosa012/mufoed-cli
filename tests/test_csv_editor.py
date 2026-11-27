@@ -7,7 +7,8 @@ from textual.app import App, ComposeResult
 from textual.coordinate import Coordinate
 
 from vg_notebook.editing.keys import KeyEnum
-from vg_notebook.editors.csv_editor import CsvDataFrame, CsvEditor, CsvGrid, CsvRawEditor
+from vg_notebook.editors.csv_document import CsvDocument
+from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
 
 
 class TestCsvEditorToggle:
@@ -205,9 +206,10 @@ class TestCsvRawEditorBindings:
             await pilot.press(KeyEnum.CTRL_A)
             await pilot.pause()
 
+            # The raw view shows the document text, a CSV ending in a newline.
             start, end = raw.selection
-            assert start == (0, 0) and end == (1, 24)
-            assert raw.selected_text == "h1,h2\nhello world foo bar,test"
+            assert start == (0, 0) and end == (2, 0)
+            assert raw.selected_text == "h1,h2\nhello world foo bar,test\n"
 
     @pytest.mark.asyncio
     async def test_alt_backspace_delete_word_left(self):
@@ -373,7 +375,7 @@ class TestCsvGridHeaderEditing:
             grid._apply_edit_buffer()
             await pilot.pause()
 
-            assert grid._data_frame.get_header_value(0) == "NEW_HEADER"
+            assert grid._cell_plain(-1, 0) == "NEW_HEADER"
 
     @pytest.mark.asyncio
     async def test_header_undo(self):
@@ -402,13 +404,13 @@ class TestCsvGridHeaderEditing:
             grid._commit_edit()
             await pilot.pause()
 
-            assert grid._data_frame.get_header_value(0) == "NEW_HEADER"
+            assert grid._cell_plain(-1, 0) == "NEW_HEADER"
 
             # Undo
             await pilot.press(KeyEnum.CTRL_Z)
             await pilot.pause()
 
-            assert grid._data_frame.get_header_value(0) == "h1"
+            assert grid._cell_plain(-1, 0) == "h1"
 
     @pytest.mark.asyncio
     async def test_copy_header_cell(self):
@@ -462,12 +464,12 @@ class TestCsvGridHeaderEditing:
             grid._commit_edit()
             await pilot.pause()
 
-            assert grid._data_frame.get_value(0, 0) == "CHANGED"
+            assert grid._cell_plain(0, 0) == "CHANGED"
 
             await pilot.press(KeyEnum.CTRL_Z)
             await pilot.pause()
 
-            assert grid._data_frame.get_value(0, 0) == "a"
+            assert grid._cell_plain(0, 0) == "a"
 
     @pytest.mark.asyncio
     async def test_data_row_redo(self):
@@ -491,15 +493,15 @@ class TestCsvGridHeaderEditing:
             grid._commit_edit()
             await pilot.pause()
 
-            assert grid._data_frame.get_value(0, 0) == "MODIFIED"
+            assert grid._cell_plain(0, 0) == "MODIFIED"
 
             await pilot.press(KeyEnum.CTRL_Z)
             await pilot.pause()
-            assert grid._data_frame.get_value(0, 0) == "x"
+            assert grid._cell_plain(0, 0) == "x"
 
             await pilot.press(KeyEnum.CTRL_Y)
             await pilot.pause()
-            assert grid._data_frame.get_value(0, 0) == "MODIFIED"
+            assert grid._cell_plain(0, 0) == "MODIFIED"
 
     @pytest.mark.asyncio
     async def test_data_row_cut_paste(self):
@@ -516,7 +518,7 @@ class TestCsvGridHeaderEditing:
             await pilot.pause()
 
             grid = editor._grid
-            assert grid._data_frame.get_value(0, 0) == "hello"
+            assert grid._cell_plain(0, 0) == "hello"
 
             import pyperclip
 
@@ -527,49 +529,55 @@ class TestCsvGridHeaderEditing:
 
             grid.action_cut()
             await pilot.pause()
-            assert grid._data_frame.get_value(0, 0) == ""
+            assert grid._cell_plain(0, 0) == ""
 
-    def test_data_frame_get_value_out_of_bounds(self):
-        data = [["a", "b"], ["1", "2"]]
-        df = CsvDataFrame(data)
-        assert df.get_value(-1, 0) == ""
-        assert df.get_value(0, -1) == ""
-        assert df.get_value(10, 0) == ""
-        assert df.get_value(0, 10) == ""
+    # CsvDataFrame was replaced by CsvDocument (openspec csv-data-integrity);
+    # these keep the old bounds/empty checks against the new model.
+    def test_document_get_cell_out_of_bounds(self):
+        doc = CsvDocument.from_rows([["a", "b"], ["1", "2"]])
+        assert doc.get_cell(-1, 0) == ""
+        assert doc.get_cell(1, -1) == ""
+        assert doc.get_cell(10, 0) == ""
+        assert doc.get_cell(1, 10) == ""
 
-    def test_data_frame_set_value_out_of_bounds(self):
-        data = [["a", "b"], ["1", "2"]]
-        df = CsvDataFrame(data)
-        df.set_value(-1, 0, "x")
-        assert df.get_value(0, 0) == "1"
-        df.set_value(0, 10, "y")
-        assert df.get_value(0, 1) == "2"
+    def test_document_set_cell_negative_is_noop(self):
+        doc = CsvDocument.from_rows([["a", "b"], ["1", "2"]])
+        doc.set_cell(-1, 0, "x")
+        doc.set_cell(1, -1, "y")
+        assert doc.rows == [["a", "b"], ["1", "2"]]
+        assert not doc.is_dirty
 
-    def test_data_frame_delimiter_default(self):
-        data = [["col1", "col2"], ["v1", "v2"]]
-        df = CsvDataFrame(data)
-        assert df.header == ["col1", "col2"]
-        assert df.data == [["v1", "v2"]]
+    def test_document_header_and_data(self):
+        doc = CsvDocument.from_rows([["col1", "col2"], ["v1", "v2"]])
+        assert doc.header == ["col1", "col2"]
+        assert doc.data_rows == [["v1", "v2"]]
 
-    def test_data_frame_empty(self):
-        df = CsvDataFrame()
-        assert df.data == []
-        assert df.header == []
-        assert df.row_count() == 0
-        assert df.column_count() == 0
+    def test_document_empty(self):
+        doc = CsvDocument()
+        assert doc.data_rows == []
+        assert doc.header == []
+        assert doc.width == 0
 
-    def test_csv_editor_dirty_state(self):
-        data = [["h"], ["v"]]
-        editor = CsvEditor(initial_data=data)
+    def test_csv_editor_dirty_state_follows_document(self):
+        editor = CsvEditor(initial_data=[["h"], ["v"]])
+        assert editor.dirty is False
+        editor.document.set_cell(1, 0, "w")
+        assert editor.dirty is True
+
+    def test_csv_editor_dirty_setter_marks_discarded(self):
+        """`dirty = False` is used by the discard flow before the tab is removed."""
+        editor = CsvEditor(initial_data=[["h"], ["v"]])
+        editor.document.set_cell(1, 0, "w")
+        editor.dirty = False
         assert editor.dirty is False
         editor.dirty = True
         assert editor.dirty is True
 
-    def test_csv_editor_delimiter_setter(self):
+    def test_csv_editor_delimiter_is_read_only(self):
         editor = CsvEditor(delimiter=";")
         assert editor.delimiter == ";"
-        editor.delimiter = "|"
-        assert editor.delimiter == "|"
+        with pytest.raises(AttributeError):
+            editor.delimiter = "|"  # type: ignore[misc]
 
     def test_csv_editor_header_property(self):
         data = [["name", "age"], ["Alice", "30"]]

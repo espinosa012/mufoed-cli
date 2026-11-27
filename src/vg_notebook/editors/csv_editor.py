@@ -1,14 +1,15 @@
-"""CSV Editor component with tabular and raw text views."""
+"""CSV Editor component with tabular and raw text views.
+
+Both views are projections of a single :class:`CsvDocument`, whose text is what
+gets saved (see openspec change ``csv-data-integrity``).
+"""
 
 from __future__ import annotations
 
-import csv
-import io
-import re
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal, NamedTuple
 
-import pandas as pd
 import pyperclip
 from pyperclip import PyperclipException
 from rich.text import Text
@@ -20,98 +21,21 @@ from textual.coordinate import Coordinate
 from textual.widgets import DataTable, TextArea
 
 from vg_notebook.editing.keys import KeyEnum
+from vg_notebook.editors.csv_document import CsvDocument
 from vg_notebook.theme.theme_manager import load_csv_theme
 
 
-class CsvDataFrame:
-    """Wrapper around pandas DataFrame for CSV data management."""
+class UndoEntry(NamedTuple):
+    """One undoable grid edit.
 
-    def __init__(self, data: list[list[str]] | None = None) -> None:
-        if data:
-            df = pd.DataFrame(data[1:], columns=data[0])
-        else:
-            df = pd.DataFrame()
-        self._df = df
+    ``row`` uses grid coordinates: ``-1`` is the header, ``0`` the first data row.
+    For ``insert_row`` entries, ``row`` is the grid index of the inserted row.
+    """
 
-    @property
-    def data(self) -> list[list[str]]:
-        """Get data rows (excluding header) as list of lists."""
-        if self._df.empty:
-            return []
-        return self._df.values.tolist()
-
-    @property
-    def header(self) -> list[str]:
-        """Get header row."""
-        if self._df.empty:
-            return []
-        return self._df.columns.tolist()
-
-    @property
-    def df(self) -> pd.DataFrame:
-        """Get the underlying DataFrame."""
-        return self._df
-
-    def row_count(self) -> int:
-        """Get number of data rows."""
-        return len(self._df)
-
-    def column_count(self) -> int:
-        """Get number of columns."""
-        return len(self._df.columns)
-
-    def get_value(self, row_idx: int, col_idx: int) -> str:
-        """Get cell value at row, col position."""
-        if row_idx < 0 or row_idx >= self.row_count():
-            return ""
-        if col_idx < 0 or col_idx >= self.column_count():
-            return ""
-        return str(self._df.iloc[row_idx, col_idx])
-
-    def set_value(self, row_idx: int, col_idx: int, value: str) -> None:
-        """Set cell value at row, col position."""
-        if row_idx < 0 or row_idx >= self.row_count():
-            return
-        if col_idx < 0 or col_idx >= self.column_count():
-            return
-        self._df.iloc[row_idx, col_idx] = value
-
-    def get_header_value(self, col_idx: int) -> str:
-        """Get header value at column index."""
-        if col_idx < 0 or col_idx >= self.column_count():
-            return ""
-        return str(self._df.columns[col_idx])
-
-    def set_header_value(self, col_idx: int, value: str) -> None:
-        """Set header value at column index."""
-        if col_idx < 0 or col_idx >= self.column_count():
-            return
-        old_cols = list(self._df.columns)
-        old_cols[col_idx] = value
-        self._df.columns = pd.Index(old_cols)
-
-    def set_data(self, data: list[list[str]]) -> None:
-        """Set new data (including header as first row)."""
-        if data:
-            self._df = pd.DataFrame(data[1:], columns=data[0])
-        else:
-            self._df = pd.DataFrame()
-
-    def insert_row(self, row_idx: int) -> None:
-        """Insert empty row at index."""
-        new_row = pd.DataFrame([[""] * self.column_count()], columns=self._df.columns)
-        if row_idx >= len(self._df):
-            self._df = pd.concat([self._df, new_row], ignore_index=True)
-        else:
-            self._df = pd.concat(
-                [self._df.iloc[:row_idx], new_row, self._df.iloc[row_idx:]], ignore_index=True
-            )
-
-    def delete_row(self, row_idx: int) -> None:
-        """Delete row at index."""
-        if row_idx < 0 or row_idx >= len(self._df):
-            return
-        self._df = self._df.drop(row_idx).reset_index(drop=True)
+    kind: Literal["cell", "insert_row"]
+    row: int
+    col: int
+    value: str
 
 
 class CsvGrid(DataTable):
@@ -142,7 +66,7 @@ class CsvGrid(DataTable):
 
     def __init__(
         self,
-        data_frame: CsvDataFrame,
+        document: CsvDocument,
         *,
         column_colors: list[str] | None = None,
         column_widths: list[int] | None = None,
@@ -156,10 +80,10 @@ class CsvGrid(DataTable):
         self._editing_cell: Coordinate | None = None
         self._edit_buffer = ""
         self._edit_original = ""
-        self._undo_stack: list[tuple[int, int, str]] = []
-        self._redo_stack: list[tuple[int, int, str]] = []
+        self._undo_stack: list[UndoEntry] = []
+        self._redo_stack: list[UndoEntry] = []
         self.cursor_type = "cell"
-        self._data_frame = data_frame
+        self._document = document
         self._column_widths: list[int] = list(column_widths) if column_widths else []
         self._resizing_col: int | None = None
         self._resize_start_x: int = 0
@@ -167,50 +91,56 @@ class CsvGrid(DataTable):
         self._load_data()
 
     @property
-    def data_frame(self) -> CsvDataFrame:
-        """Get the data frame."""
-        return self._data_frame
+    def document(self) -> CsvDocument:
+        """The document this grid displays and edits."""
+        return self._document
 
     @property
     def data(self) -> list[list[str]]:
-        """Get data rows (excluding header)."""
-        return self._data_frame.data
+        """Data rows (excluding header), as stored in the document."""
+        return self._document.data_rows
 
     @property
     def header(self) -> list[str]:
-        """Get header row."""
-        return self._data_frame.header
+        """Header row, as stored in the document."""
+        return self._document.header
 
-    def set_data(self, data: list[list[str]]) -> None:
-        """Set new data (including header as first row)."""
-        self._data_frame.set_data(data)
-        self._load_data()
+    # ------------------------------------------------------------ document io
+    # Grid rows map to document rows shifted by one: the header (-1) is row 0.
+
+    def _cell_plain(self, row: int, col: int) -> str:
+        """Value of a cell in grid coordinates (``row == -1`` is the header)."""
+        return self._document.get_cell(row + 1, col)
+
+    def _set_cell_value(self, row: int, col: int, value: str) -> None:
+        """Set a cell in grid coordinates (``row == -1`` is the header)."""
+        self._document.set_cell(row + 1, col, value)
 
     def _load_data(self) -> None:
-        """Load data into the table."""
+        """(Re)build the table from the document."""
         self.clear(columns=True)
-        if self._data_frame.df.empty:
+        width = self._document.width
+        if width == 0:
             return
 
-        header = self._data_frame.header
+        header = self._document.header
+        header = header + [""] * (width - len(header))
         for col_idx, label in enumerate(header):
-            width = (
+            column_width = (
                 self._column_widths[col_idx]
                 if col_idx < len(self._column_widths)
                 else self.DEFAULT_COLUMN_WIDTH
             )
-            self.add_column(str(label), width=width)
+            self.add_column(label, width=column_width)
 
-        if not self._column_widths:
-            self._column_widths = [self.DEFAULT_COLUMN_WIDTH] * len(header)
-        elif len(self._column_widths) < len(header):
+        if len(self._column_widths) < width:
             self._column_widths.extend(
-                [self.DEFAULT_COLUMN_WIDTH] * (len(header) - len(self._column_widths))
+                [self.DEFAULT_COLUMN_WIDTH] * (width - len(self._column_widths))
             )
 
-        data_rows = self._data_frame.data
-        for row_idx, row in enumerate(data_rows, start=1):
-            styled_row = [self._styled_cell(str(val), col_idx) for col_idx, val in enumerate(row)]
+        for row_idx, row in enumerate(self._document.data_rows, start=1):
+            padded = row + [""] * (width - len(row))
+            styled_row = [self._styled_cell(val, col_idx) for col_idx, val in enumerate(padded)]
             self.add_row(*styled_row, label=str(row_idx))
 
         if self.row_count > 0:
@@ -224,7 +154,7 @@ class CsvGrid(DataTable):
         return Text(str(value), style=color or "")
 
     def _row_values_at(self, row_index: int) -> list[str]:
-        """Get values for a row."""
+        """Get displayed values for a row."""
         if row_index < 0 or row_index >= len(self.rows):
             return []
         row_key = self._row_locations.get_key(row_index)
@@ -243,14 +173,6 @@ class CsvGrid(DataTable):
         """Get values of a specific row."""
         return self._row_values_at(row_index)
 
-    def _cell_plain(self, row: int, col: int) -> str:
-        """Get plain text of a cell."""
-        return self._data_frame.get_value(row, col)
-
-    def _set_cell_value(self, row: int, col: int, value: str) -> None:
-        """Set a cell value."""
-        self._data_frame.set_value(row, col, value)
-
     def update_cell(self, row_key, column_key, value, *, update_width=False):
         """Override to track data changes when cells are updated."""
         super().update_cell(row_key, column_key, value, update_width=update_width)
@@ -267,6 +189,8 @@ class CsvGrid(DataTable):
     def watch_cursor_coordinate(self, old: Coordinate, new: Coordinate) -> None:
         super().watch_cursor_coordinate(old, new)
         self._notify_data_changed()
+
+    # ---------------------------------------------------------------- actions
 
     def action_start_edit(self) -> None:
         """Start editing current cell."""
@@ -292,21 +216,22 @@ class CsvGrid(DataTable):
         self.cursor_coordinate = Coordinate(0, 0)
         # Then set header editing mode
         self._editing_cell = Coordinate(-1, 0)
-        self._edit_original = (
-            self._data_frame.get_header_value(0) if self._data_frame.column_count() > 0 else ""
-        )
+        self._edit_original = self._cell_plain(-1, 0)
         self._edit_buffer = self._edit_original
 
     def action_insert_row_below(self) -> None:
-        """Insert a new empty row below the current cursor position."""
+        """Insert a new empty row below the cursor (or the first row if there is none)."""
         if self._editing_cell is not None:
             self._commit_edit()
-        if not self.rows:
+        if self._document.width == 0:
             return
-        cursor_row, cursor_col = self.cursor_coordinate
-        insert_at = cursor_row + 1
-        self._data_frame.insert_row(insert_at)
-        self._undo_stack.append((-2, insert_at, "insert_row"))
+        if self.rows:
+            cursor_row, cursor_col = self.cursor_coordinate
+            insert_at = cursor_row + 1
+        else:
+            insert_at, cursor_col = 0, 0
+        self._document.insert_row(insert_at + 1)
+        self._undo_stack.append(UndoEntry("insert_row", insert_at, 0, ""))
         self._redo_stack.clear()
         self._load_data()
         self.cursor_coordinate = Coordinate(insert_at, cursor_col)
@@ -328,6 +253,8 @@ class CsvGrid(DataTable):
             self._load_data()
             self._save_widths_callback()
 
+    # ---------------------------------------------------------------- editing
+
     def _commit_and_move(self, direction: str) -> None:
         """Commit edit and move to next cell based on direction."""
         if self._editing_cell is not None:
@@ -347,14 +274,9 @@ class CsvGrid(DataTable):
             row, col = self._editing_cell
         else:
             row, col = self.cursor_coordinate
-            # Allow row=-1 for header editing
             if row < -1 or row >= len(self.rows):
                 return
-        # Get header value if row is -1
-        if row == -1:
-            original = self._data_frame.get_header_value(col)
-        else:
-            original = self._cell_plain(row, col)
+        original = self._cell_plain(row, col)
         self._editing_cell = Coordinate(row, col)
         self._edit_original = original
         if initial is None:
@@ -363,18 +285,21 @@ class CsvGrid(DataTable):
             self._edit_buffer = initial
             self._apply_edit_buffer()
 
+    def _show_value(self, row: int, col: int) -> None:
+        """Reflect a document value in the table (header edits rebuild the columns)."""
+        if row == -1:
+            self._load_data()
+            self._notify_data_changed()
+        else:
+            self._refresh_cell_display(row, col)
+
     def _apply_edit_buffer(self) -> None:
         """Apply current buffer to cell."""
         if self._editing_cell is None:
             return
         row, col = self._editing_cell
-        if row == -1:
-            self._data_frame.set_header_value(col, self._edit_buffer)
-            self._load_data()
-            self._notify_data_changed()
-        else:
-            self._set_cell_value(row, col, self._edit_buffer)
-            self._refresh_cell_display(row, col)
+        self._set_cell_value(row, col, self._edit_buffer)
+        self._show_value(row, col)
 
     def _commit_edit(self) -> None:
         """Commit current edit."""
@@ -382,14 +307,10 @@ class CsvGrid(DataTable):
             return
         row, col = self._editing_cell
         previous = self._edit_original
+        self._set_cell_value(row, col, self._edit_buffer)
         if row == -1:
-            self._data_frame.set_header_value(col, self._edit_buffer)
-            self._load_data()
-            self._push_undo_header(col, previous)
-            self._notify_data_changed()
-        else:
-            self._set_cell_value(row, col, self._edit_buffer)
-            self._push_undo(row, col, previous)
+            self._show_value(row, col)
+        self._push_undo(row, col, previous)
         self._editing_cell = None
 
     def _cancel_edit(self) -> None:
@@ -397,48 +318,29 @@ class CsvGrid(DataTable):
         if self._editing_cell is None:
             return
         row, col = self._editing_cell
-        if row == -1:
-            self._data_frame.set_header_value(col, self._edit_original)
-            self._load_data()
-            self._notify_data_changed()
-        else:
-            self._set_cell_value(row, col, self._edit_original)
-            self._refresh_cell_display(row, col)
+        self._set_cell_value(row, col, self._edit_original)
+        self._show_value(row, col)
         self._editing_cell = None
 
-    def _push_undo_header(self, col: int, previous: str) -> None:
-        """Push undo entry for header edit."""
-        current = self._data_frame.get_header_value(col)
-        if current != previous:
-            self._undo_stack.append((-1, col, previous))
-            self._redo_stack.clear()
-
     def _push_undo(self, row: int, col: int, previous: str) -> None:
-        """Push undo entry."""
-        if row == -1:
-            self._push_undo_header(col, previous)
-            return
-        current = self._cell_plain(row, col)
-        if current != previous:
-            self._undo_stack.append((row, col, previous))
+        """Push undo entry if the value actually changed."""
+        if self._cell_plain(row, col) != previous:
+            self._undo_stack.append(UndoEntry("cell", row, col, previous))
             self._redo_stack.clear()
 
-    def _swap_cell_value(self, row: int, col: int, new_value: str, target_stack: list) -> None:
+    def _swap_cell_value(
+        self, row: int, col: int, new_value: str, target_stack: list[UndoEntry]
+    ) -> None:
         """Swap cell value, pushing old value to target stack."""
-        if row == -1:
-            old = self._data_frame.get_header_value(col)
-            self._data_frame.set_header_value(col, new_value)
-            self._load_data()
-        else:
-            old = self._cell_plain(row, col)
-            self._set_cell_value(row, col, new_value)
-            self._refresh_cell_display(row, col)
-        target_stack.append((row, col, old))
+        old = self._cell_plain(row, col)
+        self._set_cell_value(row, col, new_value)
+        self._show_value(row, col)
+        target_stack.append(UndoEntry("cell", row, col, old))
 
     def _refresh_cell_display(self, row: int, col: int) -> None:
-        """Update the DataTable cell to reflect the data frame value."""
+        """Update the DataTable cell to reflect the document value."""
         row_key = self._row_locations.get_key(row)
-        if row_key is None:
+        if row_key is None or col >= len(self.ordered_columns):
             return
         col_key = self.ordered_columns[col].key
         styled = self._styled_cell(self._cell_plain(row, col), col)
@@ -451,52 +353,43 @@ class CsvGrid(DataTable):
             return
         if not self._undo_stack:
             return
-        row, col, previous = self._undo_stack.pop()
-        if row == -2:
-            self._data_frame.delete_row(col)
-            self._redo_stack.append((-2, col, "insert_row"))
+        entry = self._undo_stack.pop()
+        if entry.kind == "insert_row":
+            self._document.delete_row(entry.row + 1)
+            self._redo_stack.append(entry)
             self._load_data()
             self._notify_data_changed()
             return
-        self._swap_cell_value(row, col, previous, self._redo_stack)
+        self._swap_cell_value(entry.row, entry.col, entry.value, self._redo_stack)
         self._notify_data_changed()
 
     def action_redo(self) -> None:
         """Redo last undone edit."""
         if not self._redo_stack:
             return
-        row, col, value = self._redo_stack.pop()
-        if row == -2:
-            self._data_frame.insert_row(col)
-            self._undo_stack.append((-2, col, "insert_row"))
+        entry = self._redo_stack.pop()
+        if entry.kind == "insert_row":
+            self._document.insert_row(entry.row + 1)
+            self._undo_stack.append(entry)
             self._load_data()
             self._notify_data_changed()
             return
-        self._swap_cell_value(row, col, value, self._undo_stack)
+        self._swap_cell_value(entry.row, entry.col, entry.value, self._undo_stack)
         self._notify_data_changed()
 
     def action_copy(self) -> None:
         """Copy current cell value to clipboard."""
         row, col = self.cursor_coordinate
-        if row == -1:
-            # Header row
-            value = self._data_frame.get_header_value(col)
-        else:
-            value = self._cell_plain(row, col)
         try:
-            pyperclip.copy(value)
+            pyperclip.copy(self._cell_plain(row, col))
         except PyperclipException:
             pass
 
     def action_cut(self) -> None:
         """Cut current cell value to clipboard."""
         row, col = self.cursor_coordinate
-        if row == -1:
-            value = self._data_frame.get_header_value(col)
-        else:
-            value = self._cell_plain(row, col)
         try:
-            pyperclip.copy(value)
+            pyperclip.copy(self._cell_plain(row, col))
         except PyperclipException:
             pass
         self._start_edit()
@@ -510,10 +403,7 @@ class CsvGrid(DataTable):
             text = pyperclip.paste()
         except PyperclipException:
             return
-        if row == -1:
-            original = self._data_frame.get_header_value(col)
-        else:
-            original = self._cell_plain(row, col)
+        original = self._cell_plain(row, col)
         self._start_edit()
         self._edit_buffer = text
         self._apply_edit_buffer()
@@ -596,14 +486,9 @@ class CsvGrid(DataTable):
                 event.stop()
                 event.prevent_default()
                 row, col = self.cursor_coordinate
-                if row == -1:
-                    previous = self._data_frame.get_header_value(col)
-                    self._data_frame.set_header_value(col, "")
-                    self._push_undo_header(col, previous)
-                else:
-                    previous = self._cell_plain(row, col)
-                    self._set_cell_value(row, col, "")
-                    self._push_undo(row, col, previous)
+                previous = self._cell_plain(row, col)
+                self._set_cell_value(row, col, "")
+                self._push_undo(row, col, previous)
                 self._refresh_cell_display(row, col)
                 return
 
@@ -620,6 +505,8 @@ class CsvGrid(DataTable):
                     self._commit_edit()
                 self._start_edit(initial=event.character)
                 return
+
+    # ---------------------------------------------------------- column widths
 
     @property
     def column_widths(self) -> list[int]:
@@ -676,9 +563,7 @@ class CsvGrid(DataTable):
 
 
 class CsvRawEditor(TextArea):
-    """Raw CSV text view with column-based coloring."""
-
-    _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+    """Raw CSV text view."""
 
     BINDINGS = TextArea.BINDINGS + [
         Binding(KeyEnum.ALT_LEFT, "cursor_word_left", show=False),
@@ -703,8 +588,6 @@ class CsvRawEditor(TextArea):
         classes: str | None = None,
     ) -> None:
         self._data_change_callback: Callable[[], None] | None = None
-        self._undo_stack: list[tuple[int, int, str]] = []
-        self._redo_stack: list[tuple[int, int, str]] = []
         super().__init__(
             text,
             id=_id,
@@ -719,38 +602,6 @@ class CsvRawEditor(TextArea):
     def delimiter(self) -> str:
         """Get delimiter."""
         return self._delimiter
-
-    def get_data(self) -> list[list[str]]:
-        """Parse text into 2D list of strings."""
-        if not self.text.strip():
-            return []
-        lines = self.text.split("\n")
-        rows = []
-        for line in lines:
-            if line:
-                row = self._parse_csv_line(line)
-                rows.append(row)
-        return rows
-
-    def _parse_csv_line(self, line: str) -> list[str]:
-        """Parse a single CSV line respecting quotes."""
-        reader = csv.reader(io.StringIO(line), delimiter=self._delimiter)
-        try:
-            values = list(reader)[0]
-            # Strip ANSI color codes from values
-            return [self._strip_ansi(val) for val in values]
-        except (csv.Error, IndexError):
-            return [self._strip_ansi(line)]
-
-    def _strip_ansi(self, text: str) -> str:
-        return self._ANSI_RE.sub("", text)
-
-    def set_data(self, data: list[list[str]]) -> None:
-        """Set text from 2D data list."""
-        lines = []
-        for row in data:
-            lines.append(self._delimiter.join(row))
-        self.text = "\n".join(lines)
 
     def _notify_data_changed(self) -> None:
         """Notify parent that data changed."""
@@ -773,10 +624,9 @@ class CsvEditor(Container):
 
     Features:
     - Ctrl+, toggles between tabular (grid) and raw text views
-    - Both views are editable
-    - Changes sync between views
-    - Column colors from theme in both views
-    - Header row is editable
+    - Both views edit the same :class:`CsvDocument`
+    - The raw view keeps the typed text verbatim until the grid edits it
+    - Column colors from theme
     """
 
     BINDINGS = [
@@ -787,6 +637,7 @@ class CsvEditor(Container):
         self,
         initial_data: list[list[str]] | None = None,
         *,
+        document: CsvDocument | None = None,
         file_path: Path | None = None,
         delimiter: str = ",",
         column_widths: list[int] | None = None,
@@ -795,13 +646,19 @@ class CsvEditor(Container):
     ) -> None:
         super().__init__(id=_id, classes=classes)
         self.file_path = file_path
-        self._delimiter = delimiter
+        if document is None:
+            document = CsvDocument.from_rows(initial_data or [], delimiter=delimiter)
+        self._document = document
         self._column_widths: list[int] | None = list(column_widths) if column_widths else None
-        # _data includes header row at index 0
-        self._data = list(initial_data) if initial_data else []
-        self._dirty = False
-        self._initial_data: list[list[str]] = []
-        self._current_view: str = "grid"
+        self._current_view: Literal["grid", "raw"] = "grid"
+        # Set by the discard flow (dirty = False) until the next edit.
+        self._discarded = False
+        self._last_dirty = document.is_dirty
+        # Raw view text exactly as the TextArea loaded it (it normalizes newlines).
+        self._raw_loaded_text: str | None = None
+        # Document text when the raw view was created (restored if it is left untouched).
+        self._raw_text_at_load = document.text
+        self._last_text = document.text
 
         csv_theme = load_csv_theme()
         column_colors = csv_theme.get("column_colors", [])
@@ -809,11 +666,8 @@ class CsvEditor(Container):
 
         self._grid: CsvGrid | None = None
         self._raw_editor: CsvRawEditor | None = None
-        self._undo_stack: list[tuple[int, int, str]] = []
-        self._redo_stack: list[tuple[int, int, str]] = []
-
-        if self._data:
-            self._initial_data = [list(row) for row in self._data]
+        self._undo_stack: list[UndoEntry] = []
+        self._redo_stack: list[UndoEntry] = []
 
     def compose(self) -> ComposeResult:
         """Compose the editor with current view."""
@@ -844,21 +698,22 @@ class CsvEditor(Container):
             return self._grid
         return self._raw_editor
 
+    @property
+    def document(self) -> CsvDocument:
+        """The document both views edit."""
+        return self._document
+
     def _get_grid(self) -> CsvGrid:
-        """Get or create grid view."""
-        if self._grid is None:
-            data_frame = CsvDataFrame(self._data)
-            self._grid = CsvGrid(
-                data_frame,
-                column_colors=self._column_colors,
-                column_widths=self._column_widths,
-            )
-            self._grid._data_change_callback = self._on_data_changed
-            self._grid._undo_stack = self._undo_stack
-            self._grid._redo_stack = self._redo_stack
-            self._grid._save_widths = self._save_column_widths
-        else:
-            self._grid.set_data(self._data)
+        """Create the grid view."""
+        self._grid = CsvGrid(
+            self._document,
+            column_colors=self._column_colors,
+            column_widths=self._column_widths,
+        )
+        self._grid._data_change_callback = self._on_data_changed
+        self._grid._undo_stack = self._undo_stack
+        self._grid._redo_stack = self._redo_stack
+        self._grid._save_widths = self._save_column_widths
         return self._grid
 
     def _save_column_widths(self) -> None:
@@ -874,90 +729,67 @@ class CsvEditor(Container):
                 )
 
     def _get_raw_editor(self) -> CsvRawEditor:
-        """Get or create raw editor view."""
-        if self._raw_editor is None:
-            text = self._format_raw_text()
-            self._raw_editor = CsvRawEditor(
-                text,
-                delimiter=self._delimiter,
-                column_colors=self._column_colors,
-            )
-            self._raw_editor._data_change_callback = self._on_data_changed
-            self._raw_editor._undo_stack = self._undo_stack
-            self._raw_editor._redo_stack = self._redo_stack
+        """Create the raw editor view from the document text."""
+        self._raw_editor = CsvRawEditor(
+            self._document.text,
+            delimiter=self._document.delimiter,
+            column_colors=self._column_colors,
+        )
+        self._raw_loaded_text = self._raw_editor.text
+        self._raw_text_at_load = self._document.text
+        self._raw_editor._data_change_callback = self._on_data_changed
         return self._raw_editor
+
+    # ------------------------------------------------------------------ state
 
     @property
     def dirty(self) -> bool:
-        """Check if there are unsaved changes."""
-        return self._dirty
+        """Whether the content differs from the last saved state."""
+        return False if self._discarded else self._document.is_dirty
 
     @dirty.setter
     def dirty(self, value: bool) -> None:
-        """Set dirty state."""
-        self._dirty = value
+        """``dirty = False`` marks the changes as discarded until the next edit."""
+        self._discarded = not value
 
     @property
     def data(self) -> list[list[str]]:
-        """Get current data rows (excluding header)."""
-        if self._current_view == "grid" and self._grid:
-            return self._grid.data
-        elif self._raw_editor:
-            # raw data includes header, strip it for consistency
-            raw_data = self._raw_editor.get_data()
-            return raw_data[1:] if len(raw_data) > 1 else []
-        return self._data[1:] if len(self._data) > 1 else []
+        """Current data rows (excluding header)."""
+        return self._document.data_rows
 
     @property
     def header(self) -> list[str]:
-        """Get current header row."""
-        if self._current_view == "grid" and self._grid:
-            return self._grid.header
-        elif self._raw_editor:
-            raw_data = self._raw_editor.get_data()
-            return raw_data[0] if raw_data else []
-        return self._data[0] if self._data else []
+        """Current header row."""
+        return self._document.header
 
     @property
     def delimiter(self) -> str:
-        """Get delimiter."""
-        return self._delimiter
-
-    @delimiter.setter
-    def delimiter(self, value: str) -> None:
-        """Set delimiter and update views."""
-        self._delimiter = value
-        if self._raw_editor:
-            self._raw_editor._delimiter = value
-
-    def _format_raw_text(self) -> str:
-        """Format data as raw CSV text (plain text for editing)."""
-        if not self._data:
-            return ""
-        lines = []
-        for row in self._data:
-            lines.append(self._delimiter.join(row))
-        return "\n".join(lines)
+        """Delimiter of this file (fixed while it is open)."""
+        return self._document.delimiter
 
     def _on_data_changed(self) -> None:
-        """Handle data changes from child views."""
-        if self._current_view == "grid" and self._grid:
-            # Sync from grid to _data (grid includes header at index 0)
-            self._data = [self._grid.header] + self._grid.data
-        elif self._current_view == "raw" and self._raw_editor:
-            self._data = self._raw_editor.get_data()
+        """Handle notifications from child views."""
+        if self._current_view == "raw" and self._raw_editor is not None:
+            raw_text = self._raw_editor.text
+            if raw_text == self._raw_loaded_text:
+                # Untouched (TextArea may have normalized newlines): keep the original.
+                self._document.set_text(self._raw_text_at_load)
+            else:
+                self._document.set_text(raw_text)
+                # Grid undo entries refer to positions the raw edit may have moved.
+                self._undo_stack.clear()
+                self._redo_stack.clear()
         self._update_dirty_state()
 
     def _update_dirty_state(self) -> None:
-        """Update dirty state based on data comparison."""
-        current_data = self._data
-        initial_data = self._initial_data
-        is_dirty = current_data != initial_data
-        if is_dirty and not self._dirty:
-            self._dirty = True
-            self._notify_change()
-        elif not is_dirty and self._dirty:
-            self._dirty = False
+        """Refresh the tab label when the dirty state changes."""
+        if self._document.text != self._last_text:
+            # A real edit: a previous "discard" no longer applies.
+            self._last_text = self._document.text
+            self._discarded = False
+        is_dirty = self._document.is_dirty
+        if is_dirty != self._last_dirty:
+            self._last_dirty = is_dirty
             self._notify_change()
 
     def _notify_change(self) -> None:
@@ -969,27 +801,18 @@ class CsvEditor(Container):
 
     def mark_saved(self) -> None:
         """Mark current state as saved."""
-        self._initial_data = [list(row) for row in self._data]
-        self._dirty = False
+        self._document.mark_saved()
+        if self._raw_editor is not None:
+            self._raw_loaded_text = self._raw_editor.text
+            self._raw_text_at_load = self._document.text
+        self._discarded = False
+        self._last_dirty = False
+        self._last_text = self._document.text
         self._notify_change()
 
     def action_toggle_view(self) -> None:
         """Toggle between grid and raw views (Ctrl+,)."""
-        self._sync_data_to_source()
-
-        # Preserve undo/redo stacks before destroying current view
-        if self._current_view == "grid" and self._grid:
-            self._undo_stack = self._grid._undo_stack
-            self._redo_stack = self._grid._redo_stack
-        elif self._current_view == "raw" and self._raw_editor:
-            self._undo_stack = self._raw_editor._undo_stack
-            self._redo_stack = self._raw_editor._redo_stack
-
-        if self._current_view == "grid":
-            self._current_view = "raw"
-        else:
-            self._current_view = "grid"
-
+        self._current_view = "raw" if self._current_view == "grid" else "grid"
         self._grid = None
         self._raw_editor = None
         self.refresh(recompose=True)
@@ -1002,35 +825,6 @@ class CsvEditor(Container):
         elif self._current_view == "raw" and self._raw_editor:
             self._raw_editor.focus()
 
-    def _sync_data_to_source(self) -> None:
-        """Sync current data to the other view's data source."""
-        if self._current_view == "grid" and self._raw_editor:
-            self._data = self._raw_editor.get_data()
-        elif self._current_view == "raw" and self._grid:
-            self._data = [self._grid.header] + self._grid.data
-
     def to_csv_text(self) -> str:
-        """Get CSV content as text."""
-        if self._current_view == "raw" and self._raw_editor:
-            return self._raw_editor.text
-        return self._format_raw_text()
-
-    def set_csv_text(self, text: str) -> None:
-        """Load CSV content from text."""
-        if not text.strip():
-            self._data = []
-            return
-
-        lines = text.split("\n")
-        self._data = []
-        for line in lines:
-            if line:
-                reader = csv.reader(io.StringIO(line), delimiter=self._delimiter)
-                try:
-                    row = list(reader)[0]
-                    self._data.append(row)
-                except (csv.Error, IndexError):
-                    self._data.append([line])
-
-        self._initial_data = [list(row) for row in self._data]
-        self.refresh(recompose=True)
+        """CSV content to save (the document text)."""
+        return self._document.text

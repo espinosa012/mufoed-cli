@@ -28,7 +28,11 @@ from vg_notebook.ui.modals import (
     SaveDiscardCancelModal,
     SettingsModal,
 )
+from vg_notebook.ui.modals.settings_modal import parse_delimiter
 from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane
+
+CSV_EXTENSIONS = frozenset({".csv", ".tsv"})
+"""File extensions opened with the CSV editor."""
 
 
 class VgNotebookApp(App):
@@ -173,7 +177,7 @@ class VgNotebookApp(App):
         """Open the settings modal."""
 
         def callback(raw: str) -> None:
-            delimiter = raw.strip()
+            delimiter = parse_delimiter(raw)
             if len(delimiter) != 1:
                 self.notify("CSV delimiter must be a single character", severity="warning")
                 return
@@ -201,24 +205,22 @@ class VgNotebookApp(App):
         """Handle file selection from directory tree."""
         self._open_file_in_tab(event.path)
 
-    def _create_editor_for_path(
-        self,
-        file_path: Path,
-        text: str,
-        ext: str,
-        lang: str | None,
-        read_only: bool,
-    ) -> EditorTextArea | CsvEditor:
-        """Create the appropriate editor widget for a file path."""
-        if ext == ".csv":
-            csv_rows = FileManager.parse_csv(text, self.config_manager.csv_delimiter)
-            stored_widths = self.config_manager.column_widths.get(str(file_path.resolve()))
-            return CsvEditor(
-                initial_data=csv_rows,
-                file_path=file_path,
-                delimiter=self.config_manager.csv_delimiter,
-                column_widths=stored_widths,
-            )
+    def _create_csv_editor(self, file_path: Path) -> CsvEditor:
+        """Read a CSV/TSV file into a CsvEditor (delimiter detected per file).
+
+        Raises:
+            OSError: If the file cannot be read
+            UnicodeDecodeError: If the file is not valid UTF-8
+        """
+        document = FileManager.read_csv(file_path, self.config_manager.csv_delimiter)
+        stored_widths = self.config_manager.column_widths.get(str(file_path.resolve()))
+        return CsvEditor(document=document, file_path=file_path, column_widths=stored_widths)
+
+    @staticmethod
+    def _create_text_editor(
+        file_path: Path, text: str, lang: str | None, read_only: bool
+    ) -> EditorTextArea:
+        """Create a text editor widget for a file path."""
         editor = EditorTextArea(text, file_path=file_path, language=lang)
         editor.read_only = read_only
         return editor
@@ -242,24 +244,26 @@ class VgNotebookApp(App):
         lang = None
         read_only = False
 
+        editor: EditorTextArea | CsvEditor
         try:
-            if ext == ".pdf":
-                text = FileManager.extract_pdf_text(file_path)
-                read_only = True
+            if ext in CSV_EXTENSIONS:
+                editor = self._create_csv_editor(file_path)
             else:
-                text = FileManager.read_text_file(file_path)
+                if ext == ".pdf":
+                    text = FileManager.extract_pdf_text(file_path)
+                    read_only = True
+                else:
+                    text = FileManager.read_text_file(file_path)
+                # Force markdown for .md files
+                if ext == ".md":
+                    lang = "markdown"
+                editor = self._create_text_editor(file_path, text, lang, read_only)
         except (OSError, UnicodeDecodeError):
             self.notify(f"Cannot read {file_path}", severity="error")
             return
         except RuntimeError as error:
             self.push_screen(InfoModal(str(error)))
             return
-
-        # Force markdown for .md files
-        if ext == ".md":
-            lang = "markdown"
-
-        editor = self._create_editor_for_path(file_path, text, ext, lang, read_only)
 
         # Add to tabs
         self.tab_manager.add_tab(editor, file_path.name, file_path)
@@ -650,19 +654,15 @@ class VgNotebookApp(App):
     # ==================== CSV Delimiter Config ====================
 
     def _apply_csv_delimiter(self, delimiter: str) -> None:
-        """Apply a new CSV delimiter to all open CSV files.
+        """Persist the default CSV delimiter.
+
+        Open CSV files keep their own delimiter; the default only applies to files
+        opened later whose delimiter cannot be detected.
 
         Args:
-            delimiter: New delimiter character
+            delimiter: New default delimiter character
         """
         self.config_manager.csv_delimiter = delimiter
-
-        tabs = self.query_one("#main-tabs", TabbedContent)
-        for pane in tabs.query(EditorTabPane):
-            if isinstance(pane.editor, CsvEditor):
-                pane.editor.delimiter = delimiter
-
-        self._update_status_for_content(self.tab_manager.get_current_content())
 
 
 def _make_tab_select_action(n: int):

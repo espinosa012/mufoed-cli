@@ -481,29 +481,81 @@ class TestFileManager:
 
         assert file_path.read_text(encoding="utf-8") == "content"
 
-    def test_parse_csv_comma_delimiter(self):
+    # parse_csv was replaced by read_csv (openspec csv-data-integrity).
+    def test_read_csv_comma_delimiter(self, tmp_path):
         from vg_notebook.managers.file_manager import FileManager
 
-        rows = FileManager.parse_csv("a,b,c\n1,2,3", ",")
-        assert rows == [["a", "b", "c"], ["1", "2", "3"]]
+        path = tmp_path / "a.csv"
+        path.write_text("a,b,c\n1,2,3", encoding="utf-8")
+        doc = FileManager.read_csv(path, ";")
+        assert doc.delimiter == ","
+        assert doc.rows == [["a", "b", "c"], ["1", "2", "3"]]
 
-    def test_parse_csv_semicolon_delimiter(self):
+    def test_read_csv_detects_semicolon(self, tmp_path):
         from vg_notebook.managers.file_manager import FileManager
 
-        rows = FileManager.parse_csv("x;y\n4;5", ";")
-        assert rows == [["x", "y"], ["4", "5"]]
+        path = tmp_path / "a.csv"
+        path.write_text("x;y\n4;5", encoding="utf-8")
+        doc = FileManager.read_csv(path, ",")
+        assert doc.delimiter == ";"
+        assert doc.rows == [["x", "y"], ["4", "5"]]
 
-    def test_parse_csv_empty_text(self):
+    def test_read_csv_empty_file_uses_default(self, tmp_path):
         from vg_notebook.managers.file_manager import FileManager
 
-        rows = FileManager.parse_csv("", ",")
-        assert rows == [[""]]
+        path = tmp_path / "empty.csv"
+        path.write_text("", encoding="utf-8")
+        doc = FileManager.read_csv(path, "|")
+        assert doc.delimiter == "|"
+        assert doc.rows == []
+        assert not doc.is_dirty
 
-    def test_parse_csv_single_row(self):
+    def test_read_csv_single_row(self, tmp_path):
         from vg_notebook.managers.file_manager import FileManager
 
-        rows = FileManager.parse_csv("only,row", ",")
-        assert rows == [["only", "row"]]
+        path = tmp_path / "a.csv"
+        path.write_text("only,row", encoding="utf-8")
+        assert FileManager.read_csv(path, ",").rows == [["only", "row"]]
+
+    def test_read_csv_tsv_is_tab(self, tmp_path):
+        from vg_notebook.managers.file_manager import FileManager
+
+        path = tmp_path / "a.tsv"
+        path.write_text("a,b\tc\n", encoding="utf-8")
+        assert FileManager.read_csv(path, ",").rows == [["a,b", "c"]]
+
+    def test_read_csv_keeps_crlf(self, tmp_path):
+        from vg_notebook.managers.file_manager import FileManager
+
+        path = tmp_path / "a.csv"
+        path.write_bytes(b"a,b\r\n1,2\r\n")
+        doc = FileManager.read_csv(path, ",")
+        assert doc.text == "a,b\r\n1,2\r\n"
+        assert doc.newline == "\r\n"
+
+    @pytest.mark.asyncio
+    async def test_read_and_save_sample_file_unchanged_is_byte_identical(self, tmp_path):
+        import filecmp
+        import shutil
+
+        from conftest import REPO_ROOT
+        from vg_notebook.managers.file_manager import FileManager
+
+        original = REPO_ROOT / "sample-files" / "endpoints.csv"
+        copy = tmp_path / "endpoints.csv"
+        shutil.copyfile(original, copy)
+        editor = CsvEditor(document=FileManager.read_csv(copy, ","), file_path=copy)
+
+        class _App(App):
+            def compose(self):
+                yield editor
+
+        async with _App().run_test() as pilot:
+            await pilot.pause()
+            assert editor.dirty is False
+            FileManager.save_csv_editor(editor, copy)
+
+        assert filecmp.cmp(original, copy, shallow=False)
 
     @pytest.mark.asyncio
     async def test_save_editor(self, tmp_path):
@@ -540,7 +592,7 @@ class TestFileManager:
             await pilot.pause()
             FileManager.save_csv_editor(editor, file_path)
 
-        assert file_path.read_text(encoding="utf-8") == "h1,h2\na,b"
+        assert file_path.read_bytes() == b"h1,h2\na,b\n"
         assert editor.file_path == file_path
         assert editor.dirty is False
 

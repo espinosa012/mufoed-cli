@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import csv
-import io
 from pathlib import Path
 
 try:
@@ -12,6 +10,7 @@ except ImportError:  # pragma: no cover
     pdfplumber = None
 
 from vg_notebook.editor import EditorTextArea
+from vg_notebook.editors.csv_document import CsvDocument
 from vg_notebook.editors.csv_editor import CsvEditor
 
 
@@ -99,21 +98,21 @@ class FileManager:
         return bool(getattr(doc, "is_encrypted", False))
 
     @staticmethod
-    def parse_csv(text: str, delimiter: str) -> list[list[str]]:
-        """Parse CSV text into rows.
+    def read_csv(file_path: Path, default_delimiter: str) -> CsvDocument:
+        """Read a CSV/TSV file without translating line endings.
 
-        Args:
-            text: CSV content as string
-            delimiter: CSV delimiter character
+        The delimiter is detected from the content (``.tsv`` is always a tab);
+        ``default_delimiter`` is used when detection is inconclusive.
 
-        Returns:
-            List of rows, where each row is a list of cell values
+        Raises:
+            OSError: If file cannot be read
+            UnicodeDecodeError: If file is not valid UTF-8
         """
-        reader = csv.reader(io.StringIO(text), delimiter=delimiter)
-        rows = [list(row) for row in reader]
-        if not rows:
-            return [[""]]
-        return rows
+        with file_path.open(encoding="utf-8", newline="") as handle:
+            text = handle.read()
+        return CsvDocument.from_text(
+            text, default_delimiter=default_delimiter, suffix=file_path.suffix
+        )
 
     @staticmethod
     def save_editor(editor: EditorTextArea, file_path: Path) -> None:
@@ -148,7 +147,8 @@ class FileManager:
         Raises:
             OSError: If file cannot be written
         """
-        csv_text = editor.to_csv_text()
-        FileManager.write_text_file(file_path, csv_text)
+        # newline="" keeps the document's own line endings byte for byte.
+        with file_path.open("w", encoding="utf-8", newline="") as handle:
+            handle.write(editor.to_csv_text())
         editor.file_path = file_path
         editor.mark_saved()
