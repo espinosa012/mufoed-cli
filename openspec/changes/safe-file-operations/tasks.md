@@ -2,8 +2,8 @@
 
 ## 1. Línea base y dependencia
 
-- [ ] 1.1 Ejecutar `uv run pytest -q`, `uv run ruff check` y `uv run pyright` en `fix/safe-file-operations` y anotar el resultado en "Línea base" al final de este fichero. Verificación: la sección existe y todo está en verde.
-- [ ] 1.2 Añadir `send2trash>=1.8` a `[project].dependencies` y ejecutar `uv lock` (sin `--upgrade`). Verificar que `uv run python -c "import send2trash"` funciona.
+- [x] 1.1 Ejecutar `uv run pytest -q`, `uv run ruff check` y `uv run pyright` en `fix/safe-file-operations` y anotar el resultado en "Línea base" al final de este fichero. Verificación: la sección existe y todo está en verde.
+- [x] 1.2 Añadir `send2trash>=1.8` a `[project].dependencies` y ejecutar `uv lock` (sin `--upgrade`). Verificar que `uv run python -c "import send2trash"` funciona.
 
 ## 2. Escritura atómica
 
@@ -63,3 +63,7 @@
 - Commits por bloque en `fix/safe-file-operations`; el merge a `main` queda a decisión del usuario.
 - Archivar con `/opsx:archive` tras la verificación final.
 - Siguiente en la hoja de ruta (fase 2): `document-model-and-messages`.
+
+## Línea base
+
+- 2026-11-27, rama `fix/safe-file-operations` (8bb3719): `uv run pytest -q` da **350 passed**; `ruff check` sin avisos; `pyright` con 0 errores y 42 warnings (los de los tests).
