@@ -1,0 +1,27 @@
+schema: spec-driven
+
+context: |
+  Language: es
+  All artifacts must be written in es.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Proyecto: vg-notebook, editor de texto multipestaña para terminal ("cuaderno"
+  personal) con foco en Markdown. También JSON, .env, CSV (vista tabla + raw),
+  PDF de solo lectura.
+  Stack: Python 3.11+, Textual 8 (TextArea con tree-sitter, DataTable, ModalScreen),
+  pyperclip, pdfplumber. Gestión de entorno con uv. Tests con pytest +
+  pytest-asyncio usando el harness `App.run_test()` de Textual.
+  Estructura actual: main.py (VgNotebookApp), editor.py (EditorTextArea),
+  editors/csv.py (CsvEditor), managers/ (Config/File/Tab), editing/assistants/,
+  theme/, ui/modals, ui/widgets.
+  Análisis de partida y hoja de ruta: notes/analisis-2026-11-27.md.
+  Convenciones: código, identificadores y docstrings en inglés; artefactos
+  OpenSpec en español. Todos los tests deben pasar antes de cada commit.
+
+rules:
+  proposal:
+    - Indicar explícitamente qué queda fuera de alcance
+    - Referenciar los hallazgos del análisis (C1, B6, §8...) que se abordan
+  tasks:
+    - Cada tarea debe ser verificable (test, comando o comprobación concreta)
+    - Incluir una tarea final de verificación (tests + lint + type-check)
