@@ -49,7 +49,7 @@
 - [x] 7.1 Añadir `[tool.ruff]` (`target-version = "py311"`, `line-length = 100`, `src = ["src", "tests"]`) y `[tool.ruff.lint] select = ["E", "F", "W", "I", "UP", "B"]`. Verificar con `uv run ruff check --statistics`, que debe ejecutarse y listar los avisos de partida.
 - [x] 7.2 Ejecutar `uv run ruff format` sobre `src` y `tests` en un commit aislado. Crear `.git-blame-ignore-revs` con el hash de ese commit. Verificar que `uv run ruff format --check` no reporta nada y que `uv run pytest -q` sigue en verde.
 - [x] 7.3 Corregir los avisos de `ruff check`, aplicando solo cambios equivalentes (`--fix` para `I`, `UP` y `F401`, y revisión manual del resto). Las excepciones van en línea con `# noqa: <regla>` y referencia al change que las resolverá. Verificar que `uv run ruff check` sale con código 0 y los tests siguen en verde.
-- [ ] 7.4 Añadir `[tool.pyright]` (`include = ["src", "tests"]`, `pythonVersion = "3.11"`, `typeCheckingMode = "basic"`) y corregir los errores. Los ligados a `hasattr(self.app, ...)` se suprimen en línea con `# pyright: ignore[<regla>]  # TODO(document-model-and-messages)`. Verificar que `uv run pyright` termina con 0 errores, y anotar al final de este fichero el número de supresiones añadidas.
+- [x] 7.4 Añadir `[tool.pyright]` (`include = ["src", "tests"]`, `pythonVersion = "3.11"`, `typeCheckingMode = "basic"`) y corregir los errores. Los ligados a `hasattr(self.app, ...)` se suprimen en línea con `# pyright: ignore[<regla>]  # TODO(document-model-and-messages)`. Verificar que `uv run pyright` termina con 0 errores, y anotar al final de este fichero el número de supresiones añadidas.
 - [ ] 7.5 Añadir `.pre-commit-config.yaml` según D9. Verificar con `uv run pre-commit run --all-files`, que debe pasar.
 
 ## 8. Script de lanzamiento
@@ -84,3 +84,18 @@
 - `uv run --python 3.11 pytest tests/ -q` (estructura previa al cambio): **225 passed** en 15.7 s, 0 fallos.
 - `config.json` del repositorio: sin cambios tras la ejecución (el test de ajustes escribe `;`, que ya era el valor guardado).
 
+
+## Notas de implementación
+
+- **7.4 pyright**: el primer análisis dio 138 errores: 42 en `src` y 96 en `tests`.
+  - En `src` se corrigieron con cambios equivalentes:
+    - import público de `TextAreaTheme` y `Selection`;
+    - atributos de callback declarados en lugar de inyectados y comprobados con `hasattr`;
+    - narrowing de `Optional`;
+    - `COMMANDS` como `set`.
+  - Quedan **13 supresiones en línea**, todas con `TODO`:
+    - 10 `TODO(document-model-and-messages)`, por acceso a la app mediante duck typing.
+    - 3 `TODO(language-registry)`, por `get_language` privado de Textual.
+  - En `tests` se aplicó la relajación prevista en D6, mediante `executionEnvironments` de pyright y solo para `tests/`: `reportOptionalMemberAccess = "none"` y `reportAttributeAccessIssue = "warning"` (41 warnings). Los 4 errores restantes se corrigieron con `cast`.
+- **4.5 entry point**: `uv run vg-notebook` arranca y pinta la UI sin errores dentro de un pty. En un pty sin emulador no se puede inyectar `Ctrl+Q` (pasa igual con el código anterior al cambio), así que el cierre se verifica manualmente en 11.2.
+- **`.python-version`** (`3.11`): añadido para que `uv` use la versión mínima soportada en lugar del Python más reciente que encuentre (en esta máquina, 3.15).

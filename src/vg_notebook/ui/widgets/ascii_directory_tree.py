@@ -29,14 +29,16 @@ class AsciiDirectoryTree(DirectoryTree):
 
     def on_mount(self) -> None:
         if hasattr(self.app, "config_manager"):
-            width = self.app.config_manager.sidebar_width
+            # TODO(document-model-and-messages): replace duck-typed app access with messages
+            width = self.app.config_manager.sidebar_width  # pyright: ignore[reportAttributeAccessIssue]
             self.styles.width = width
             self.styles.min_width = 12
 
     def action_request_delete_path(self) -> None:
         """Request the app to prompt for path deletion."""
         if hasattr(self.app, "action_prompt_delete_path"):
-            self.app.action_prompt_delete_path()
+            # TODO(document-model-and-messages): replace duck-typed app access with messages
+            self.app.action_prompt_delete_path()  # pyright: ignore[reportAttributeAccessIssue]
 
     def on_mouse_down(self, event: events.MouseDown) -> None:
         if self._resizing:
@@ -66,4 +68,5 @@ class AsciiDirectoryTree(DirectoryTree):
 
     def _persist_width(self) -> None:
         if hasattr(self.app, "config_manager"):
-            self.app.config_manager.sidebar_width = self.size.width
+            # TODO(document-model-and-messages): replace duck-typed app access with messages
+            self.app.config_manager.sidebar_width = self.size.width  # pyright: ignore[reportAttributeAccessIssue]

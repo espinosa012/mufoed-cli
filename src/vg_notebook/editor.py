@@ -12,7 +12,9 @@ from textual.coordinate import Coordinate
 from textual.widgets import TextArea
 
 # noinspection PyProtectedMember
-from textual.widgets._text_area import get_language  # noqa: PLC2701
+# TODO(language-registry): private Textual API, pinned by textual<9
+from textual.widgets._text_area import get_language  # noqa: PLC2701  # pyright: ignore[reportPrivateImportUsage]
+from textual.widgets.text_area import Selection
 
 from vg_notebook.editing.assistants import (
     EnvAssistant,
@@ -201,7 +203,8 @@ class EditorTextArea(TextArea):
             self._dirty = new_dirty
             app = self.app
             if hasattr(app, "update_tab_label"):
-                app.update_tab_label(self)
+                # TODO(document-model-and-messages): replace duck-typed app access with messages
+                app.update_tab_label(self)  # pyright: ignore[reportAttributeAccessIssue]
 
     def mark_saved(self) -> None:
         """Mark current text as saved (resets dirty state)."""
@@ -209,7 +212,8 @@ class EditorTextArea(TextArea):
         self._dirty = False
         app = self.app
         if hasattr(app, "update_tab_label"):
-            app.update_tab_label(self)
+            # TODO(document-model-and-messages): replace duck-typed app access with messages
+            app.update_tab_label(self)  # pyright: ignore[reportAttributeAccessIssue]
 
     # ==================== Clipboard Actions ====================
 
@@ -251,7 +255,8 @@ class EditorTextArea(TextArea):
     def action_request_close_tab(self) -> None:
         """Request parent app to close this tab."""
         if hasattr(self.app, "action_close_tab"):
-            self.app.action_close_tab()
+            # TODO(document-model-and-messages): replace duck-typed app access with messages
+            self.app.action_close_tab()  # pyright: ignore[reportAttributeAccessIssue]
 
     # ==================== Editing Actions ====================
 
@@ -270,7 +275,7 @@ class EditorTextArea(TextArea):
                 maintain_selection_offset=False,
             )
             dup_end = TextUtils.advance_location(ordered_end, selected_text)
-            self.selection = (ordered_end, dup_end)
+            self.selection = Selection(ordered_end, dup_end)
             return
 
         # Duplicate entire line
@@ -377,7 +382,8 @@ class EditorTextArea(TextArea):
             return
         self.register_language(
             "markdown",
-            get_language("markdown"),
+            # TODO(language-registry): private Textual API, pinned by textual<9
+            get_language("markdown"),  # pyright: ignore[reportArgumentType]
             self.MARKDOWN_LEVEL_QUERY,
         )
         self.update_highlight_query("markdown", self.MARKDOWN_LEVEL_QUERY)
@@ -389,7 +395,8 @@ class EditorTextArea(TextArea):
             return
         self.register_language(
             "env",
-            get_language("bash"),
+            # TODO(language-registry): private Textual API, pinned by textual<9
+            get_language("bash"),  # pyright: ignore[reportArgumentType]
             self.ENV_HIGHLIGHT_QUERY,
         )
         self.update_highlight_query("env", self.ENV_HIGHLIGHT_QUERY)
@@ -448,7 +455,7 @@ class EditorTextArea(TextArea):
         )
         new_start = TextUtils.advance_location(ordered_start, opening)
         new_end = TextUtils.advance_location(new_start, selected_text)
-        self.selection = (new_start, new_end)
+        self.selection = Selection(new_start, new_end)
 
     # JSON assistant methods
     def _is_json_key_closing_quote(self, line: str, col: int, quote_char: str) -> bool:

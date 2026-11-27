@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
@@ -148,6 +149,8 @@ class CsvGrid(DataTable):
         _id: str | None = None,
         classes: str | None = None,
     ) -> None:
+        self._data_change_callback: Callable[[], None] | None = None
+        self._save_widths: Callable[[], None] | None = None
         super().__init__(show_header=True, show_row_labels=True, id=_id, classes=classes)
         self._column_colors = column_colors or []
         self._editing_cell: Coordinate | None = None
@@ -218,13 +221,15 @@ class CsvGrid(DataTable):
         color = ""
         if self._column_colors:
             color = self._column_colors[column_index % len(self._column_colors)]
-        return Text(str(value), style=color if color else None)
+        return Text(str(value), style=color or "")
 
     def _row_values_at(self, row_index: int) -> list[str]:
         """Get values for a row."""
         if row_index < 0 or row_index >= len(self.rows):
             return []
         row_key = self._row_locations.get_key(row_index)
+        if row_key is None:
+            return []
         values: list[str] = []
         for column in self.ordered_columns:
             cell = self.get_cell(row_key, column.key)
@@ -253,7 +258,7 @@ class CsvGrid(DataTable):
 
     def _notify_data_changed(self) -> None:
         """Notify parent that data changed."""
-        if hasattr(self, "_data_change_callback"):
+        if self._data_change_callback is not None:
             self._data_change_callback()
 
     def on_mount(self) -> None:
@@ -433,6 +438,8 @@ class CsvGrid(DataTable):
     def _refresh_cell_display(self, row: int, col: int) -> None:
         """Update the DataTable cell to reflect the data frame value."""
         row_key = self._row_locations.get_key(row)
+        if row_key is None:
+            return
         col_key = self.ordered_columns[col].key
         styled = self._styled_cell(self._cell_plain(row, col), col)
         self.update_cell(row_key, col_key, styled)
@@ -664,7 +671,7 @@ class CsvGrid(DataTable):
             self._load_data()
 
     def _save_widths_callback(self) -> None:
-        if hasattr(self, "_save_widths"):
+        if self._save_widths is not None:
             self._save_widths()
 
 
@@ -695,6 +702,9 @@ class CsvRawEditor(TextArea):
         _id: str | None = None,
         classes: str | None = None,
     ) -> None:
+        self._data_change_callback: Callable[[], None] | None = None
+        self._undo_stack: list[tuple[int, int, str]] = []
+        self._redo_stack: list[tuple[int, int, str]] = []
         super().__init__(
             text,
             id=_id,
@@ -744,7 +754,7 @@ class CsvRawEditor(TextArea):
 
     def _notify_data_changed(self) -> None:
         """Notify parent that data changed."""
-        if hasattr(self, "_data_change_callback"):
+        if self._data_change_callback is not None:
             self._data_change_callback()
 
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
@@ -754,7 +764,8 @@ class CsvRawEditor(TextArea):
     def action_request_close_tab(self) -> None:
         """Request parent app to close this tab."""
         if hasattr(self.app, "action_close_tab"):
-            self.app.action_close_tab()
+            # TODO(document-model-and-messages): replace duck-typed app access with messages
+            self.app.action_close_tab()  # pyright: ignore[reportAttributeAccessIssue]
 
 
 class CsvEditor(Container):
@@ -793,7 +804,8 @@ class CsvEditor(Container):
         self._current_view: str = "grid"
 
         csv_theme = load_csv_theme()
-        self._column_colors = csv_theme.get("column_colors", [])
+        column_colors = csv_theme.get("column_colors", [])
+        self._column_colors: list[str] = column_colors if isinstance(column_colors, list) else []
 
         self._grid: CsvGrid | None = None
         self._raw_editor: CsvRawEditor | None = None
@@ -856,7 +868,8 @@ class CsvEditor(Container):
         if hasattr(self.app, "config_manager") and self._column_widths:
             file_path = self.file_path
             if file_path:
-                self.app.config_manager.set_column_widths(
+                # TODO(document-model-and-messages): replace duck-typed app access with messages
+                self.app.config_manager.set_column_widths(  # pyright: ignore[reportAttributeAccessIssue]
                     str(file_path.resolve()), self._column_widths
                 )
 
@@ -914,8 +927,6 @@ class CsvEditor(Container):
     def delimiter(self, value: str) -> None:
         """Set delimiter and update views."""
         self._delimiter = value
-        if self._grid:
-            self._grid._delimiter = value
         if self._raw_editor:
             self._raw_editor._delimiter = value
 
@@ -953,7 +964,8 @@ class CsvEditor(Container):
         """Notify app of dirty state change."""
         app = self.app
         if hasattr(app, "update_tab_label"):
-            app.update_tab_label(self)
+            # TODO(document-model-and-messages): replace duck-typed app access with messages
+            app.update_tab_label(self)  # pyright: ignore[reportAttributeAccessIssue]
 
     def mark_saved(self) -> None:
         """Mark current state as saved."""

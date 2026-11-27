@@ -184,8 +184,9 @@ class TabManager:
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         content = self.get_current_content()
 
-        if content and getattr(content, "file_path", None):
-            self._open_files.pop(content.file_path, None)
+        file_path = getattr(content, "file_path", None) if content else None
+        if file_path:
+            self._open_files.pop(file_path, None)
 
         active = tabs.active
         if active:
@@ -216,6 +217,8 @@ class TabManager:
             name = editor.file_path.name
             suffix = "*" if getattr(editor, "dirty", False) else ""
             tab_id = pane.id
+            if tab_id is None:
+                return
             try:
                 tab_widget = tabs.get_tab(tab_id)
                 tab_widget.label = f"{name}{suffix}"
@@ -230,7 +233,7 @@ class TabManager:
             index: Zero-based tab index
         """
         tabs = self.app.query_one("#main-tabs", TabbedContent)
-        pane_ids = [pane.id for pane in tabs.query(EditorTabPane) if pane.id]
+        pane_ids = [pane_id for pane in tabs.query(EditorTabPane) if (pane_id := pane.id)]
 
         if index < len(pane_ids):
             tabs.show_tab(pane_ids[index])
@@ -241,7 +244,7 @@ class TabManager:
     def select_next_tab(self) -> None:
         """Select the next tab (cycles to first if at end)."""
         tabs = self.app.query_one("#main-tabs", TabbedContent)
-        pane_ids = [pane.id for pane in tabs.query(EditorTabPane) if pane.id]
+        pane_ids = [pane_id for pane in tabs.query(EditorTabPane) if (pane_id := pane.id)]
 
         if not pane_ids:
             return
@@ -250,7 +253,7 @@ class TabManager:
         if tabs.active:
             try:
                 current_pane = tabs.get_pane(tabs.active)
-                current_index = pane_ids.index(current_pane.id)
+                current_index = pane_ids.index(current_pane.id or "")
             except (NoMatches, ValueError):
                 pass
 
@@ -263,7 +266,7 @@ class TabManager:
     def select_previous_tab(self) -> None:
         """Select the previous tab (cycles to last if at beginning)."""
         tabs = self.app.query_one("#main-tabs", TabbedContent)
-        pane_ids = [pane.id for pane in tabs.query(EditorTabPane) if pane.id]
+        pane_ids = [pane_id for pane in tabs.query(EditorTabPane) if (pane_id := pane.id)]
 
         if not pane_ids:
             return
@@ -272,7 +275,7 @@ class TabManager:
         if tabs.active:
             try:
                 current_pane = tabs.get_pane(tabs.active)
-                current_index = pane_ids.index(current_pane.id)
+                current_index = pane_ids.index(current_pane.id or "")
             except (NoMatches, ValueError):
                 pass
 

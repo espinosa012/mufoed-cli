@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from rich.style import Style
-from textual.widgets._text_area import TextAreaTheme
+from textual.widgets.text_area import TextAreaTheme
 
 from .defaults import BASE_COLORS, DEFAULT_THEME
 from .loader import ThemeLoader

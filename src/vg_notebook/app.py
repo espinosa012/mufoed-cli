@@ -126,7 +126,7 @@ class VgNotebookApp(App):
             )
         )
 
-    COMMANDS = [SettingsCommandProvider]
+    COMMANDS = {SettingsCommandProvider}
 
     def __init__(self, **kwargs):
         start_path = kwargs.pop("start_path", None)
@@ -433,20 +433,23 @@ class VgNotebookApp(App):
     def action_select_all(self) -> None:
         """Select all in current editor."""
         content = self.tab_manager.get_current_content()
-        if content and hasattr(content, "action_select_all"):
-            content.action_select_all()
+        action = getattr(content, "action_select_all", None) if content else None
+        if action is not None:
+            action()
 
     def action_undo(self) -> None:
         """Undo in current editor."""
         content = self.tab_manager.get_current_content()
-        if content and hasattr(content, "action_undo"):
-            content.action_undo()
+        action = getattr(content, "action_undo", None) if content else None
+        if action is not None:
+            action()
 
     def action_redo(self) -> None:
         """Redo in current editor."""
         content = self.tab_manager.get_current_content()
-        if content and hasattr(content, "action_redo"):
-            content.action_redo()
+        action = getattr(content, "action_redo", None) if content else None
+        if action is not None:
+            action()
 
     # ==================== UI Actions ====================
 

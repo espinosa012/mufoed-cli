@@ -57,4 +57,9 @@ pythonVersion = "3.11"
 typeCheckingMode = "basic"
 venvPath = "."
 venv = ".venv"
-extraPaths = ["tests"]
+# Tests poke at Optional attributes and widget internals they know are set.
+# Relax only those two rules there (see openspec bootstrap-tooling, task 7.4).
+executionEnvironments = [
+    { root = "tests", extraPaths = ["tests"], reportOptionalMemberAccess = "none", reportAttributeAccessIssue = "warning" },
+    { root = "src" },
+]

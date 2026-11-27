@@ -1,8 +1,10 @@
 from pathlib import Path
+from typing import cast
 
 import pytest
 from textual.app import App, ComposeResult
 from textual.dom import BadIdentifier
+from textual.events import Key
 
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editor import EditorTextArea
@@ -245,7 +247,7 @@ class TestMarkdownFenceAssist:
             character = None
             key = "dead_grave"
 
-        assert editor._typed_char_from_event(E()) == "`"
+        assert editor._typed_char_from_event(cast(Key, E())) == "`"
 
     def test_typed_char_fallback_for_combining_grave_character(self):
         editor = EditorTextArea("", language="markdown")
@@ -254,7 +256,7 @@ class TestMarkdownFenceAssist:
             character = "\u0300"
             key = "unknown"
 
-        assert editor._typed_char_from_event(E()) == "`"
+        assert editor._typed_char_from_event(cast(Key, E())) == "`"
 
     def test_typed_char_fallback_for_unknown_grave_named_key(self):
         editor = EditorTextArea("", language="markdown")
@@ -263,7 +265,7 @@ class TestMarkdownFenceAssist:
             character = None
             key = "dead_grave_something"
 
-        assert editor._typed_char_from_event(E()) == "`"
+        assert editor._typed_char_from_event(cast(Key, E())) == "`"
 
 
 class TestEditorValidIds:
@@ -421,7 +423,7 @@ class TestJsonEditingAssist:
             character = None
             key = "quotation_mark"
 
-        assert editor._typed_char_from_event(E()) == '"'
+        assert editor._typed_char_from_event(cast(Key, E())) == '"'
 
     def test_line_indent_helper(self):
         editor = EditorTextArea("", language="json")

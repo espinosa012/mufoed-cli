@@ -194,8 +194,8 @@ class PathCompleterInput(Container):
     def _input(self) -> PathInput:
         return self.query_one(PathInput)
 
-    def focus(self) -> bool:
-        return self._input.focus()
+    def focus(self, scroll_visible: bool = True) -> PathInput:
+        return self._input.focus(scroll_visible)
 
     def _cycle_tab(self) -> None:
         """Sync wrapper for Tab cycling (calls async version)."""
