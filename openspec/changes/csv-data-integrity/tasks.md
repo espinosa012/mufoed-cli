@@ -7,13 +7,13 @@
 
 ## 2. Modelo `CsvDocument`
 
-- [ ] 2.1 Crear `src/vg_notebook/editors/csv_document.py` con `parse(text, delimiter)` y `serialize(rows, delimiter, newline, trailing_newline)` según D2. En `tests/test_csv_document.py`, añadir:
+- [x] 2.1 Crear `src/vg_notebook/editors/csv_document.py` con `parse(text, delimiter)` y `serialize(rows, delimiter, newline, trailing_newline)` según D2. En `tests/test_csv_document.py`, añadir:
   - casos explícitos: comillas, delimitador dentro de un valor, `""`, campo multilínea, filas irregulares, líneas en blanco, texto vacío y comilla sin cerrar con `strict=False`;
   - una propiedad con hypothesis: `parse(serialize(rows)) == rows` para filas de longitudes variables con delimitadores, comillas, `\r`, `\n` y unicode, para cada delimitador candidato.
 
   Verificar con `uv run pytest tests/test_csv_document.py`.
-- [ ] 2.2 Implementar `detect_newline(text)` y la detección de salto final según D4. Tests con `\n`, `\r\n`, `\r`, mezcla mayoritaria, empate, sin salto final y saltos dentro de comillas (que no cuentan). Verificar con `uv run pytest tests/test_csv_document.py`.
-- [ ] 2.3 Implementar `detect_delimiter(text, default, *, suffix)` según D3. Tests con:
+- [x] 2.2 Implementar `detect_newline(text)` y la detección de salto final según D4. Tests con `\n`, `\r\n`, `\r`, mezcla mayoritaria, empate, sin salto final y saltos dentro de comillas (que no cuentan). Verificar con `uv run pytest tests/test_csv_document.py`.
+- [x] 2.3 Implementar `detect_delimiter(text, default, *, suffix)` según D3. Tests con:
   - todos los escenarios de "Detección del delimitador";
   - `sample-files/endpoints.csv` y `sample-files/test.csv`, que deben dar `;`;
   - filas irregulares, que deben resolverse por conteo en la cabecera;
@@ -22,7 +22,7 @@
   - `.tsv`, que debe dar tabulador siempre.
 
   Verificar con `uv run pytest tests/test_csv_document.py`.
-- [ ] 2.4 Implementar la clase `CsvDocument` según D1:
+- [x] 2.4 Implementar la clase `CsvDocument` según D1:
   - `from_text(text, *, default_delimiter, suffix)`;
   - `text`, `saved_text`, `rows`, `width`;
   - `set_text`, `set_rows`, `set_cell` (amplía la fila), `insert_row`, `delete_row`;
