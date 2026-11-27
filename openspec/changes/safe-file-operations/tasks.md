@@ -1,0 +1,65 @@
+# Tasks
+
+## 1. Línea base y dependencia
+
+- [ ] 1.1 Ejecutar `uv run pytest -q`, `uv run ruff check` y `uv run pyright` en `fix/safe-file-operations` y anotar el resultado en "Línea base" al final de este fichero. Verificación: la sección existe y todo está en verde.
+- [ ] 1.2 Añadir `send2trash>=1.8` a `[project].dependencies` y ejecutar `uv lock` (sin `--upgrade`). Verificar que `uv run python -c "import send2trash"` funciona.
+
+## 2. Escritura atómica
+
+- [ ] 2.1 Crear `src/vg_notebook/managers/atomic_write.py` con `atomic_write_text` según D1. En `tests/test_atomic_write.py`:
+  - contenido escrito y sin temporales sobrantes en el directorio;
+  - un fallo simulado durante la escritura y otro en `os.replace` dejan el fichero original intacto y no dejan temporales;
+  - se conservan los permisos de un fichero `0o755`;
+  - un fichero nuevo recibe `0o666 & ~umask`;
+  - escribir a través de un enlace simbólico actualiza el destino y deja el enlace como enlace;
+  - `newline=""` conserva `\r\n`;
+  - la alternativa directa cuando `mkstemp` lanza `PermissionError`.
+
+  Verificar con `uv run pytest tests/test_atomic_write.py`.
+- [ ] 2.2 Usar `atomic_write_text` en `FileManager.write_text_file`, `FileManager.save_csv_editor` (`newline=""`) y `ConfigManager._save_config`. Verificar que la suite sigue en verde, incluido el test byte a byte de `endpoints.csv`, y añadir:
+  - un test de app para "Fallo durante la escritura": se simula el fallo, el fichero conserva su contenido, se muestra "Save failed" y la pestaña sigue con `*`;
+  - un test de `ConfigManager` para "Fallo al guardar un ajuste": `config.json` intacto y sin excepción.
+
+## 3. Registro de ficheros abiertos
+
+- [ ] 3.1 En `TabManager.add_tab`, registrar la ruta antes de lanzar el worker (D4). Test "Aperturas rápidas": dos llamadas seguidas a `_open_file_in_tab` sin `pause` entre ellas dan una sola pestaña.
+- [ ] 3.2 Añadir a `TabManager` los métodos `register_saved_path`, `open_paths_under`, `editor_for_path` y `close_tabs_under`. Eliminar `remove_file_from_tracking` y `close_tab_by_file_path`. Llamar a `register_saved_path` desde `_save_content` cuando cambia la ruta del editor. Tests unitarios de `open_paths_under`: fichero, directorio, subdirectorio, rutas con prefijo común que no son descendientes (`docs` frente a `docs2`) y enlace simbólico (D3). Test de app para "Reabrir tras guardar con nombre".
+
+## 4. "Guardar como"
+
+- [ ] 4.1 Crear `ui/modals/confirm_modal.py` (`ConfirmModal`: mensaje, Yes/No y Esc = No) siguiendo el patrón de `DeleteConfirmModal`, y exportarlo en `ui/modals/__init__.py`. Tests del modal: Yes, No y Esc.
+- [ ] 4.2 Añadir al callback de `_prompt_filename_and_save` las comprobaciones de D5. Tests de app para "Confirmar la sobrescritura", "Rechazar la sobrescritura" (incluido que en el flujo de cerrar con cambios la pestaña no se cierra) y "Destino abierto en otra pestaña". Verificar que los tests existentes de guardar sin título siguen pasando.
+
+## 5. Borrado
+
+- [ ] 5.1 Añadir `FileManager.trash` y `FileManager.delete_permanently` según D2. Tests:
+  - `trash` delega en `send2trash.send2trash` (sustituido en el test);
+  - `delete_permanently` sobre un fichero, un directorio, un enlace a un directorio (el destino queda intacto) y un enlace roto.
+- [ ] 5.2 Hacer que `DeleteConfirmModal` acepte `dirty_names` y muestre "Unsaved changes in: …". Test del modal con y sin nombres.
+- [ ] 5.3 Reescribir `action_prompt_delete_path`, `_delete_path` y `_finish_delete` según D3, incluida la comprobación `exists() or is_symlink()`. Tests de app, con `FileManager.trash` sustituido, para:
+  - "Confirmar el borrado" y "Borrar un directorio";
+  - "Volumen sin papelera" y "Rechazar el borrado definitivo";
+  - "Enlace a un directorio";
+  - "Borrar un fichero abierto" y "Borrar un directorio con ficheros abiertos";
+  - "Recrear un fichero borrado";
+  - "Fichero con cambios", donde el diálogo nombra el fichero y la pestaña se cierra sin pasar por `SaveDiscardCancelModal`.
+
+  Verificar que "Cancelar el borrado" e "Intentar borrar la raíz" siguen cubiertos.
+
+## 6. Documentación
+
+- [ ] 6.1 Actualizar el README (borrado a la papelera con alternativa de borrado definitivo; confirmación al sobrescribir) y `AGENTS.md` (`atomic_write_text` como único punto de escritura; `TabManager` como registro síncrono; `close_tabs_under`; los tests deben sustituir `FileManager.trash`). Marcar C6, C7, C8, B1 y B2 como resueltos en `notes/analisis-2026-11-27.md`. Verificar con `grep` que no quedan referencias a `remove_file_from_tracking`, `close_tab_by_file_path` ni a `shutil.rmtree` fuera de `delete_permanently`.
+
+## 7. Verificación final
+
+- [ ] 7.1 En un clon limpio de la rama, ejecutar `uv sync --locked && uv run ruff check && uv run ruff format --check && uv run pyright && uv run pytest -q` y `uv run pre-commit run --all-files`. Todo debe pasar.
+- [ ] 7.2 Recorrido guionizado contra la app real (harness `run_test()`) de todos los escenarios de las specs delta y de los escenarios base de `file-explorer` y `tab-management`, en un directorio temporal y con `FileManager.trash` sustituido.
+- [ ] 7.3 Comprobación manual de la papelera real: lanzar la app sobre un directorio temporal con un fichero desechable, borrarlo con `Delete` → "Yes" y comprobar que aparece en la papelera del sistema. Anotar el resultado.
+- [ ] 7.4 Ejecutar `openspec validate safe-file-operations --strict` y `openspec validate --specs --strict`. Ambos deben pasar.
+
+## Workflow follow-up
+
+- Commits por bloque en `fix/safe-file-operations`; el merge a `main` queda a decisión del usuario.
+- Archivar con `/opsx:archive` tras la verificación final.
+- Siguiente en la hoja de ruta (fase 2): `document-model-and-messages`.
