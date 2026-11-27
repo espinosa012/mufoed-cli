@@ -1,0 +1,111 @@
+# text-editing Specification
+
+## Purpose
+
+Define el comportamiento del editor de texto: atajos de edición, selección y navegación, integración con el portapapeles del sistema y modos según el tipo de fichero.
+
+## Requirements
+
+### Requirement: Presentación del editor
+El editor SHALL mostrar números de línea, un cursor sin parpadeo y el tema de color de la aplicación.
+
+#### Scenario: Abrir un fichero de texto
+- **WHEN** el usuario abre `a.txt`
+- **THEN** el editor muestra el contenido con números de línea en el margen
+
+### Requirement: Tab sangra
+`Tab` en el editor SHALL insertar sangrado de 4 espacios y MUST NOT mover el foco a otro widget.
+
+#### Scenario: Tab al inicio de línea
+- **WHEN** el cursor está al inicio de una línea vacía y el usuario pulsa `Tab`
+- **THEN** la línea contiene 4 espacios y el foco sigue en el editor
+
+### Requirement: Navegación y selección por palabras
+`Ctrl+←/→` y `Alt+←/→` SHALL mover el cursor por palabras, y con `Shift` añadido SHALL extender la selección por palabras. `Shift+flechas` SHALL extender la selección por carácter o línea.
+
+#### Scenario: Seleccionar una palabra a la derecha
+- **WHEN** el cursor está al inicio de `hola mundo` y el usuario pulsa `Ctrl+Shift+→`
+- **THEN** queda seleccionada la palabra `hola`
+
+### Requirement: Borrado por palabras
+`Ctrl+Backspace` y `Alt+Backspace` SHALL borrar la palabra a la izquierda del cursor. `Ctrl+Delete` y `Alt+Delete` SHALL borrar la palabra a la derecha.
+
+#### Scenario: Borrar palabra a la izquierda
+- **WHEN** el cursor está al final de `hola mundo` y el usuario pulsa `Alt+Backspace`
+- **THEN** la línea queda como `hola `
+
+### Requirement: Seleccionar todo, deshacer y rehacer
+`Ctrl+A` (y `Super+A`) SHALL seleccionar todo el documento. `Ctrl+Z` SHALL deshacer y `Ctrl+Y` SHALL rehacer.
+
+#### Scenario: Deshacer una escritura
+- **WHEN** el usuario escribe `abc` y pulsa `Ctrl+Z`
+- **THEN** el texto escrito desaparece
+
+### Requirement: Duplicar selección o línea
+`Ctrl+D` SHALL duplicar el texto seleccionado justo a continuación y seleccionar la copia. Sin selección, SHALL duplicar la línea actual debajo y mover el cursor a la copia, en la misma columna.
+
+#### Scenario: Duplicar línea
+- **WHEN** el cursor está en la columna 2 de la línea `abc` sin selección y el usuario pulsa `Ctrl+D`
+- **THEN** hay dos líneas `abc` y el cursor está en la columna 2 de la segunda
+
+#### Scenario: Duplicar selección
+- **WHEN** `ab` está seleccionado en `abc` y el usuario pulsa `Ctrl+D`
+- **THEN** la línea queda `ababc` y la selección cubre la segunda `ab`
+
+### Requirement: Portapapeles del sistema
+Copiar, cortar y pegar (`Ctrl+C/X/V`, y `Super+C/X/V` en macOS) SHALL usar el portapapeles del sistema. Si no hay portapapeles disponible, SHALL usar el portapapeles interno de la aplicación sin fallar.
+
+#### Scenario: Copiar al sistema
+- **WHEN** el usuario selecciona `hola` y pulsa `Ctrl+C`
+- **THEN** el portapapeles del sistema contiene `hola`
+
+#### Scenario: Pegar reemplaza la selección
+- **WHEN** el portapapeles contiene `adiós`, `hola` está seleccionado y el usuario pulsa `Ctrl+V`
+- **THEN** `hola` se sustituye por `adiós`
+
+#### Scenario: Sin portapapeles del sistema
+- **WHEN** el portapapeles del sistema no está disponible y el usuario corta una selección
+- **THEN** el texto se corta del documento sin mostrar errores
+
+### Requirement: Modo Markdown
+Los ficheros `.md` SHALL abrirse siempre en modo Markdown, con colores distintos para cada nivel de encabezado (h1–h6) y estilos para marcadores de lista, enlaces, código y escapes.
+
+#### Scenario: Encabezados con color por nivel
+- **WHEN** el usuario abre un `.md` con líneas `# A` y `## B`
+- **THEN** `A` y `B` se muestran con los estilos `heading1` y `heading2` del tema
+
+### Requirement: Modo env
+Los ficheros llamados `.env`, que empiecen por `.env.` o que terminen en `.env` SHALL abrirse en modo env, que resalta claves, cadenas, números y comentarios.
+
+#### Scenario: Detección por nombre
+- **WHEN** el usuario abre `.env.local` o `prod.env`
+- **THEN** el editor usa el modo env
+
+### Requirement: Detección de lenguaje por extensión
+El editor SHALL elegir el resaltado según la extensión: `.py` python, `.json` json, `.toml` toml, `.yaml`/`.yml` yaml, `.html` html, `.css` css, `.js` javascript, `.ts` typescript, `.sh` bash, `.sql` sql. Otras extensiones SHALL abrirse como texto plano.
+
+#### Scenario: Fichero Python
+- **WHEN** el usuario abre `script.py`
+- **THEN** el editor usa resaltado python
+
+#### Scenario: Extensión desconocida
+- **WHEN** el usuario abre `datos.xyz`
+- **THEN** el editor muestra el contenido sin resaltado
+
+### Requirement: Lenguaje tras guardar con nombre
+Al guardar un fichero sin título con una extensión reconocida, el editor SHALL pasar al lenguaje correspondiente sin mover el cursor.
+
+#### Scenario: Guardar como Python
+- **WHEN** el usuario guarda `untitled-1` como `s.py`
+- **THEN** el editor pasa a resaltado python y el cursor sigue en su posición
+
+### Requirement: PDF de solo lectura
+Los ficheros `.pdf` SHALL abrirse en un editor de solo lectura con el texto extraído de cada página, precedido de un marcador `--- Page N ---` y separado por una línea en blanco. Un PDF cifrado o ilegible SHALL mostrar un diálogo informativo con el motivo, sin abrir pestaña.
+
+#### Scenario: PDF de dos páginas
+- **WHEN** el usuario abre un PDF de dos páginas
+- **THEN** el editor muestra `--- Page 1 ---`, el texto de la página 1, una línea en blanco, `--- Page 2 ---` y el texto de la página 2, y no admite edición
+
+#### Scenario: PDF cifrado
+- **WHEN** el usuario abre un PDF protegido con contraseña
+- **THEN** aparece un diálogo indicando que el fichero está cifrado y no se crea ninguna pestaña

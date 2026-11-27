@@ -33,7 +33,7 @@
 - [x] 4.2 Añadir `[tool.pytest.ini_options]` con `testpaths = ["tests"]` y `asyncio_mode = "auto"`. Verificar que `uv run pytest --collect-only -q` recoge al menos los tests de la línea base más los de 3.5.
 - [x] 4.3 `uv sync` y `uv run pytest -q`. Verificar que pasan los mismos tests que en la línea base (1.2) más los nuevos, sin fallos nuevos.
 - [x] 4.4 Verificar el build con `uv build`. Comprobar con `unzip -l dist/*.whl` que el wheel contiene `vg_notebook/theme/theme.json` y ningún módulo de nivel superior distinto de `vg_notebook`. Después, borrar `dist/`.
-- [ ] 4.5 Verificar el entry point: `uv run vg-notebook` arranca la app en una terminal real (comprobación manual o en el Terminal panel) y cierra con `Ctrl+Q`.
+- [x] 4.5 Verificar el entry point: `uv run vg-notebook` arranca la app en una terminal real (comprobación manual o en el Terminal panel) y cierra con `Ctrl+Q`.
 
 ## 5. Código muerto y compatibilidad
 
@@ -97,7 +97,7 @@
     - 10 `TODO(document-model-and-messages)`, por acceso a la app mediante duck typing.
     - 3 `TODO(language-registry)`, por `get_language` privado de Textual.
   - En `tests` se aplicó la relajación prevista en D6, mediante `executionEnvironments` de pyright y solo para `tests/`: `reportOptionalMemberAccess = "none"` y `reportAttributeAccessIssue = "warning"` (41 warnings). Los 4 errores restantes se corrigieron con `cast`.
-- **4.5 entry point**: `uv run vg-notebook` arranca y pinta la UI sin errores dentro de un pty. En un pty sin emulador no se puede inyectar `Ctrl+Q` (pasa igual con el código anterior al cambio), así que el cierre se verifica manualmente en 11.2.
+- **4.5 entry point**: `uv run vg-notebook` arranca y pinta la UI sin errores dentro de un pty. En un pty sin emulador no se puede inyectar `Ctrl+Q` (pasa igual con el código anterior al cambio). El usuario lo verificó en el Terminal panel con `bash vg-notebook.sh sample-files/test.md`: la app pinta la UI y cierra bien con `Ctrl+Q`.
 - **`.python-version`** (`3.11`): añadido para que `uv` use la versión mínima soportada en lugar del Python más reciente que encuentre (en esta máquina, 3.15).
 - **7.5 pre-commit**: la primera ejecución con `--all-files` reescribió espacios finales y finales de fichero en `sample-files/`, `notes/` y en los `.md` históricos, eliminando saltos de línea Markdown de dos espacios. La configuración ahora preserva los saltos de línea en `.md` y excluye `sample-files/` y `notes/`. Esas 12 modificaciones quedaron sin commitear en el árbol de trabajo, pendientes de que el usuario decida revertirlas (`git restore`). Los hooks pasan sobre todo el código y la configuración.
 - **11.1**: en un clon limpio de `chore/bootstrap-tooling` pasan `uv sync --locked`, ruff (check y format), pyright (0 errores) y pytest (269 tests). También pasan los 9 hooks de pre-commit sin modificar ficheros; para eso se excluyó además `docs/history/` de los hooks de espacios, porque `csv-refactor.md` no termina en salto de línea.
