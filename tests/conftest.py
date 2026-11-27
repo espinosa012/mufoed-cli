@@ -18,3 +18,17 @@ def isolated_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """
     monkeypatch.chdir(tmp_path)
     return tmp_path
+
+
+@pytest.fixture(autouse=True)
+def forbid_real_trash(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never send files to the user's real trash from the test suite.
+
+    Tests that exercise deletion replace ``FileManager.trash`` explicitly.
+    """
+    import send2trash
+
+    def _refuse(path) -> None:
+        raise AssertionError(f"test tried to use the real system trash for {path}")
+
+    monkeypatch.setattr(send2trash, "send2trash", _refuse)

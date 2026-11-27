@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
+
+import send2trash
 
 try:
     import pdfplumber
@@ -114,6 +117,27 @@ class FileManager:
         return CsvDocument.from_text(
             text, default_delimiter=default_delimiter, suffix=file_path.suffix
         )
+
+    @staticmethod
+    def trash(path: Path) -> None:
+        """Move a file, directory or symbolic link (the link itself) to the system trash.
+
+        Raises:
+            OSError: If the trash is not available or the move fails.
+        """
+        send2trash.send2trash(path)
+
+    @staticmethod
+    def delete_permanently(path: Path) -> None:
+        """Delete without trash. Symbolic links are removed, never their target.
+
+        Raises:
+            OSError: If the path cannot be deleted.
+        """
+        if path.is_symlink() or not path.is_dir():
+            path.unlink()
+        else:
+            shutil.rmtree(path)
 
     @staticmethod
     def save_editor(editor: EditorTextArea, file_path: Path) -> None:

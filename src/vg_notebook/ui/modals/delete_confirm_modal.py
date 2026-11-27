@@ -8,7 +8,7 @@ from pathlib import Path
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
-from textual.widgets import Button
+from textual.widgets import Button, Static
 
 from vg_notebook.editing.keys import KeyEnum
 
@@ -38,7 +38,12 @@ class DeleteConfirmModal(ModalScreen):
     }
     """
 
-    def __init__(self, path: Path, callback: Callable[[bool], None]):
+    def __init__(
+        self,
+        path: Path,
+        callback: Callable[[bool], None],
+        dirty_names: list[str] | None = None,
+    ):
         """Initialize the modal.
 
         Args:
@@ -48,12 +53,17 @@ class DeleteConfirmModal(ModalScreen):
         super().__init__()
         self.path = path
         self._callback = callback
+        self.dirty_names = list(dirty_names or [])
 
     def compose(self) -> ComposeResult:
         with Vertical(id="delete-modal"):
             yield Button(
                 f"Delete '{self.path.name}'?", id="delete-title", variant="default", disabled=True
             )
+            if self.dirty_names:
+                yield Static(
+                    f"Unsaved changes in: {', '.join(self.dirty_names)}", id="delete-unsaved"
+                )
             with Horizontal(id="delete-actions"):
                 yield Button("Yes", id="confirm-delete", variant="default")
                 yield Button("No", id="cancel-delete", variant="default")

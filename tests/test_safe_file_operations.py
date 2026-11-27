@@ -322,3 +322,275 @@ class TestOrdenDeLosDialogos:
             await _settle(pilot, 3)
             assert not app.is_running
         assert a.read_text(encoding="utf-8") == "a\n" and b.read_text(encoding="utf-8") == "b\n"
+
+
+# -------------------------------------------------------------------- borrado
+
+
+@pytest.fixture
+def fake_trash(monkeypatch):
+    """Replace FileManager.trash; records paths and moves them to a fake trash dir."""
+    from vg_notebook.managers.file_manager import FileManager
+
+    calls: list[Path] = []
+    state = {"fail": None}
+
+    def trash(path: Path) -> None:
+        if state["fail"] is not None:
+            raise state["fail"]
+        calls.append(path)
+        FileManager.delete_permanently(path)
+
+    monkeypatch.setattr(FileManager, "trash", staticmethod(trash))
+    return calls, state
+
+
+class TestFileManagerBorrado:
+    def test_trash_delegates_to_send2trash(self, tmp_path: Path, monkeypatch):
+        import send2trash
+
+        from vg_notebook.managers.file_manager import FileManager
+
+        seen: list = []
+        monkeypatch.setattr(send2trash, "send2trash", seen.append)
+        target = tmp_path / "x.md"
+        FileManager.trash(target)
+        assert seen == [target]
+
+    def test_delete_permanently(self, tmp_path: Path):
+        from vg_notebook.managers.file_manager import FileManager
+
+        f = tmp_path / "f.md"
+        f.write_text("x", encoding="utf-8")
+        d = tmp_path / "d"
+        (d / "sub").mkdir(parents=True)
+        (d / "sub" / "g.md").write_text("g", encoding="utf-8")
+        real = tmp_path / "proyecto"
+        real.mkdir()
+        (real / "keep.md").write_text("k", encoding="utf-8")
+        link = tmp_path / "atajo"
+        link.symlink_to(real)
+        broken = tmp_path / "roto"
+        broken.symlink_to(tmp_path / "no-existe")
+
+        for path in (f, d, link, broken):
+            FileManager.delete_permanently(path)
+
+        assert not f.exists() and not d.exists()
+        assert not link.is_symlink() and not broken.is_symlink()
+        assert (real / "keep.md").read_text(encoding="utf-8") == "k"
+
+
+class TestDeleteConfirmModal:
+    async def test_shows_unsaved_names(self, tmp_path: Path):
+        from textual.app import App
+        from textual.widgets import Static
+
+        from vg_notebook.ui.modals import DeleteConfirmModal
+
+        app = App()
+        async with app.run_test() as pilot:
+            app.push_screen(DeleteConfirmModal(tmp_path / "docs", lambda _: None, ["a.md", "b.md"]))
+            await _settle(pilot)
+            text = str(app.screen.query_one("#delete-unsaved", Static).render())
+            assert "Unsaved changes in: a.md, b.md" in text
+
+    async def test_without_unsaved_names(self, tmp_path: Path):
+        from textual.app import App
+
+        from vg_notebook.ui.modals import DeleteConfirmModal
+
+        app = App()
+        async with app.run_test() as pilot:
+            app.push_screen(DeleteConfirmModal(tmp_path / "x.md", lambda _: None))
+            await _settle(pilot)
+            assert not app.screen.query("#delete-unsaved")
+
+
+class TestBorradoEnLaApp:
+    async def _delete(self, app, pilot, path: Path, *, confirm: bool = True) -> None:
+        app.prompt_delete(path)
+        await _settle(pilot)
+        await pilot.click("#confirm-delete" if confirm else "#cancel-delete")
+        await _settle(pilot, 3)
+
+    async def test_confirm_delete_file(self, root: Path, fake_trash, monkeypatch):
+        calls, _ = fake_trash
+        target = root / "viejo.md"
+        target.write_text("x", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            messages = _capture_notifications(app, monkeypatch)
+            await self._delete(app, pilot, target)
+            assert calls == [target] and not target.exists()
+            assert "Deleted viejo.md" in messages
+
+    async def test_cancel_delete(self, root: Path, fake_trash):
+        calls, _ = fake_trash
+        target = root / "viejo.md"
+        target.write_text("x", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            app.prompt_delete(target)
+            await _settle(pilot)
+            await pilot.press("escape")
+            await _settle(pilot)
+            assert calls == [] and target.exists()
+
+    async def test_cannot_delete_root(self, root: Path, fake_trash, monkeypatch):
+        from vg_notebook.ui.modals import DeleteConfirmModal
+
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            messages = _capture_notifications(app, monkeypatch)
+            app.prompt_delete(root)
+            await _settle(pilot)
+            assert not isinstance(app.screen, DeleteConfirmModal)
+            assert any("root directory" in m for m in messages)
+
+    async def test_delete_directory(self, root: Path, fake_trash):
+        calls, _ = fake_trash
+        folder = root / "viejos"
+        (folder / "sub").mkdir(parents=True)
+        (folder / "sub" / "a.md").write_text("a", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await self._delete(app, pilot, folder)
+            assert calls == [folder] and not folder.exists()
+
+    async def test_no_trash_then_delete_permanently(self, root: Path, fake_trash):
+        from vg_notebook.ui.modals import ConfirmModal
+
+        calls, state = fake_trash
+        state["fail"] = OSError("no trash on this volume")
+        target = root / "datos.md"
+        target.write_text("x", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await self._delete(app, pilot, target)
+            assert isinstance(app.screen, ConfirmModal)
+            assert "no trash on this volume" in app.screen.message
+            await pilot.click("#confirm-yes")
+            await _settle(pilot, 3)
+            assert not target.exists()
+
+    async def test_no_trash_and_reject_permanent_delete(self, root: Path, fake_trash):
+        _, state = fake_trash
+        state["fail"] = OSError("no trash")
+        target = root / "datos.md"
+        target.write_text("x", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            app._open_file_in_tab(target)
+            await _settle(pilot)
+            await self._delete(app, pilot, target)
+            await pilot.click("#confirm-no")
+            await _settle(pilot, 3)
+            assert target.exists()
+            assert _tab_labels(app) == ["datos.md"]
+
+    async def test_symlink_to_directory_keeps_target(self, root: Path, fake_trash):
+        real = root / "proyecto"
+        real.mkdir()
+        (real / "keep.md").write_text("k", encoding="utf-8")
+        link = root / "atajo"
+        link.symlink_to(real)
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            app._open_file_in_tab(link / "keep.md")
+            await _settle(pilot)
+            await self._delete(app, pilot, link)
+            assert not link.is_symlink()
+            assert (real / "keep.md").exists()
+            assert _tab_labels(app) == ["keep.md"]  # its file still exists
+
+    async def test_broken_symlink_can_be_deleted(self, root: Path, fake_trash):
+        broken = root / "roto"
+        broken.symlink_to(root / "no-existe")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await self._delete(app, pilot, broken)
+            assert not broken.is_symlink()
+
+    async def test_delete_open_file_closes_tab(self, root: Path, fake_trash):
+        target = root / "notas.md"
+        target.write_text("n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            app._open_file_in_tab(target)
+            await _settle(pilot)
+            await self._delete(app, pilot, target)
+            assert _tab_labels(app) == []
+
+    async def test_delete_directory_closes_only_its_tabs(self, root: Path, fake_trash):
+        docs = root / "docs"
+        (docs / "sub").mkdir(parents=True)
+        a, b, other = docs / "a.md", docs / "sub" / "b.md", root / "otro.md"
+        for path in (a, b, other):
+            path.write_text(path.name, encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            for path in (a, b, other):
+                app._open_file_in_tab(path)
+                await _settle(pilot)
+            await self._delete(app, pilot, docs)
+            assert _tab_labels(app) == ["otro.md"]
+
+    async def test_recreated_file_opens_in_new_tab(self, root: Path, fake_trash):
+        target = root / "notas.md"
+        target.write_text("viejo", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            app._open_file_in_tab(target)
+            await _settle(pilot)
+            await self._delete(app, pilot, target)
+            target.write_text("nuevo", encoding="utf-8")
+            app._open_file_in_tab(target)
+            await _settle(pilot)
+            assert _tab_labels(app) == ["notas.md"]
+            assert app.query_one(EditorTextArea).text == "nuevo"
+
+    async def test_unsaved_changes_are_named_and_discarded(self, root: Path, fake_trash):
+        from textual.widgets import Static
+
+        from vg_notebook.ui.modals import DeleteConfirmModal, SaveDiscardCancelModal
+
+        calls, _ = fake_trash
+        target = root / "notas.md"
+        target.write_text("n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            app._open_file_in_tab(target)
+            await _settle(pilot)
+            app.query_one(EditorTextArea).insert("x")
+            await pilot.pause()
+            app.prompt_delete(target)
+            await _settle(pilot)
+            assert isinstance(app.screen, DeleteConfirmModal)
+            text = str(app.screen.query_one("#delete-unsaved", Static).render())
+            assert "notas.md" in text
+            await pilot.click("#confirm-delete")
+            await _settle(pilot, 3)
+            assert calls == [target]
+            assert not isinstance(app.screen, SaveDiscardCancelModal)
+            assert _tab_labels(app) == []
+
+    async def test_delete_key_on_sidebar_node_opens_confirmation(self, root: Path, fake_trash):
+        from vg_notebook.ui.modals import DeleteConfirmModal
+        from vg_notebook.ui.widgets import AsciiDirectoryTree
+
+        (root / "solo.md").write_text("s", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            sidebar = app.query_one("#sidebar", AsciiDirectoryTree)
+            sidebar.focus()
+            await _settle(pilot, 4)
+            await pilot.press("down")
+            await pilot.pause()
+            await pilot.press("delete")
+            await _settle(pilot)
+            assert isinstance(app.screen, DeleteConfirmModal)
+            assert app.screen.path.name == "solo.md"
+            await pilot.press("escape")
+            await _settle(pilot)
+            assert (root / "solo.md").exists()

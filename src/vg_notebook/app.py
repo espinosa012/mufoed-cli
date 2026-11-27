@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 import sys
 from pathlib import Path
 
@@ -564,44 +563,66 @@ class VgNotebookApp(App):
         target_path = getattr(node.data, "path", None)
         if target_path is None:
             return
+        self.prompt_delete(Path(target_path))
 
-        target_path = Path(target_path)
+    def prompt_delete(self, target_path: Path) -> None:
+        """Ask to delete ``target_path`` (naming open files with unsaved changes)."""
         if target_path == self._root_dir:
             self.notify("Cannot delete the current root directory", severity="warning")
             return
 
-        if not target_path.exists():
+        if not (target_path.exists() or target_path.is_symlink()):
             self.notify("Path does not exist", severity="warning")
             return
 
+        # Computed before deleting: afterwards a symlink can no longer be told apart.
+        affected = self.tab_manager.open_paths_under(target_path)
+        dirty_names = [
+            path.name
+            for path in affected
+            if getattr(self.tab_manager.editor_for_path(path), "dirty", False)
+        ]
+
         def callback(confirmed: bool) -> None:
-            if not confirmed:
-                return
-            self._delete_path(target_path)
+            if confirmed:
+                self._delete_path(target_path, affected)
 
-        self.push_screen(DeleteConfirmModal(target_path, callback))
+        self.push_screen(DeleteConfirmModal(target_path, callback, dirty_names=dirty_names))
 
-    def _delete_path(self, target_path: Path) -> None:
-        """Delete a file or directory.
+    def _delete_path(self, target_path: Path, affected: list[Path]) -> None:
+        """Move a file or directory to the trash, offering permanent deletion if that fails.
 
         Args:
             target_path: Path to delete
+            affected: Open files that are ``target_path`` or inside it
         """
         try:
-            if target_path.is_dir():
-                shutil.rmtree(target_path)
-            else:
-                target_path.unlink()
+            FileManager.trash(target_path)
         except OSError as error:
-            self.notify(f"Delete failed: {error}", severity="error")
+
+            def on_permanent(confirmed: bool) -> None:
+                if not confirmed:
+                    return
+                try:
+                    FileManager.delete_permanently(target_path)
+                except OSError as delete_error:
+                    self.notify(f"Delete failed: {delete_error}", severity="error")
+                    return
+                self._finish_delete(target_path, affected)
+
+            self.push_screen(
+                ConfirmModal(
+                    f"Cannot move '{target_path.name}' to trash: {error}. Delete permanently?",
+                    on_permanent,
+                )
+            )
             return
+        self._finish_delete(target_path, affected)
 
+    def _finish_delete(self, target_path: Path, affected: list[Path]) -> None:
+        """Close the tabs of what was deleted and refresh the sidebar."""
         self.notify(f"Deleted {target_path.name}")
-
-        # Close the tabs of the deleted file / of the files inside the directory
-        self.tab_manager.close_tabs_under(target_path)
-
-        # Refresh sidebar
+        self.tab_manager.close_tabs(affected)
         self._refresh_sidebar(focus=True)
 
     @property

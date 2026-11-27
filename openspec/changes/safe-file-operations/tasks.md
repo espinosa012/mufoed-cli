@@ -33,11 +33,11 @@
 
 ## 5. Borrado
 
-- [ ] 5.1 Añadir `FileManager.trash` y `FileManager.delete_permanently` según D2. Tests:
+- [x] 5.1 Añadir `FileManager.trash` y `FileManager.delete_permanently` según D2. Tests:
   - `trash` delega en `send2trash.send2trash` (sustituido en el test);
   - `delete_permanently` sobre un fichero, un directorio, un enlace a un directorio (el destino queda intacto) y un enlace roto.
-- [ ] 5.2 Hacer que `DeleteConfirmModal` acepte `dirty_names` y muestre "Unsaved changes in: …". Test del modal con y sin nombres.
-- [ ] 5.3 Reescribir `action_prompt_delete_path`, `_delete_path` y `_finish_delete` según D3, incluida la comprobación `exists() or is_symlink()`. Tests de app, con `FileManager.trash` sustituido, para:
+- [x] 5.2 Hacer que `DeleteConfirmModal` acepte `dirty_names` y muestre "Unsaved changes in: …". Test del modal con y sin nombres.
+- [x] 5.3 Reescribir `action_prompt_delete_path`, `_delete_path` y `_finish_delete` según D3, incluida la comprobación `exists() or is_symlink()`. Tests de app, con `FileManager.trash` sustituido, para:
   - "Confirmar el borrado" y "Borrar un directorio";
   - "Volumen sin papelera" y "Rechazar el borrado definitivo";
   - "Enlace a un directorio";
@@ -72,3 +72,5 @@
 
 - **4.2: bug previo encontrado (B19).** `SaveDiscardCancelModal` y `DeleteConfirmModal` ejecutaban el callback antes de `pop_screen()`. En el flujo de cerrar con cambios, la petición de nombre se montaba sobre el diálogo y se destruía con él, y salir con varios ficheros modificados cerraba el segundo diálogo al instante. Como el escenario "Rechazar la sobrescritura" en el flujo de cerrar lo requería, se invirtió el orden (cerrar y después invocar) en ambos diálogos y en el nuevo `ConfirmModal`. Tests de regresión en `TestOrdenDeLosDialogos`; con el orden antiguo fallan 3 tests.
 - **3.1**: al registrar antes de montar, una segunda apertura llega a `focus_open_file` cuando el pane aún no existe. En ese caso se devuelve sin hacer nada, porque el worker de la primera apertura muestra y enfoca la pestaña.
+- **5.3**: para poder probarlo, `action_prompt_delete_path` se separó en la lectura del cursor del explorador y `prompt_delete(path)`. Los tests llaman a `prompt_delete`, y un test aparte pulsa `Delete` sobre un nodo real del árbol. Las pestañas afectadas se calculan **antes** de borrar, porque después un enlace simbólico ya no se distingue de un fichero.
+- **Red de seguridad**: en `tests/conftest.py`, una fixture `autouse` sustituye `send2trash.send2trash` por una función que falla, de modo que ningún test puede mover ficheros a la papelera real del usuario.

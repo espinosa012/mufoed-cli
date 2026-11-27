@@ -126,8 +126,12 @@ class TabManager:
         Returns:
             The paths whose tabs were closed.
         """
+        return self.close_tabs(self.open_paths_under(target))
+
+    def close_tabs(self, paths: list[Path]) -> list[Path]:
+        """Close (without prompting) the tabs of ``paths`` that are open."""
         tabs = self.app.query_one("#main-tabs", TabbedContent)
-        closed = self.open_paths_under(target)
+        closed = [path for path in paths if path in self._open_files]
         for path in closed:
             pane_id = self._open_files.pop(path)
 
