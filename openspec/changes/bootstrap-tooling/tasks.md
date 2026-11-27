@@ -54,7 +54,7 @@
 
 ## 8. Script de lanzamiento
 
-- [ ] 8.1 Reescribir `vg-notebook.sh` según D10: `set -euo pipefail`, `cd` al directorio del script, comprobar que `uv` existe (si no, mensaje y `exit 1`) y `exec uv run vg-notebook "$@"`. Verificar que `bash vg-notebook.sh sample-files/test.md` abre ese fichero en una terminal real, y que con `PATH` sin `uv` (`env PATH=/usr/bin:/bin bash vg-notebook.sh`) muestra el mensaje y sale con código 1.
+- [x] 8.1 Reescribir `vg-notebook.sh` según D10: `set -euo pipefail`, `cd` al directorio del script, comprobar que `uv` existe (si no, mensaje y `exit 1`) y `exec uv run vg-notebook "$@"`. Verificar que `bash vg-notebook.sh sample-files/test.md` abre ese fichero en una terminal real, y que con `PATH` sin `uv` (`env PATH=/usr/bin:/bin bash vg-notebook.sh`) muestra el mensaje y sale con código 1.
 
 ## 9. Integración continua
 
