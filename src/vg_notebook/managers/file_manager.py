@@ -1,6 +1,7 @@
 """File I/O operations management."""
 
 from __future__ import annotations
+
 import csv
 import io
 from pathlib import Path
@@ -66,7 +67,8 @@ class FileManager:
             with pdfplumber.open(file_path) as pdf:
                 if FileManager._is_pdf_encrypted(pdf):
                     raise RuntimeError(
-                        f"Cannot open PDF '{file_path.name}': file is encrypted or password protected."
+                        f"Cannot open PDF '{file_path.name}': "
+                        "file is encrypted or password protected."
                     )
 
                 sections = []

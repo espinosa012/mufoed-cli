@@ -1,7 +1,8 @@
 """Settings configuration modal."""
 
 from __future__ import annotations
-from typing import Callable
+
+from collections.abc import Callable
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical

@@ -3,11 +3,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from textual.app import App
+from textual.widgets import Button, Static, TabbedContent
 
+from vg_notebook.app import VgNotebookApp
+from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.editors.csv_editor import CsvEditor
-from vg_notebook.editing.keys import KeyEnum
-from vg_notebook.app import VgNotebookApp
 from vg_notebook.ui.modals import (
     DeleteConfirmModal,
     FilenamePromptModal,
@@ -15,9 +17,6 @@ from vg_notebook.ui.modals import (
     SaveDiscardCancelModal,
     SettingsModal,
 )
-from textual.app import App
-from textual.widgets import Button, Static, TabbedContent
-
 
 IDENTIFIER_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_-]*$")
 

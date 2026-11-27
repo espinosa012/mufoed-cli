@@ -2,11 +2,10 @@ from pathlib import Path
 
 import pytest
 from textual.app import App, ComposeResult
-from textual.coordinate import Coordinate
-from rich.text import Text
+from textual.dom import BadIdentifier
 
-from vg_notebook.editor import EditorTextArea
 from vg_notebook.editing.keys import KeyEnum
+from vg_notebook.editor import EditorTextArea
 
 
 class _EditorHarnessApp(App):
@@ -273,7 +272,7 @@ class TestEditorValidIds:
         assert editor.id == "valid-id"
 
     def test_editor_id_with_dot_raises(self):
-        with pytest.raises(Exception):
+        with pytest.raises(BadIdentifier):
             EditorTextArea("text", _id="bad.id")
 
     def test_editor_id_with_hyphens_ok(self):

@@ -46,9 +46,9 @@
 
 ## 7. Tooling de calidad
 
-- [ ] 7.1 Añadir `[tool.ruff]` (`target-version = "py311"`, `line-length = 100`, `src = ["src", "tests"]`) y `[tool.ruff.lint] select = ["E", "F", "W", "I", "UP", "B"]`. Verificar con `uv run ruff check --statistics`, que debe ejecutarse y listar los avisos de partida.
-- [ ] 7.2 Ejecutar `uv run ruff format` sobre `src` y `tests` en un commit aislado. Crear `.git-blame-ignore-revs` con el hash de ese commit. Verificar que `uv run ruff format --check` no reporta nada y que `uv run pytest -q` sigue en verde.
-- [ ] 7.3 Corregir los avisos de `ruff check`, aplicando solo cambios equivalentes (`--fix` para `I`, `UP` y `F401`, y revisión manual del resto). Las excepciones van en línea con `# noqa: <regla>` y referencia al change que las resolverá. Verificar que `uv run ruff check` sale con código 0 y los tests siguen en verde.
+- [x] 7.1 Añadir `[tool.ruff]` (`target-version = "py311"`, `line-length = 100`, `src = ["src", "tests"]`) y `[tool.ruff.lint] select = ["E", "F", "W", "I", "UP", "B"]`. Verificar con `uv run ruff check --statistics`, que debe ejecutarse y listar los avisos de partida.
+- [x] 7.2 Ejecutar `uv run ruff format` sobre `src` y `tests` en un commit aislado. Crear `.git-blame-ignore-revs` con el hash de ese commit. Verificar que `uv run ruff format --check` no reporta nada y que `uv run pytest -q` sigue en verde.
+- [x] 7.3 Corregir los avisos de `ruff check`, aplicando solo cambios equivalentes (`--fix` para `I`, `UP` y `F401`, y revisión manual del resto). Las excepciones van en línea con `# noqa: <regla>` y referencia al change que las resolverá. Verificar que `uv run ruff check` sale con código 0 y los tests siguen en verde.
 - [ ] 7.4 Añadir `[tool.pyright]` (`include = ["src", "tests"]`, `pythonVersion = "3.11"`, `typeCheckingMode = "basic"`) y corregir los errores. Los ligados a `hasattr(self.app, ...)` se suprimen en línea con `# pyright: ignore[<regla>]  # TODO(document-model-and-messages)`. Verificar que `uv run pyright` termina con 0 errores, y anotar al final de este fichero el número de supresiones añadidas.
 - [ ] 7.5 Añadir `.pre-commit-config.yaml` según D9. Verificar con `uv run pre-commit run --all-files`, que debe pasar.
 

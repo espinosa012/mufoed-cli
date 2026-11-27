@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 from textual.app import App, ComposeResult
 from textual.coordinate import Coordinate
-from rich.text import Text
 
-from vg_notebook.editors.csv_editor import CsvEditor, CsvDataFrame, CsvGrid, CsvRawEditor
 from vg_notebook.editing.keys import KeyEnum
+from vg_notebook.editors.csv_editor import CsvDataFrame, CsvEditor, CsvGrid, CsvRawEditor
 
 
 class TestCsvEditorToggle:

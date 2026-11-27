@@ -1,7 +1,8 @@
 """Filename prompt modal for saving new files."""
 
 from __future__ import annotations
-from typing import Callable
+
+from collections.abc import Callable
 
 from textual.app import ComposeResult
 from textual.containers import Container
@@ -9,6 +10,7 @@ from textual.message import Message
 from textual.widgets import Static
 
 from vg_notebook.editing.keys import KeyEnum
+
 from .path_completer import PathCompleterInput
 
 

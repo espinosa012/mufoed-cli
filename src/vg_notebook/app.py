@@ -2,33 +2,33 @@
 
 from __future__ import annotations
 
-import sys
 import shutil
+import sys
 from pathlib import Path
 
-from textual.app import App, ComposeResult
+from rich.text import Text
 from textual import command
+from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.css.query import NoMatches
 from textual.widgets import DirectoryTree, Footer, Header, Static, TabbedContent
-from rich.text import Text
 
+from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.editors.csv_editor import CsvEditor
-from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.managers.config_manager import ConfigManager
 from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
+from vg_notebook.ui.commands import SettingsCommandProvider
 from vg_notebook.ui.modals import (
-    SaveDiscardCancelModal,
-    FilenamePromptModal,
     DeleteConfirmModal,
+    FilenamePromptModal,
     InfoModal,
+    SaveDiscardCancelModal,
     SettingsModal,
 )
 from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane
-from vg_notebook.ui.commands import SettingsCommandProvider
 
 
 class VgNotebookApp(App):

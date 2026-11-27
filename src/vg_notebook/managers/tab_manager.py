@@ -1,11 +1,12 @@
 """Tab management for the main application."""
 
 from __future__ import annotations
+
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from textual.widgets import TabbedContent
 from textual.css.query import NoMatches
+from textual.widgets import TabbedContent
 
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.ui.widgets import EditorTabPane
@@ -114,7 +115,7 @@ class TabManager:
 
         # Check if pane exists
         try:
-            pane = tabs.get_pane(pane_id)
+            tabs.get_pane(pane_id)
         except NoMatches:
             self._open_files.pop(file_path.resolve(), None)
             return False

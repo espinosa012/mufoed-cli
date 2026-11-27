@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import os
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -69,8 +69,8 @@ class PathSuggester(Suggester):
             path = Path(value)
 
             if path.is_absolute():
-                parent = path.parent
-                prefix = path.name
+                # Absolute paths are not completed yet (see modal-screens-refactor).
+                return []
             elif value.startswith("."):
                 return await self._handle_relative_path(value)
             else:

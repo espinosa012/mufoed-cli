@@ -1,8 +1,9 @@
 """Delete confirmation modal."""
 
 from __future__ import annotations
+
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical

@@ -13,7 +13,6 @@ Preferred:
 
 from __future__ import annotations
 
-import warnings
 from pathlib import Path
 
 from rich.style import Style
@@ -57,7 +56,7 @@ def _parse_style_string(style_str: str) -> Style:
 
     Deprecated:
         Use StyleParser.parse() instead:
-        >>> from theme.parser import StyleParser
+        >>> from vg_notebook.theme.parser import StyleParser
         >>> style = StyleParser.parse("bold #ff79c6")
     """
     return StyleParser.parse(style_str)
@@ -77,7 +76,7 @@ def load_theme(theme_path: Path | str | None = None) -> dict[str, Style | list[s
 
     Deprecated:
         Use ThemeLoader instead:
-        >>> from theme.loader import ThemeLoader
+        >>> from vg_notebook.theme.loader import ThemeLoader
         >>> loader = ThemeLoader(theme_path)
         >>> styles = loader.load()
     """

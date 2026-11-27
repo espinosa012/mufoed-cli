@@ -7,17 +7,17 @@ import io
 import re
 from pathlib import Path
 
+import pandas as pd
+import pyperclip
 from pyperclip import PyperclipException
 from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
 from textual.binding import Binding
-from textual.coordinate import Coordinate
 from textual.containers import Container
+from textual.coordinate import Coordinate
 from textual.widgets import DataTable, TextArea
 
-import pandas as pd
-import pyperclip
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.theme.theme_manager import load_csv_theme
 
@@ -486,10 +486,8 @@ class CsvGrid(DataTable):
         row, col = self.cursor_coordinate
         if row == -1:
             value = self._data_frame.get_header_value(col)
-            original = value
         else:
             value = self._cell_plain(row, col)
-            original = value
         try:
             pyperclip.copy(value)
         except PyperclipException:
@@ -640,7 +638,7 @@ class CsvGrid(DataTable):
         if self._resizing_col is not None:
             return
         boundaries = self._column_boundaries()
-        for left, right, col_idx in boundaries:
+        for _left, right, col_idx in boundaries:
             if right - 2 <= event.x <= right + 1:
                 self._resizing_col = col_idx
                 self._resize_start_x = event.x

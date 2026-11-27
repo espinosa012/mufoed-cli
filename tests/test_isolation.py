@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from conftest import REPO_ROOT
-
 from vg_notebook.app import VgNotebookApp
 from vg_notebook.ui.modals import SettingsModal
 

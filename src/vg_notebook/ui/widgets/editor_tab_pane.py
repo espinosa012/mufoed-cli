@@ -1,6 +1,7 @@
 """Type-safe wrappers for Textual widgets with custom attributes."""
 
 from __future__ import annotations
+
 from typing import TYPE_CHECKING
 
 from textual.widgets import TabPane
