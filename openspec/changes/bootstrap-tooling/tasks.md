@@ -58,7 +58,7 @@
 
 ## 9. Integración continua
 
-- [ ] 9.1 Crear `.github/workflows/ci.yml` según D8: matriz con Python 3.11, 3.12 y 3.13; pasos `uv sync --locked`, `ruff check`, `ruff format --check`, `pyright` y `pytest`. Verificar la sintaxis con el hook `check-yaml` y ejecutar en local la misma secuencia de comandos con `uv run --python 3.13` (además de 3.11), que debe pasar. La ejecución real en GitHub queda pendiente del push que autorice el usuario.
+- [x] 9.1 Crear `.github/workflows/ci.yml` según D8: matriz con Python 3.11, 3.12 y 3.13; pasos `uv sync --locked`, `ruff check`, `ruff format --check`, `pyright` y `pytest`. Verificar la sintaxis con el hook `check-yaml` y ejecutar en local la misma secuencia de comandos con `uv run --python 3.13` (además de 3.11), que debe pasar. La ejecución real en GitHub queda pendiente del push que autorice el usuario.
 
 ## 10. Documentación
 
