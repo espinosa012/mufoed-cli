@@ -47,14 +47,16 @@
 
   Verificar que "Cancelar el borrado" e "Intentar borrar la raíz" siguen cubiertos.
 
+- [x] 5.4 (Añadida durante 7.2, decidida por el usuario.) Arreglar B3: el flujo de cerrar o salir con cambios (`_handle_dirty_result` y `_handle_dirty_save`) debe cerrar la pestaña del editor preguntado, no la activa. Usar un `TabManager.remove_tab_for_editor(editor)` nuevo. Tests de regresión con 3 ficheros y el último activo: "No" en cada pregunta pregunta por los tres y sale; "Yes" en cada pregunta guarda los tres (escenario "Varios ficheros modificados"). Verificar con `uv run pytest -q`.
+
 ## 6. Documentación
 
 - [x] 6.1 Actualizar el README (borrado a la papelera con alternativa de borrado definitivo; confirmación al sobrescribir) y `AGENTS.md` (`atomic_write_text` como único punto de escritura; `TabManager` como registro síncrono; `close_tabs_under`; los tests deben sustituir `FileManager.trash`). Marcar C6, C7, C8, B1 y B2 como resueltos en `notes/analisis-2026-11-27.md`. Verificar con `grep` que no quedan referencias a `remove_file_from_tracking`, `close_tab_by_file_path` ni a `shutil.rmtree` fuera de `delete_permanently`.
 
 ## 7. Verificación final
 
-- [ ] 7.1 En un clon limpio de la rama, ejecutar `uv sync --locked && uv run ruff check && uv run ruff format --check && uv run pyright && uv run pytest -q` y `uv run pre-commit run --all-files`. Todo debe pasar.
-- [ ] 7.2 Recorrido guionizado contra la app real (harness `run_test()`) de todos los escenarios de las specs delta y de los escenarios base de `file-explorer` y `tab-management`, en un directorio temporal y con `FileManager.trash` sustituido.
+- [x] 7.1 En un clon limpio de la rama, ejecutar `uv sync --locked && uv run ruff check && uv run ruff format --check && uv run pyright && uv run pytest -q` y `uv run pre-commit run --all-files`. Todo debe pasar.
+- [x] 7.2 Recorrido guionizado contra la app real (harness `run_test()`) de todos los escenarios de las specs delta y de los escenarios base de `file-explorer` y `tab-management`, en un directorio temporal y con `FileManager.trash` sustituido.
 - [ ] 7.3 Comprobación manual de la papelera real: lanzar la app sobre un directorio temporal con un fichero desechable, borrarlo con `Delete` → "Yes" y comprobar que aparece en la papelera del sistema. Anotar el resultado.
 - [ ] 7.4 Ejecutar `openspec validate safe-file-operations --strict` y `openspec validate --specs --strict`. Ambos deben pasar.
 
@@ -74,3 +76,17 @@
 - **3.1**: al registrar antes de montar, una segunda apertura llega a `focus_open_file` cuando el pane aún no existe. En ese caso se devuelve sin hacer nada, porque el worker de la primera apertura muestra y enfoca la pestaña.
 - **5.3**: para poder probarlo, `action_prompt_delete_path` se separó en la lectura del cursor del explorador y `prompt_delete(path)`. Los tests llaman a `prompt_delete`, y un test aparte pulsa `Delete` sobre un nodo real del árbol. Las pestañas afectadas se calculan **antes** de borrar, porque después un enlace simbólico ya no se distingue de un fichero.
 - **Red de seguridad**: en `tests/conftest.py`, una fixture `autouse` sustituye `send2trash.send2trash` por una función que falla, de modo que ningún test puede mover ficheros a la papelera real del usuario.
+- **7.1**: en un clon limpio pasan ruff, el formato, pyright (0 errores), pytest y los 9 hooks de pre-commit.
+- **7.2: el recorrido guionizado destapó dos fallos que los tests no cubrían.**
+  1. **Cierre concurrente de pestañas**: borrar un directorio con varias pestañas abiertas, siendo la activa una de ellas, lanzaba un worker por pane, y Textual fallaba con `ValueError: No Tab with id …`, lo que cerraba la app. Ahora `close_tabs` elimina los panes de uno en uno en un único worker. Test de regresión: `test_delete_directory_with_active_tab_inside`.
+  2. **B3 (previo, con pérdida de datos)**: al salir con varios ficheros modificados, cada respuesta cerraba la pestaña *activa* en lugar de la del fichero preguntado, de modo que un fichero nunca se preguntaba y sus cambios se perdían. Incumplía la spec base "Salir con cambios sin guardar". Con el visto bueno del usuario se arregló aquí (tarea 5.4, requisito MODIFIED con el escenario "Varios ficheros modificados"). Tests de regresión en `TestSalirConVariosFicheros`; con el código anterior fallan los dos.
+
+  Resultado final: **21/21**. Cubre:
+  - guardar como, sobrescribir (sí, no y Esc) y destino abierto en otra pestaña;
+  - doble apertura rápida;
+  - fallo de escritura atómica;
+  - borrar un fichero modificado, un directorio, sin papelera (sí y no), un enlace simbólico y la raíz;
+  - recrear un fichero borrado;
+  - permisos;
+  - salir con 3 ficheros modificados;
+  - que no queden temporales.

@@ -46,6 +46,25 @@ Al guardar una pestaña sin ruta, el sistema SHALL pedir un nombre de fichero, r
 - **WHEN** `ideas.md` está abierto en otra pestaña y el usuario guarda `untitled-1` como `ideas`
 - **THEN** se muestra un aviso, `ideas.md` no cambia y `untitled-1` sigue sin título
 
+### Requirement: Salir con cambios sin guardar
+`Ctrl+Q` SHALL cerrar la aplicación de inmediato si no hay cambios sin guardar. Si los hay, SHALL preguntar por cada fichero modificado con las mismas opciones que al cerrar, y SHALL salir cuando no quede ninguno. Cada respuesta MUST aplicarse a la pestaña del fichero preguntado y a ninguna otra.
+
+#### Scenario: Salir sin cambios
+- **WHEN** ninguna pestaña tiene cambios y el usuario pulsa `Ctrl+Q`
+- **THEN** la aplicación termina
+
+#### Scenario: Salir descartando
+- **WHEN** solo `a.md*` tiene cambios, el usuario pulsa `Ctrl+Q` y elige "No"
+- **THEN** la aplicación termina sin modificar `a.md` en disco
+
+#### Scenario: Cancelar la salida
+- **WHEN** hay cambios, el usuario pulsa `Ctrl+Q` y luego `Esc`
+- **THEN** la aplicación sigue abierta con los cambios intactos
+
+#### Scenario: Varios ficheros modificados
+- **WHEN** `a.md*`, `b.md*` y `c.md*` tienen cambios, `c.md` es la pestaña activa, el usuario pulsa `Ctrl+Q` y elige "Yes" en cada pregunta
+- **THEN** se pregunta exactamente una vez por cada uno de los tres ficheros, los tres se guardan y la aplicación termina
+
 ## ADDED Requirements
 
 ### Requirement: Escritura atómica al guardar

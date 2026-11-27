@@ -132,16 +132,20 @@ class TabManager:
         """Close (without prompting) the tabs of ``paths`` that are open."""
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         closed = [path for path in paths if path in self._open_files]
-        for path in closed:
-            pane_id = self._open_files.pop(path)
+        pane_ids = [self._open_files.pop(path) for path in closed]
+        if not pane_ids:
+            return closed
 
-            async def _remove(pane_id: str = pane_id) -> None:
+        async def _remove_all() -> None:
+            # One at a time: removing several panes concurrently (the active one
+            # among them) makes TabbedContent activate a tab that is going away.
+            for pane_id in pane_ids:
                 try:
                     await tabs.remove_pane(pane_id)
                 except NoMatches:
                     pass
 
-            self.app.run_worker(_remove())
+        self.app.run_worker(_remove_all())
         return closed
 
     def focus_open_file(self, file_path: Path) -> bool:
@@ -221,6 +225,29 @@ class TabManager:
                     self.app.query_one("#sidebar", AsciiDirectoryTree).focus()
 
             self.app.run_worker(_remove())
+
+    def remove_tab_for_editor(self, editor) -> None:
+        """Remove the tab that contains ``editor`` (not necessarily the active one)."""
+        pane = self.find_pane_for_editor(editor)
+        if pane is None or pane.id is None:
+            return
+        pane_id = pane.id
+        for path, tracked_id in list(self._open_files.items()):
+            if tracked_id == pane_id:
+                del self._open_files[path]
+        tabs = self.app.query_one("#main-tabs", TabbedContent)
+
+        async def _remove() -> None:
+            try:
+                await tabs.remove_pane(pane_id)
+            except NoMatches:
+                return
+            if not [p for p in tabs.query(EditorTabPane) if p.id]:
+                from vg_notebook.ui.widgets import AsciiDirectoryTree
+
+                self.app.query_one("#sidebar", AsciiDirectoryTree).focus()
+
+        self.app.run_worker(_remove())
 
     def update_tab_label(self, editor) -> None:
         """Update a tab's label based on editor state.

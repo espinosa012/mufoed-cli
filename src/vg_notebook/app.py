@@ -533,7 +533,8 @@ class VgNotebookApp(App):
             self._handle_dirty_save(editor, context)
         elif result == "discard":
             editor.dirty = False
-            self.tab_manager.remove_current_tab()
+            # The asked-about editor, which is not necessarily the active tab (B3).
+            self.tab_manager.remove_tab_for_editor(editor)
             if context == "quit":
                 self.action_quit()
 
@@ -543,7 +544,7 @@ class VgNotebookApp(App):
         def after_save(success: bool) -> None:
             if not success:
                 return
-            self.tab_manager.remove_current_tab()
+            self.tab_manager.remove_tab_for_editor(editor)
             if context == "quit":
                 self.action_quit()
 

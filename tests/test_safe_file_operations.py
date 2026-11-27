@@ -594,3 +594,66 @@ class TestBorradoEnLaApp:
             await pilot.press("escape")
             await _settle(pilot)
             assert (root / "solo.md").exists()
+
+    async def test_delete_directory_with_active_tab_inside(self, root: Path, fake_trash):
+        """Regression: closing several tabs at once, the active one among them."""
+        docs = root / "docs"
+        docs.mkdir()
+        other, a, b = root / "otro.md", docs / "a.md", docs / "b.md"
+        for path in (other, a, b):
+            path.write_text(path.name, encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            for path in (other, a, b):  # b.md ends up active
+                app._open_file_in_tab(path)
+                await _settle(pilot)
+            await self._delete(app, pilot, docs)
+            await _settle(pilot, 3)
+            assert app.is_running
+            assert _tab_labels(app) == ["otro.md"]
+
+
+class TestSalirConVariosFicheros:
+    """B3: each answer applies to the asked-about file, not to the active tab."""
+
+    async def _quit_answering(self, root: Path, answer: str) -> tuple[list[str], VgNotebookApp]:
+        from vg_notebook.ui.modals import SaveDiscardCancelModal
+
+        paths = [root / name for name in ("a.md", "b.md", "c.md")]
+        for path in paths:
+            path.write_text(path.name, encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        asked: list[str] = []
+        async with app.run_test() as pilot:
+            for path in paths:  # c.md ends up active
+                app._open_file_in_tab(path)
+                await _settle(pilot)
+                app.tab_manager.get_current_content().insert("x")
+                await pilot.pause()
+            app.action_quit()
+            await _settle(pilot)
+            while isinstance(app.screen, SaveDiscardCancelModal) and len(asked) < 5:
+                asked.append(app.screen.filename)
+                await pilot.click(f"#{answer}")
+                await _settle(pilot, 4)
+        return asked, app
+
+    async def test_discard_asks_for_every_file(self, root: Path):
+        asked, app = await self._quit_answering(root, "discard")
+        assert sorted(asked) == ["a.md", "b.md", "c.md"]
+        assert not app.is_running
+        assert [(root / n).read_text(encoding="utf-8") for n in ("a.md", "b.md", "c.md")] == [
+            "a.md",
+            "b.md",
+            "c.md",
+        ]
+
+    async def test_save_saves_every_file(self, root: Path):
+        asked, app = await self._quit_answering(root, "save")
+        assert sorted(asked) == ["a.md", "b.md", "c.md"]
+        assert not app.is_running
+        assert [(root / n).read_text(encoding="utf-8") for n in ("a.md", "b.md", "c.md")] == [
+            "xa.md",
+            "xb.md",
+            "xc.md",
+        ]
