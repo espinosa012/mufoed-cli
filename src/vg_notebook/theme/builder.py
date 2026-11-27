@@ -14,13 +14,13 @@ from .parser import StyleParser
 
 def build_text_area_theme(theme_path: Path | str | None = None) -> TextAreaTheme:
     """Build a TextAreaTheme from a theme file.
-    
+
     Args:
         theme_path: Path to theme JSON file, or None for default
-        
+
     Returns:
         Configured TextAreaTheme for vg-notebook
-        
+
     Example:
         >>> theme = build_text_area_theme()
         >>> theme.name
@@ -28,14 +28,10 @@ def build_text_area_theme(theme_path: Path | str | None = None) -> TextAreaTheme
     """
     loader = ThemeLoader(theme_path)
     all_styles = loader.load()
-    
+
     # Extract only Style objects (not lists) for syntax highlighting
-    syntax_styles = {
-        key: value
-        for key, value in all_styles.items()
-        if isinstance(value, Style)
-    }
-    
+    syntax_styles = {key: value for key, value in all_styles.items() if isinstance(value, Style)}
+
     return TextAreaTheme(
         name="vg_notebook",
         base_style=Style(
@@ -66,16 +62,16 @@ def build_text_area_theme(theme_path: Path | str | None = None) -> TextAreaTheme
 
 def load_csv_theme(theme_path: Path | str | None = None) -> dict[str, Style | list[str]]:
     """Load CSV-specific theme configuration.
-    
+
     Args:
         theme_path: Path to theme JSON file, or None for default
-        
+
     Returns:
         Dictionary with CSV theme components:
         - column_colors: List of color strings
         - header_active: Style for active column header
         - cursor_row: Style for cursor row highlight
-        
+
     Example:
         >>> csv_theme = load_csv_theme()
         >>> csv_theme["column_colors"]
@@ -83,22 +79,22 @@ def load_csv_theme(theme_path: Path | str | None = None) -> dict[str, Style | li
     """
     loader = ThemeLoader(theme_path)
     all_styles = loader.load()
-    
+
     # Extract column colors with validation
     column_colors = all_styles.get("column_colors", DEFAULT_THEME["csv"]["column_colors"])
     if not isinstance(column_colors, list) or not all(isinstance(c, str) for c in column_colors):
         column_colors = DEFAULT_THEME["csv"]["column_colors"]
-    
+
     # Extract header_active style
     header_active = all_styles.get("header_active")
     if not isinstance(header_active, Style):
         header_active = StyleParser.parse(DEFAULT_THEME["csv"]["header_active"])
-    
+
     # Extract cursor_row style
     cursor_row = all_styles.get("cursor_row")
     if not isinstance(cursor_row, Style):
         cursor_row = StyleParser.parse(DEFAULT_THEME["csv"]["cursor_row"])
-    
+
     return {
         "column_colors": column_colors,
         "header_active": header_active,

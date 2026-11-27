@@ -10,7 +10,7 @@ class ConfigManager:
 
     def __init__(self, config_path: Path | None = None):
         """Initialize the config manager.
-        
+
         Args:
             config_path: Path to config file (defaults to config.json in current dir)
         """
@@ -25,7 +25,7 @@ class ConfigManager:
     @csv_delimiter.setter
     def csv_delimiter(self, value: str) -> None:
         """Set the CSV delimiter and save config.
-        
+
         Args:
             value: New delimiter character
         """
@@ -73,7 +73,8 @@ class ConfigManager:
             stored_widths = csv_section.get("column_widths")
             if isinstance(stored_widths, dict):
                 result["csv"]["column_widths"] = {
-                    k: v for k, v in stored_widths.items()
+                    k: v
+                    for k, v in stored_widths.items()
                     if isinstance(v, list) and all(isinstance(w, int) for w in v)
                 }
         stored_sidebar = raw.get("sidebar_width")
@@ -83,15 +84,12 @@ class ConfigManager:
 
     def _save_config(self) -> bool:
         """Save configuration to disk.
-        
+
         Returns:
             True if successful, False otherwise
         """
         try:
-            self._config_path.write_text(
-                json.dumps(self._config, indent=2), 
-                encoding="utf-8"
-            )
+            self._config_path.write_text(json.dumps(self._config, indent=2), encoding="utf-8")
             return True
         except OSError:
             return False

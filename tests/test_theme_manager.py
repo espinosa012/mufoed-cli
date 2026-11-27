@@ -93,7 +93,9 @@ class TestLoadTheme:
         theme_file = tmp_path / "theme.json"
         theme_file.write_text(json.dumps(theme_data))
 
-        monkeypatch.setattr("vg_notebook.theme.loader.ThemeLoader._default_theme_path", lambda self=None: theme_file)
+        monkeypatch.setattr(
+            "vg_notebook.theme.loader.ThemeLoader._default_theme_path", lambda self=None: theme_file
+        )
 
         styles = load_theme(None)
         assert styles["json.label"].bold is True
@@ -171,14 +173,32 @@ class TestLoadTheme:
     def test_tree_sitter_token_names(self):
         styles = load_theme(None)
         ts_tokens = [
-            "heading1", "heading2", "heading3", "heading4", "heading5", "heading6",
-            "heading1.marker", "heading2.marker", "heading3.marker",
-            "heading4.marker", "heading5.marker", "heading6.marker",
-            "bold", "italic", "strikethrough",
-            "inline_code", "text.literal", "link.uri", "link.label",
-            "list.marker", "punctuation.special", "punctuation.delimiter",
-            "info_string", "string.escape",
-            "json.label", "json.null",
+            "heading1",
+            "heading2",
+            "heading3",
+            "heading4",
+            "heading5",
+            "heading6",
+            "heading1.marker",
+            "heading2.marker",
+            "heading3.marker",
+            "heading4.marker",
+            "heading5.marker",
+            "heading6.marker",
+            "bold",
+            "italic",
+            "strikethrough",
+            "inline_code",
+            "text.literal",
+            "link.uri",
+            "link.label",
+            "list.marker",
+            "punctuation.special",
+            "punctuation.delimiter",
+            "info_string",
+            "string.escape",
+            "json.label",
+            "json.null",
             "env.key",
         ]
         for token in ts_tokens:

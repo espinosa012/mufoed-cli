@@ -401,7 +401,7 @@ class TestJsonEditingAssist:
         assert editor._should_insert_json_comma_on_enter(line, len(line)) is False
 
     def test_json_comma_on_enter_not_added_for_brace(self):
-        editor = EditorTextArea('{', language="json")
+        editor = EditorTextArea("{", language="json")
         line = "  {"
         assert editor._should_insert_json_comma_on_enter(line, len(line)) is False
 
@@ -438,17 +438,23 @@ class TestJsonEditingAssist:
     def test_manual_json_closing_quote_needs_colon(self):
         editor = EditorTextArea("", language="json")
         line = '  "name'
-        assert editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), '"') is True
+        assert (
+            editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), '"') is True
+        )
 
     def test_manual_json_closing_quote_no_colon_for_value(self):
         editor = EditorTextArea("", language="json")
         line = '  "name": "john'
-        assert editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), '"') is False
+        assert (
+            editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), '"') is False
+        )
 
     def test_manual_json_closing_single_quote_needs_colon(self):
         editor = EditorTextArea("", language="json")
         line = "  'name"
-        assert editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), "'") is True
+        assert (
+            editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), "'") is True
+        )
 
     def test_json_prefix_allows_key_after_open_brace(self):
         editor = EditorTextArea("", language="json")

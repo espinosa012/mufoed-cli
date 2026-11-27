@@ -77,23 +77,43 @@ class VgNotebookApp(App):
         Binding(KeyEnum.CTRL_Q, "quit", "Quit", show=True, key_display="Ctrl+Q"),
         Binding(KeyEnum.CTRL_S, "save_file", "Save", show=True, key_display="Ctrl+S"),
         Binding(KeyEnum.CTRL_W, "close_tab", "Close Tab", show=True, key_display="Ctrl+W"),
-        Binding(KeyEnum.CTRL_B, "toggle_sidebar", "Toggle Sidebar", show=True, key_display="Ctrl+B"),
+        Binding(
+            KeyEnum.CTRL_B, "toggle_sidebar", "Toggle Sidebar", show=True, key_display="Ctrl+B"
+        ),
         Binding(KeyEnum.CTRL_N, "new_file", "New File", show=True, key_display="Ctrl+N"),
         Binding(KeyEnum.ALT_TAB, "toggle_focus", "Toggle Focus", show=True, key_display="Alt+Tab"),
-        Binding(KeyEnum.CTRL_P, "open_command_palette", "Command Palette", show=False, priority=True),
+        Binding(
+            KeyEnum.CTRL_P, "open_command_palette", "Command Palette", show=False, priority=True
+        ),
         Binding(KeyEnum.CTRL_A, "select_all", "Select All", show=True, key_display="Ctrl+A"),
         Binding(KeyEnum.CTRL_Z, "undo", "Undo", show=True, key_display="Ctrl+Z"),
         Binding(KeyEnum.CTRL_Y, "redo", "Redo", show=True, key_display="Ctrl+Y"),
-        Binding(KeyEnum.CTRL_COMMA, "toggle_csv_view", "Toggle CSV View", show=True, key_display="Ctrl+,"),
-        Binding(KeyEnum.CTRL_PAGEDOWN, "next_tab", "Next Tab", show=True, key_display="Ctrl+PgDown"),
-        Binding(KeyEnum.CTRL_PAGEUP, "previous_tab", "Prev Tab", show=True, key_display="Ctrl+PgUp"),
+        Binding(
+            KeyEnum.CTRL_COMMA,
+            "toggle_csv_view",
+            "Toggle CSV View",
+            show=True,
+            key_display="Ctrl+,",
+        ),
+        Binding(
+            KeyEnum.CTRL_PAGEDOWN, "next_tab", "Next Tab", show=True, key_display="Ctrl+PgDown"
+        ),
+        Binding(
+            KeyEnum.CTRL_PAGEUP, "previous_tab", "Prev Tab", show=True, key_display="Ctrl+PgUp"
+        ),
     ]
-    
+
     # Add tab selection bindings (Ctrl+1 through Ctrl+9)
     CTRL_NUMS = [
-        KeyEnum.CTRL_1, KeyEnum.CTRL_2, KeyEnum.CTRL_3,
-        KeyEnum.CTRL_4, KeyEnum.CTRL_5, KeyEnum.CTRL_6,
-        KeyEnum.CTRL_7, KeyEnum.CTRL_8, KeyEnum.CTRL_9,
+        KeyEnum.CTRL_1,
+        KeyEnum.CTRL_2,
+        KeyEnum.CTRL_3,
+        KeyEnum.CTRL_4,
+        KeyEnum.CTRL_5,
+        KeyEnum.CTRL_6,
+        KeyEnum.CTRL_7,
+        KeyEnum.CTRL_8,
+        KeyEnum.CTRL_9,
     ]
     for i in range(1, 10):
         BINDINGS.append(
@@ -105,22 +125,22 @@ class VgNotebookApp(App):
                 priority=True,
             )
         )
-    
+
     COMMANDS = [SettingsCommandProvider]
 
     def __init__(self, **kwargs):
         start_path = kwargs.pop("start_path", None)
         super().__init__(**kwargs)
-        
+
         # Initialize managers
         self.config_manager = ConfigManager()
         self.tab_manager = TabManager(self)
-        
+
         # UI state
         self._sidebar_visible = True
         self._root_dir = Path.cwd()
         self._startup_file: Path | None = None
-        
+
         # Handle start path
         if start_path is not None:
             resolved = Path(start_path).expanduser().resolve()
@@ -151,6 +171,7 @@ class VgNotebookApp(App):
 
     def action_open_settings(self) -> None:
         """Open the settings modal."""
+
         def callback(raw: str) -> None:
             delimiter = raw.strip()
             if len(delimiter) != 1:
@@ -204,12 +225,12 @@ class VgNotebookApp(App):
 
     def _open_file_in_tab(self, file_path: Path) -> None:
         """Open a file in a new or existing tab.
-        
+
         Args:
             file_path: Path to the file to open
         """
         file_path = file_path.resolve()
-        
+
         # If already open, just focus it
         if self.tab_manager.is_file_open(file_path):
             if self.tab_manager.focus_open_file(file_path):
@@ -220,7 +241,7 @@ class VgNotebookApp(App):
         ext = file_path.suffix.lower()
         lang = None
         read_only = False
-        
+
         try:
             if ext == ".pdf":
                 text = FileManager.extract_pdf_text(file_path)
@@ -242,7 +263,7 @@ class VgNotebookApp(App):
 
         # Add to tabs
         self.tab_manager.add_tab(editor, file_path.name, file_path)
-        
+
         # Update status
         if isinstance(editor, CsvEditor):
             self._update_csv_editor_status(editor)
@@ -254,7 +275,7 @@ class VgNotebookApp(App):
         content = self.tab_manager.get_current_content()
         if content is None:
             return
-        
+
         # Handle CsvEditor
         if isinstance(content, CsvEditor):
             if content.file_path is None:
@@ -273,27 +294,27 @@ class VgNotebookApp(App):
 
     def _save_content(self, content, file_path: Path) -> bool:
         """Save content to disk.
-        
+
         Args:
             content: Editor or CSV viewer
             file_path: Path to save to
-            
+
         Returns:
             True if successful, False otherwise
         """
         try:
             # Check if file exists before saving (for sidebar refresh logic)
             was_new_file = not file_path.exists()
-            
+
             if isinstance(content, CsvEditor):
                 FileManager.save_csv_editor(content, file_path)
             else:
                 FileManager.save_editor(content, file_path)
-            
+
             # Refresh sidebar if we saved a file under the root directory
             if was_new_file and file_path.is_relative_to(self._root_dir):
                 self._refresh_sidebar()
-            
+
             self.notify(f"Saved {file_path.name}")
             return True
         except OSError as e:
@@ -326,10 +347,10 @@ class VgNotebookApp(App):
 
     def _resolve_new_file_path(self, raw_name: str) -> Path | None:
         """Resolve a raw filename to a full path.
-        
+
         Args:
             raw_name: Raw filename from user
-            
+
         Returns:
             Resolved Path or None if invalid
         """
@@ -385,7 +406,7 @@ class VgNotebookApp(App):
 
     def update_tab_label(self, editor) -> None:
         """Update a tab's label (called by editors when dirty state changes).
-        
+
         Args:
             editor: The editor whose tab should be updated
         """
@@ -397,7 +418,7 @@ class VgNotebookApp(App):
 
     def action_toggle_csv_view(self) -> None:
         """Toggle between CSV grid view and raw text view.
-        
+
         For CsvEditor, this is handled internally via Ctrl+, binding.
         """
         pane = self.tab_manager.get_current_tab_pane()
@@ -460,16 +481,18 @@ class VgNotebookApp(App):
 
     def _show_dirty_modal(self, editor, context: str) -> None:
         """Show modal for handling unsaved changes.
-        
+
         Args:
             editor: Editor with unsaved changes
             context: Either "close" or "quit"
         """
         fname = editor.file_path.name if editor.file_path else "untitled"
-        self.push_screen(SaveDiscardCancelModal(
-            fname,
-            lambda result: self._handle_dirty_result(editor, result, context),
-        ))
+        self.push_screen(
+            SaveDiscardCancelModal(
+                fname,
+                lambda result: self._handle_dirty_result(editor, result, context),
+            )
+        )
 
     def _handle_dirty_result(self, editor, result: str, context: str) -> None:
         """Handle the result of the save/discard/cancel modal."""
@@ -483,6 +506,7 @@ class VgNotebookApp(App):
 
     def _handle_dirty_save(self, editor, context: str) -> None:
         """Save the editor and continue with the original action."""
+
         def after_save(success: bool) -> None:
             if not success:
                 return
@@ -525,12 +549,12 @@ class VgNotebookApp(App):
 
     def _delete_path(self, target_path: Path) -> None:
         """Delete a file or directory.
-        
+
         Args:
             target_path: Path to delete
         """
         is_file = target_path.is_file()
-        
+
         try:
             if target_path.is_dir():
                 shutil.rmtree(target_path)
@@ -541,12 +565,12 @@ class VgNotebookApp(App):
             return
 
         self.notify(f"Deleted {target_path.name}")
-        
+
         # Remove from open files tracking and close tab if open
         self.tab_manager.remove_file_from_tracking(target_path)
         if is_file:
             self.tab_manager.close_tab_by_file_path(target_path)
-        
+
         # Refresh sidebar
         self._refresh_sidebar(focus=True)
 
@@ -556,22 +580,24 @@ class VgNotebookApp(App):
 
     def _refresh_sidebar(self, focus: bool = False) -> None:
         """Refresh the directory tree.
-        
+
         Args:
             focus: If True, focus the sidebar after reload.
         """
         sidebar = self._sidebar
+
         async def _reload_tree() -> None:
             await sidebar.reload()
             if focus:
                 sidebar.focus()
+
         self.run_worker(_reload_tree())
 
     # ==================== Status Bar ====================
 
     def _update_status_for_content(self, content) -> None:
         """Update status bar based on content type.
-        
+
         Args:
             content: Current editor or viewer
         """
@@ -582,7 +608,7 @@ class VgNotebookApp(App):
 
     def _update_csv_editor_status(self, editor) -> None:
         """Update status bar for CsvEditor.
-        
+
         Args:
             editor: The CsvEditor
         """
@@ -590,12 +616,12 @@ class VgNotebookApp(App):
             status = self.query_one("#status-bar", Static)
         except NoMatches:
             return
-        
+
         data = editor.data
         if not data:
             status.update("Rows: 0 | Row: 0")
             return
-        
+
         row_count = len(data)
         row = editor._grid.cursor_row if editor._current_view == "grid" and editor._grid else 0
         display_row = max(row + 1, 1)
@@ -622,23 +648,24 @@ class VgNotebookApp(App):
 
     def _apply_csv_delimiter(self, delimiter: str) -> None:
         """Apply a new CSV delimiter to all open CSV files.
-        
+
         Args:
             delimiter: New delimiter character
         """
         self.config_manager.csv_delimiter = delimiter
-        
+
         tabs = self.query_one("#main-tabs", TabbedContent)
         for pane in tabs.query(EditorTabPane):
             if isinstance(pane.editor, CsvEditor):
                 pane.editor.delimiter = delimiter
-        
+
         self._update_status_for_content(self.tab_manager.get_current_content())
 
 
 def _make_tab_select_action(n: int):
     def _action(self) -> None:
         self.tab_manager.select_tab_by_index(n - 1)
+
     return _action
 
 

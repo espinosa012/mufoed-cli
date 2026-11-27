@@ -30,14 +30,19 @@ class TestBindings:
 
     def test_primary_bindings_use_ctrl(self):
         primary_actions = {
-            "quit", "save_file", "close_tab",
-            "toggle_sidebar", "new_file", "select_all", "undo", "redo",
+            "quit",
+            "save_file",
+            "close_tab",
+            "toggle_sidebar",
+            "new_file",
+            "select_all",
+            "undo",
+            "redo",
         }
         for binding in VgNotebookApp.BINDINGS:
             if binding.action in primary_actions:
                 assert binding.key.startswith("ctrl+"), (
-                    f"Binding for {binding.action} should use ctrl+ prefix, "
-                    f"got {binding.key}"
+                    f"Binding for {binding.action} should use ctrl+ prefix, got {binding.key}"
                 )
 
     def test_tab_number_bindings_use_ctrl(self):
@@ -47,18 +52,12 @@ class TestBindings:
                 assert binding.key.startswith("ctrl+")
 
     def test_toggle_focus_binding(self):
-        focus_bindings = [
-            b for b in VgNotebookApp.BINDINGS
-            if b.action == "toggle_focus"
-        ]
+        focus_bindings = [b for b in VgNotebookApp.BINDINGS if b.action == "toggle_focus"]
         assert len(focus_bindings) == 1
         assert focus_bindings[0].key == KeyEnum.ALT_TAB
 
     def test_new_file_binding(self):
-        new_file_bindings = [
-            b for b in VgNotebookApp.BINDINGS
-            if b.action == "new_file"
-        ]
+        new_file_bindings = [b for b in VgNotebookApp.BINDINGS if b.action == "new_file"]
         assert len(new_file_bindings) == 1
         assert new_file_bindings[0].key == KeyEnum.CTRL_N
 
@@ -67,31 +66,49 @@ class TestBindings:
 
 
 class TestTabIDSanitization:
-    @pytest.mark.parametrize("filename", [
-        "main.py", "README.md", "config.toml",
-        "file.with.dots.json", "simple", "my-script.sh",
-        "data.yaml", "style.css", "app.js",
-    ])
+    @pytest.mark.parametrize(
+        "filename",
+        [
+            "main.py",
+            "README.md",
+            "config.toml",
+            "file.with.dots.json",
+            "simple",
+            "my-script.sh",
+            "data.yaml",
+            "style.css",
+            "app.js",
+        ],
+    )
     def test_pane_id_is_valid_identifier(self, filename):
         safe_name = filename.replace(".", "-")
         pane_id = f"tab-{safe_name}-0"
-        assert IDENTIFIER_RE.match(pane_id), (
-            f"{pane_id} is not a valid Textual identifier"
-        )
+        assert IDENTIFIER_RE.match(pane_id), f"{pane_id} is not a valid Textual identifier"
 
-    @pytest.mark.parametrize("filename", [
-        "main.py", "README.md", "config.toml",
-        "file.with.dots.json",
-    ])
+    @pytest.mark.parametrize(
+        "filename",
+        [
+            "main.py",
+            "README.md",
+            "config.toml",
+            "file.with.dots.json",
+        ],
+    )
     def test_pane_id_has_no_dots(self, filename):
         safe_name = filename.replace(".", "-")
         pane_id = f"tab-{safe_name}-0"
         assert "." not in pane_id
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("filename", [
-        "<1as.md", "name with spaces.md", "x@y.md", "a:b.md",
-    ])
+    @pytest.mark.parametrize(
+        "filename",
+        [
+            "<1as.md",
+            "name with spaces.md",
+            "x@y.md",
+            "a:b.md",
+        ],
+    )
     async def test_special_char_files_open_without_crash(self, filename, tmp_path):
         file_path = tmp_path / filename
         file_path.write_text("content", encoding="utf-8")
@@ -265,8 +282,13 @@ class TestAppInit:
         def fake_open(_path):
             return FakePdf()
 
-        monkeypatch.setattr("vg_notebook.managers.file_manager.pdfplumber", SimpleNamespace(open=fake_open), raising=False)
+        monkeypatch.setattr(
+            "vg_notebook.managers.file_manager.pdfplumber",
+            SimpleNamespace(open=fake_open),
+            raising=False,
+        )
         from vg_notebook.managers.file_manager import FileManager
+
         out = FileManager.extract_pdf_text(tmp_path / "sample.pdf")
         assert out == "--- Page 1 ---\nOne\n\n--- Page 2 ---\nTwo"
 
@@ -280,8 +302,13 @@ class TestAppInit:
             def __exit__(self, exc_type, exc, tb):
                 return False
 
-        monkeypatch.setattr("vg_notebook.managers.file_manager.pdfplumber", SimpleNamespace(open=lambda _path: FakePdf()), raising=False)
+        monkeypatch.setattr(
+            "vg_notebook.managers.file_manager.pdfplumber",
+            SimpleNamespace(open=lambda _path: FakePdf()),
+            raising=False,
+        )
         from vg_notebook.managers.file_manager import FileManager
+
         with pytest.raises(RuntimeError):
             FileManager.extract_pdf_text(tmp_path / "secret.pdf")
 
@@ -303,7 +330,11 @@ class TestAppInit:
             def __exit__(self, exc_type, exc, tb):
                 return False
 
-        monkeypatch.setattr("vg_notebook.managers.file_manager.pdfplumber", SimpleNamespace(open=lambda _path: FakePdf()), raising=False)
+        monkeypatch.setattr(
+            "vg_notebook.managers.file_manager.pdfplumber",
+            SimpleNamespace(open=lambda _path: FakePdf()),
+            raising=False,
+        )
 
         app = VgNotebookApp(start_path=tmp_path)
         async with app.run_test() as pilot:
@@ -353,6 +384,7 @@ class TestConfigManagerEdges:
         config_file.write_text("{invalid json!!!", encoding="utf-8")
 
         from vg_notebook.managers.config_manager import ConfigManager
+
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -361,6 +393,7 @@ class TestConfigManagerEdges:
         config_file.write_text('["not", "a", "dict"]', encoding="utf-8")
 
         from vg_notebook.managers.config_manager import ConfigManager
+
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -369,6 +402,7 @@ class TestConfigManagerEdges:
         config_file.write_text('{"other": 1}', encoding="utf-8")
 
         from vg_notebook.managers.config_manager import ConfigManager
+
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -377,6 +411,7 @@ class TestConfigManagerEdges:
         config_file.write_text('{"csv": [1, 2, 3]}', encoding="utf-8")
 
         from vg_notebook.managers.config_manager import ConfigManager
+
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -385,6 +420,7 @@ class TestConfigManagerEdges:
         config_file.write_text('{"csv": {"delimiter": 42}}', encoding="utf-8")
 
         from vg_notebook.managers.config_manager import ConfigManager
+
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -393,6 +429,7 @@ class TestConfigManagerEdges:
         config_file.write_text('{"csv": {"delimiter": ";;"}}', encoding="utf-8")
 
         from vg_notebook.managers.config_manager import ConfigManager
+
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -400,11 +437,13 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
 
         from vg_notebook.managers.config_manager import ConfigManager
+
         mgr = ConfigManager(config_file)
         mgr.csv_delimiter = ";"
         assert mgr.csv_delimiter == ";"
 
         import json
+
         raw = json.loads(config_file.read_text(encoding="utf-8"))
         assert raw["csv"]["delimiter"] == ";"
 
@@ -412,6 +451,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "nonexistent" / "config.json"
 
         from vg_notebook.managers.config_manager import ConfigManager
+
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -424,10 +464,12 @@ class TestFileManager:
         file_path.write_text("hello world", encoding="utf-8")
 
         from vg_notebook.managers.file_manager import FileManager
+
         assert FileManager.read_text_file(file_path) == "hello world"
 
     def test_read_text_file_raises_on_missing(self, tmp_path):
         from vg_notebook.managers.file_manager import FileManager
+
         with pytest.raises(OSError):
             FileManager.read_text_file(tmp_path / "nonexistent.txt")
 
@@ -435,27 +477,32 @@ class TestFileManager:
         file_path = tmp_path / "output.txt"
 
         from vg_notebook.managers.file_manager import FileManager
+
         FileManager.write_text_file(file_path, "content")
 
         assert file_path.read_text(encoding="utf-8") == "content"
 
     def test_parse_csv_comma_delimiter(self):
         from vg_notebook.managers.file_manager import FileManager
+
         rows = FileManager.parse_csv("a,b,c\n1,2,3", ",")
         assert rows == [["a", "b", "c"], ["1", "2", "3"]]
 
     def test_parse_csv_semicolon_delimiter(self):
         from vg_notebook.managers.file_manager import FileManager
+
         rows = FileManager.parse_csv("x;y\n4;5", ";")
         assert rows == [["x", "y"], ["4", "5"]]
 
     def test_parse_csv_empty_text(self):
         from vg_notebook.managers.file_manager import FileManager
+
         rows = FileManager.parse_csv("", ",")
         assert rows == [[""]]
 
     def test_parse_csv_single_row(self):
         from vg_notebook.managers.file_manager import FileManager
+
         rows = FileManager.parse_csv("only,row", ",")
         assert rows == [["only", "row"]]
 
@@ -501,6 +548,7 @@ class TestFileManager:
     def test_extract_pdf_text_no_pdfplumber(self, monkeypatch, tmp_path):
         monkeypatch.setattr("vg_notebook.managers.file_manager.pdfplumber", None)
         from vg_notebook.managers.file_manager import FileManager
+
         with pytest.raises(RuntimeError, match="not installed"):
             FileManager.extract_pdf_text(tmp_path / "fake.pdf")
 

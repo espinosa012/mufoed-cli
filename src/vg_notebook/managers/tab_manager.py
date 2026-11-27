@@ -19,7 +19,7 @@ class TabManager:
 
     def __init__(self, app: App):
         """Initialize the tab manager.
-        
+
         Args:
             app: The Textual application instance
         """
@@ -30,7 +30,7 @@ class TabManager:
 
     def get_current_tab_pane(self) -> EditorTabPane | None:
         """Get the currently active tab pane.
-        
+
         Returns:
             Current EditorTabPane or None if no tabs exist
         """
@@ -44,7 +44,7 @@ class TabManager:
 
     def get_current_content(self):
         """Get the content (editor/viewer) of the current tab.
-        
+
         Returns:
             The current editor or viewer, or None
         """
@@ -55,7 +55,7 @@ class TabManager:
 
     def get_current_editor(self) -> EditorTextArea | None:
         """Get the current editor if it's an EditorTextArea.
-        
+
         Returns:
             Current EditorTextArea or None
         """
@@ -64,10 +64,10 @@ class TabManager:
 
     def find_pane_for_editor(self, editor) -> EditorTabPane | None:
         """Find the tab pane containing a specific editor.
-        
+
         Args:
             editor: The editor to search for
-            
+
         Returns:
             EditorTabPane containing the editor, or None
         """
@@ -79,10 +79,10 @@ class TabManager:
 
     def is_file_open(self, file_path: Path) -> bool:
         """Check if a file is already open.
-        
+
         Args:
             file_path: Path to check
-            
+
         Returns:
             True if file is open, False otherwise
         """
@@ -90,7 +90,7 @@ class TabManager:
 
     def remove_file_from_tracking(self, file_path: Path) -> None:
         """Remove a file from the open files tracking.
-        
+
         Args:
             file_path: Path to remove from tracking
         """
@@ -98,51 +98,51 @@ class TabManager:
 
     def close_tab_by_file_path(self, file_path: Path) -> bool:
         """Close tab if file is open.
-        
+
         Args:
             file_path: Path of file whose tab should be closed
-            
+
         Returns:
             True if tab was closed, False if file wasn't open
         """
         tabs = self.app.query_one("#main-tabs", TabbedContent)
-        
+
         # Find pane for this file
         pane_id = self._open_files.get(file_path.resolve())
         if pane_id is None:
             return False
-        
+
         # Check if pane exists
         try:
             pane = tabs.get_pane(pane_id)
         except NoMatches:
             self._open_files.pop(file_path.resolve(), None)
             return False
-        
+
         # Remove the tab
         async def _remove():
             await tabs.remove_pane(pane_id)
-        
+
         self.app.run_worker(_remove())
         self._open_files.pop(file_path.resolve(), None)
         return True
 
     def focus_open_file(self, file_path: Path) -> bool:
         """Focus an already-open file tab.
-        
+
         Args:
             file_path: Path of the file to focus
-            
+
         Returns:
             True if file was found and focused, False otherwise
         """
         if file_path not in self._open_files:
             return False
-            
+
         pane_id = self._open_files[file_path]
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         tabs.show_tab(pane_id)
-        
+
         editor_pane = tabs.get_pane(pane_id)
         if isinstance(editor_pane, EditorTabPane) and editor_pane.editor is not None:
             editor_pane.editor.focus()
@@ -151,19 +151,19 @@ class TabManager:
 
     def add_tab(self, content, label: str, file_path: Path | None = None) -> str:
         """Add a new tab with the given content.
-        
+
         Args:
             content: Editor or viewer widget
             label: Tab label
             file_path: Optional file path for tracking
-            
+
         Returns:
             The pane ID of the new tab
         """
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         pane_id = f"tab-{self._tab_counter}"
         self._tab_counter += 1
-        
+
         pane = EditorTabPane(label, id=pane_id)
         pane.editor = content
 
@@ -182,33 +182,35 @@ class TabManager:
         """Remove the currently active tab."""
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         content = self.get_current_content()
-        
+
         if content and getattr(content, "file_path", None):
             self._open_files.pop(content.file_path, None)
-        
+
         active = tabs.active
         if active:
+
             async def _remove():
                 await tabs.remove_pane(active)
                 remaining = [pane for pane in tabs.query(EditorTabPane) if pane.id]
                 if not remaining:
                     from vg_notebook.ui.widgets import AsciiDirectoryTree
+
                     self.app.query_one("#sidebar", AsciiDirectoryTree).focus()
-            
+
             self.app.run_worker(_remove())
 
     def update_tab_label(self, editor) -> None:
         """Update a tab's label based on editor state.
-        
+
         Args:
             editor: The editor whose tab should be updated
         """
         if getattr(editor, "file_path", None) is None:
             return
-            
+
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         pane = self.find_pane_for_editor(editor)
-        
+
         if pane is not None:
             name = editor.file_path.name
             suffix = "*" if getattr(editor, "dirty", False) else ""
@@ -281,7 +283,7 @@ class TabManager:
 
     def get_next_untitled_name(self) -> str:
         """Get the next untitled file name.
-        
+
         Returns:
             Name like "untitled-1", "untitled-2", etc.
         """
@@ -291,15 +293,15 @@ class TabManager:
 
     def get_all_dirty_editors(self) -> list:
         """Get all editors/viewers with unsaved changes.
-        
+
         Returns:
             List of editors/viewers that are dirty
         """
         dirty_editors = []
         tabs = self.app.query_one("#main-tabs", TabbedContent)
-        
+
         for pane in tabs.query(EditorTabPane):
             if pane.editor is not None and getattr(pane.editor, "dirty", False):
                 dirty_editors.append(pane.editor)
-        
+
         return dirty_editors

@@ -22,7 +22,7 @@ class SaveDiscardCancelModal(ModalScreen):
 
     def __init__(self, filename: str, callback: Callable[[str], None]):
         """Initialize the modal.
-        
+
         Args:
             filename: Name of the file being saved/discarded
             callback: Function to call with result: "save", "discard", or "cancel"

@@ -5,7 +5,7 @@ theme_manager. New code should import from the theme package instead.
 
 Deprecated:
     from vg_notebook.theme.theme_manager import build_text_area_theme, load_theme
-    
+
 Preferred:
     from vg_notebook.theme import build_text_area_theme
     from vg_notebook.theme.loader import ThemeLoader
@@ -36,7 +36,7 @@ __all__ = [
 
 def _default_theme_path() -> Path:
     """Get default theme path (deprecated).
-    
+
     Deprecated:
         Use ThemeLoader._default_theme_path() instead.
     """
@@ -45,16 +45,16 @@ def _default_theme_path() -> Path:
 
 def _parse_style_string(style_str: str) -> Style:
     """Parse style string (deprecated).
-    
+
     This function is provided for backward compatibility.
     New code should use StyleParser.parse() directly.
-    
+
     Args:
         style_str: Space-separated style specification
-        
+
     Returns:
         Rich Style object
-        
+
     Deprecated:
         Use StyleParser.parse() instead:
         >>> from theme.parser import StyleParser
@@ -65,16 +65,16 @@ def _parse_style_string(style_str: str) -> Style:
 
 def load_theme(theme_path: Path | str | None = None) -> dict[str, Style | list[str]]:
     """Load theme configuration (deprecated).
-    
+
     This function is provided for backward compatibility.
     New code should use ThemeLoader directly.
-    
+
     Args:
         theme_path: Path to theme JSON file, or None for default
-        
+
     Returns:
         Dictionary mapping token names to Rich Style objects or color lists
-        
+
     Deprecated:
         Use ThemeLoader instead:
         >>> from theme.loader import ThemeLoader

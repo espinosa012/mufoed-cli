@@ -47,7 +47,7 @@ class SettingsModal(ModalScreen):
 
     def __init__(self, delimiter: str, callback: Callable[[str], None]):
         """Initialize the modal.
-        
+
         Args:
             delimiter: Current CSV delimiter
             callback: Function to call with new delimiter value

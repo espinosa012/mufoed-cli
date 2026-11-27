@@ -71,7 +71,7 @@ class PathSuggester(Suggester):
             if path.is_absolute():
                 parent = path.parent
                 prefix = path.name
-            elif value.startswith('.'):
+            elif value.startswith("."):
                 return await self._handle_relative_path(value)
             else:
                 return await self._handle_relative_path(value)
@@ -82,28 +82,28 @@ class PathSuggester(Suggester):
         return []
 
     async def _handle_relative_path(self, value: str) -> list[str]:
-        if value.startswith('.'):
-            rest = value[1:].lstrip('/\\')
+        if value.startswith("."):
+            rest = value[1:].lstrip("/\\")
             if not rest:
                 return self._list_directory(Path.cwd())
-            if '/' in rest or '\\' in rest:
-                parts = rest.split('/', 1)
-                if '\\' in parts[0]:
-                    parts = parts[0].split('\\', 1)
+            if "/" in rest or "\\" in rest:
+                parts = rest.split("/", 1)
+                if "\\" in parts[0]:
+                    parts = parts[0].split("\\", 1)
                 base = Path.cwd()
                 parent = base / parts[0]
-                prefix = parts[1] if len(parts) > 1 else ''
+                prefix = parts[1] if len(parts) > 1 else ""
             else:
                 parent = Path.cwd()
                 prefix = rest
         else:
-            if '/' in value:
-                parts = value.split('/', 1)
+            if "/" in value:
+                parts = value.split("/", 1)
                 base = Path(parts[0])
                 if not base.is_dir():
                     return []
                 parent = base
-                prefix = parts[1] if len(parts) > 1 else ''
+                prefix = parts[1] if len(parts) > 1 else ""
             else:
                 parent = Path.cwd()
                 prefix = value
@@ -119,12 +119,12 @@ class PathSuggester(Suggester):
             for entry in os.scandir(directory):
                 try:
                     if entry.is_dir():
-                        entries.append(entry.name + '/')
+                        entries.append(entry.name + "/")
                     else:
                         entries.append(entry.name)
                 except (OSError, PermissionError):
                     continue
-            entries.sort(key=lambda x: (not x.endswith('/'), x.lower()))
+            entries.sort(key=lambda x: (not x.endswith("/"), x.lower()))
             return entries[:20]
         except (OSError, PermissionError):
             return []
@@ -137,12 +137,12 @@ class PathSuggester(Suggester):
                     if not entry.name.startswith(prefix):
                         continue
                     if entry.is_dir():
-                        entries.append(entry.name + '/')
+                        entries.append(entry.name + "/")
                     else:
                         entries.append(entry.name)
                 except (OSError, PermissionError):
                     continue
-            entries.sort(key=lambda x: (not x.endswith('/'), x.lower()))
+            entries.sort(key=lambda x: (not x.endswith("/"), x.lower()))
             return entries[:20]
         except (OSError, PermissionError):
             return []
@@ -207,25 +207,25 @@ class PathCompleterInput(Container):
         cursor_pos = self._input.cursor_position
 
         if cursor_pos >= len(current):
-            base_path = current if current.endswith('/') else current.rstrip('/')
+            base_path = current if current.endswith("/") else current.rstrip("/")
             suggestions = await self._suggester.get_suggestions(current)
             self._suggestions = suggestions
             self._tab_index = -1
         else:
-            base_path = current.rstrip('/')
+            base_path = current.rstrip("/")
 
-        directories = [s for s in self._suggestions if s.endswith('/')]
+        directories = [s for s in self._suggestions if s.endswith("/")]
         if not directories:
             return
 
         self._tab_index = (self._tab_index + 1) % len(directories)
-        suggestion = directories[self._tab_index].rstrip('/')
+        suggestion = directories[self._tab_index].rstrip("/")
 
-        if '/' in base_path and base_path != './':
-            parts = base_path.rsplit('/', 1)
-            new_value = parts[0] + '/' + suggestion + '/'
+        if "/" in base_path and base_path != "./":
+            parts = base_path.rsplit("/", 1)
+            new_value = parts[0] + "/" + suggestion + "/"
         else:
-            new_value = './' + suggestion + '/'
+            new_value = "./" + suggestion + "/"
 
         self._input.value = new_value
         self._input.cursor_position = len(new_value) - 1

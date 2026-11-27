@@ -39,7 +39,7 @@ class DeleteConfirmModal(ModalScreen):
 
     def __init__(self, path: Path, callback: Callable[[bool], None]):
         """Initialize the modal.
-        
+
         Args:
             path: Path to be deleted
             callback: Function to call with confirmation result
@@ -50,7 +50,9 @@ class DeleteConfirmModal(ModalScreen):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="delete-modal"):
-            yield Button(f"Delete '{self.path.name}'?", id="delete-title", variant="default", disabled=True)
+            yield Button(
+                f"Delete '{self.path.name}'?", id="delete-title", variant="default", disabled=True
+            )
             with Horizontal(id="delete-actions"):
                 yield Button("Yes", id="confirm-delete", variant="default")
                 yield Button("No", id="cancel-delete", variant="default")

@@ -31,7 +31,7 @@ class InfoModal(ModalScreen):
 
     def __init__(self, message: str):
         """Initialize the modal.
-        
+
         Args:
             message: Message to display
         """

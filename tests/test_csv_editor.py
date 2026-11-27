@@ -45,10 +45,10 @@ class TestCsvEditorToggle:
         async with app.run_test() as pilot:
             await pilot.pause()
             editor = app.query_one(CsvEditor)
-            
+
             editor.action_toggle_view()
             await pilot.pause()
-            
+
             assert editor._current_view == "raw"
             assert app.query_one(CsvRawEditor) is not None
 
@@ -436,6 +436,7 @@ class TestCsvGridHeaderEditing:
             await pilot.pause()
 
             import pyperclip
+
             try:
                 value = pyperclip.paste()
                 assert value == "h1"
@@ -521,6 +522,7 @@ class TestCsvGridHeaderEditing:
             assert grid._data_frame.get_value(0, 0) == "hello"
 
             import pyperclip
+
             try:
                 pyperclip.copy("test")
             except pyperclip.PyperclipException:

@@ -3,12 +3,14 @@ from __future__ import annotations
 from pathlib import Path
 
 import pyperclip
+
 # noinspection PyUnresolvedReferences
 from pyperclip import PyperclipException  # type: ignore[attr-defined]
 from textual import events
 from textual.binding import Binding
 from textual.coordinate import Coordinate
 from textual.widgets import TextArea
+
 # noinspection PyProtectedMember
 from textual.widgets._text_area import get_language  # noqa: PLC2701
 
@@ -147,7 +149,7 @@ class EditorTextArea(TextArea):
 
         # Cursor move callback
         self._on_cursor_move = None
-        
+
         # Optional: Untitled name for new files
         self.untitled_name: str | None = None
 
@@ -330,14 +332,12 @@ class EditorTextArea(TextArea):
         ordered_start, ordered_end = TextUtils.ordered_locations(start, end)
         selected_text = self.get_text_range(ordered_start, ordered_end)
 
-        handled, new_start, new_end = (
-            await self._json_assistant.handle_wrap_selection(
-                event,
-                typed_char,
-                ordered_start,
-                ordered_end,
-                selected_text,
-            )
+        handled, new_start, new_end = await self._json_assistant.handle_wrap_selection(
+            event,
+            typed_char,
+            ordered_start,
+            ordered_end,
+            selected_text,
         )
 
         return handled
@@ -358,16 +358,16 @@ class EditorTextArea(TextArea):
         """Update language based on new file path (after save)."""
         # Preserve cursor position during language update
         cursor_pos = self.cursor_location
-        
+
         language = LanguageDetector.detect_language(file_path)
         if language == "markdown":
             self._ensure_markdown_query_registered()
         elif language == "env":
             self._ensure_env_query_registered()
-        
+
         if self.language != language:
             self.language = language
-        
+
         # Restore cursor position
         self.cursor_location = cursor_pos
 
@@ -476,9 +476,7 @@ class EditorTextArea(TextArea):
         col: int,
         quote_char: str,
     ) -> bool:
-        return self._json_assistant.should_insert_key_pair_with_colon(
-            line, col, quote_char
-        )
+        return self._json_assistant.should_insert_key_pair_with_colon(line, col, quote_char)
 
     def _json_prefix_allows_key(self, prefix: str) -> bool:
         return self._json_assistant.json_prefix_allows_key(prefix)
@@ -522,4 +520,3 @@ class EditorTextArea(TextArea):
 
     def _should_insert_env_equals_on_space(self, line: str, col: int) -> bool:
         return self._env_assistant.should_insert_equals_on_space(line, col)
-

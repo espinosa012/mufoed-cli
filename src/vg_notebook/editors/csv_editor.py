@@ -102,7 +102,9 @@ class CsvDataFrame:
         if row_idx >= len(self._df):
             self._df = pd.concat([self._df, new_row], ignore_index=True)
         else:
-            self._df = pd.concat([self._df.iloc[:row_idx], new_row, self._df.iloc[row_idx:]], ignore_index=True)
+            self._df = pd.concat(
+                [self._df.iloc[:row_idx], new_row, self._df.iloc[row_idx:]], ignore_index=True
+            )
 
     def delete_row(self, row_idx: int) -> None:
         """Delete row at index."""
@@ -189,20 +191,23 @@ class CsvGrid(DataTable):
 
         header = self._data_frame.header
         for col_idx, label in enumerate(header):
-            width = self._column_widths[col_idx] if col_idx < len(self._column_widths) else self.DEFAULT_COLUMN_WIDTH
+            width = (
+                self._column_widths[col_idx]
+                if col_idx < len(self._column_widths)
+                else self.DEFAULT_COLUMN_WIDTH
+            )
             self.add_column(str(label), width=width)
 
         if not self._column_widths:
             self._column_widths = [self.DEFAULT_COLUMN_WIDTH] * len(header)
         elif len(self._column_widths) < len(header):
-            self._column_widths.extend([self.DEFAULT_COLUMN_WIDTH] * (len(header) - len(self._column_widths)))
+            self._column_widths.extend(
+                [self.DEFAULT_COLUMN_WIDTH] * (len(header) - len(self._column_widths))
+            )
 
         data_rows = self._data_frame.data
         for row_idx, row in enumerate(data_rows, start=1):
-            styled_row = [
-                self._styled_cell(str(val), col_idx)
-                for col_idx, val in enumerate(row)
-            ]
+            styled_row = [self._styled_cell(str(val), col_idx) for col_idx, val in enumerate(row)]
             self.add_row(*styled_row, label=str(row_idx))
 
         if self.row_count > 0:
@@ -282,7 +287,9 @@ class CsvGrid(DataTable):
         self.cursor_coordinate = Coordinate(0, 0)
         # Then set header editing mode
         self._editing_cell = Coordinate(-1, 0)
-        self._edit_original = self._data_frame.get_header_value(0) if self._data_frame.column_count() > 0 else ""
+        self._edit_original = (
+            self._data_frame.get_header_value(0) if self._data_frame.column_count() > 0 else ""
+        )
         self._edit_buffer = self._edit_original
 
     def action_insert_row_below(self) -> None:
@@ -411,9 +418,7 @@ class CsvGrid(DataTable):
             self._undo_stack.append((row, col, previous))
             self._redo_stack.clear()
 
-    def _swap_cell_value(
-        self, row: int, col: int, new_value: str, target_stack: list
-    ) -> None:
+    def _swap_cell_value(self, row: int, col: int, new_value: str, target_stack: list) -> None:
         """Swap cell value, pushing old value to target stack."""
         if row == -1:
             old = self._data_frame.get_header_value(col)
@@ -756,7 +761,7 @@ class CsvRawEditor(TextArea):
 
 class CsvEditor(Container):
     """CSV editor with toggle between grid and raw text views.
-    
+
     Features:
     - Ctrl+, toggles between tabular (grid) and raw text views
     - Both views are editable
@@ -788,15 +793,15 @@ class CsvEditor(Container):
         self._dirty = False
         self._initial_data: list[list[str]] = []
         self._current_view: str = "grid"
-        
+
         csv_theme = load_csv_theme()
         self._column_colors = csv_theme.get("column_colors", [])
-        
+
         self._grid: CsvGrid | None = None
         self._raw_editor: CsvRawEditor | None = None
         self._undo_stack: list[tuple[int, int, str]] = []
         self._redo_stack: list[tuple[int, int, str]] = []
-        
+
         if self._data:
             self._initial_data = [list(row) for row in self._data]
 
@@ -961,7 +966,7 @@ class CsvEditor(Container):
     def action_toggle_view(self) -> None:
         """Toggle between grid and raw views (Ctrl+,)."""
         self._sync_data_to_source()
-        
+
         # Preserve undo/redo stacks before destroying current view
         if self._current_view == "grid" and self._grid:
             self._undo_stack = self._grid._undo_stack
@@ -969,12 +974,12 @@ class CsvEditor(Container):
         elif self._current_view == "raw" and self._raw_editor:
             self._undo_stack = self._raw_editor._undo_stack
             self._redo_stack = self._raw_editor._redo_stack
-        
+
         if self._current_view == "grid":
             self._current_view = "raw"
         else:
             self._current_view = "grid"
-        
+
         self._grid = None
         self._raw_editor = None
         self.refresh(recompose=True)
@@ -1005,7 +1010,7 @@ class CsvEditor(Container):
         if not text.strip():
             self._data = []
             return
-        
+
         lines = text.split("\n")
         self._data = []
         for line in lines:
@@ -1016,6 +1021,6 @@ class CsvEditor(Container):
                     self._data.append(row)
                 except (csv.Error, IndexError):
                     self._data.append([line])
-        
+
         self._initial_data = [list(row) for row in self._data]
         self.refresh(recompose=True)

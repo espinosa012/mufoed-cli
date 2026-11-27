@@ -20,13 +20,13 @@ class FileManager:
     @staticmethod
     def read_text_file(file_path: Path) -> str:
         """Read a text file from disk.
-        
+
         Args:
             file_path: Path to the file
-            
+
         Returns:
             File contents as string
-            
+
         Raises:
             OSError: If file cannot be read
             UnicodeDecodeError: If file is not valid UTF-8
@@ -36,11 +36,11 @@ class FileManager:
     @staticmethod
     def write_text_file(file_path: Path, content: str) -> None:
         """Write text content to a file.
-        
+
         Args:
             file_path: Path to the file
             content: Text content to write
-            
+
         Raises:
             OSError: If file cannot be written
         """
@@ -49,19 +49,19 @@ class FileManager:
     @staticmethod
     def extract_pdf_text(file_path: Path) -> str:
         """Extract text from a PDF file.
-        
+
         Args:
             file_path: Path to the PDF file
-            
+
         Returns:
             Extracted text with page markers
-            
+
         Raises:
             RuntimeError: If PDF cannot be opened or is encrypted
         """
         if pdfplumber is None:
             raise RuntimeError("Cannot open PDF: dependency 'pdfplumber' is not installed.")
-        
+
         try:
             with pdfplumber.open(file_path) as pdf:
                 if FileManager._is_pdf_encrypted(pdf):
@@ -82,10 +82,10 @@ class FileManager:
     @staticmethod
     def _is_pdf_encrypted(pdf) -> bool:
         """Check if a PDF is encrypted.
-        
+
         Args:
             pdf: pdfplumber PDF object
-            
+
         Returns:
             True if encrypted, False otherwise
         """
@@ -99,11 +99,11 @@ class FileManager:
     @staticmethod
     def parse_csv(text: str, delimiter: str) -> list[list[str]]:
         """Parse CSV text into rows.
-        
+
         Args:
             text: CSV content as string
             delimiter: CSV delimiter character
-            
+
         Returns:
             List of rows, where each row is a list of cell values
         """
@@ -116,33 +116,33 @@ class FileManager:
     @staticmethod
     def save_editor(editor: EditorTextArea, file_path: Path) -> None:
         """Save an editor's content to disk.
-        
+
         Args:
             editor: The editor to save
             file_path: Path to save to
-            
+
         Raises:
             OSError: If file cannot be written
         """
         # Preserve cursor position
         cursor_pos = editor.cursor_location
-        
+
         FileManager.write_text_file(file_path, editor.text)
         editor.file_path = file_path
         editor.set_language_for_path(file_path)
         editor.mark_saved()
-        
+
         # Restore cursor position
         editor.cursor_location = cursor_pos
 
     @staticmethod
     def save_csv_editor(editor: CsvEditor, file_path: Path) -> None:
         """Save a CsvEditor's content to disk.
-        
+
         Args:
             editor: The CsvEditor to save
             file_path: Path to save to
-            
+
         Raises:
             OSError: If file cannot be written
         """

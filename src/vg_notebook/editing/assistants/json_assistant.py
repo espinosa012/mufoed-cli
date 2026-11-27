@@ -26,12 +26,12 @@ class JsonAssistant(EditingAssistant):
         typed_char = self.get_typed_char(event)
 
         # Handle block expansion for { and [
-        if typed_char in {"{", "["}:    # TODO: convertir el set en un miembro de la clase
+        if typed_char in {"{", "["}:  # TODO: convertir el set en un miembro de la clase
             if await self._handle_block_insertion(event, typed_char):
                 return True
 
         # Handle quote insertion with colon
-        if typed_char in {'"', "'"}:    # TODO: convertir el set en un miembro de la clase
+        if typed_char in {'"', "'"}:  # TODO: convertir el set en un miembro de la clase
             if await self._handle_quote_insertion(event, typed_char):
                 return True
 

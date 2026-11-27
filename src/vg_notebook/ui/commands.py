@@ -13,10 +13,7 @@ class SettingsCommandProvider(command.Provider):
         name = "settings"
         if (match := matcher.match(name)) > 0:
             yield command.Hit(
-                match, 
-                matcher.highlight(name), 
-                self._open_settings, 
-                help="Open settings"
+                match, matcher.highlight(name), self._open_settings, help="Open settings"
             )
 
     def _open_settings(self) -> None:
