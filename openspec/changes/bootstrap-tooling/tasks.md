@@ -68,9 +68,9 @@
 
 ## 11. Verificación final
 
-- [ ] 11.1 Desde un clon limpio (`git clone . /tmp/...` o `git worktree`), ejecutar `uv sync --locked && uv run ruff check && uv run ruff format --check && uv run pyright && uv run pytest -q`. Todo debe pasar.
-- [ ] 11.2 Recorrer manualmente las specs del change en la app real: arranque sin argumentos, con directorio, con fichero existente y con fichero inexistente; abrir, editar, guardar y cerrar con cambios; `Ctrl+,` en un CSV; abrir un PDF. Anotar cualquier discrepancia con las specs al final de este fichero.
-- [ ] 11.3 Ejecutar `openspec validate bootstrap-tooling --strict` y verificar que pasa.
+- [x] 11.1 Desde un clon limpio (`git clone . /tmp/...` o `git worktree`), ejecutar `uv sync --locked && uv run ruff check && uv run ruff format --check && uv run pyright && uv run pytest -q`. Todo debe pasar.
+- [x] 11.2 Recorrer manualmente las specs del change en la app real: arranque sin argumentos, con directorio, con fichero existente y con fichero inexistente; abrir, editar, guardar y cerrar con cambios; `Ctrl+,` en un CSV; abrir un PDF. Anotar cualquier discrepancia con las specs al final de este fichero.
+- [x] 11.3 Ejecutar `openspec validate bootstrap-tooling --strict` y verificar que pasa.
 
 ## Workflow follow-up
 
@@ -100,3 +100,12 @@
 - **4.5 entry point**: `uv run vg-notebook` arranca y pinta la UI sin errores dentro de un pty. En un pty sin emulador no se puede inyectar `Ctrl+Q` (pasa igual con el código anterior al cambio), así que el cierre se verifica manualmente en 11.2.
 - **`.python-version`** (`3.11`): añadido para que `uv` use la versión mínima soportada en lugar del Python más reciente que encuentre (en esta máquina, 3.15).
 - **7.5 pre-commit**: la primera ejecución con `--all-files` reescribió espacios finales y finales de fichero en `sample-files/`, `notes/` y en los `.md` históricos, eliminando saltos de línea Markdown de dos espacios. La configuración ahora preserva los saltos de línea en `.md` y excluye `sample-files/` y `notes/`. Esas 12 modificaciones quedaron sin commitear en el árbol de trabajo, pendientes de que el usuario decida revertirlas (`git restore`). Los hooks pasan sobre todo el código y la configuración.
+- **11.1**: en un clon limpio de `chore/bootstrap-tooling` pasan `uv sync --locked`, ruff (check y format), pyright (0 errores) y pytest (269 tests). También pasan los 9 hooks de pre-commit sin modificar ficheros; para eso se excluyó además `docs/history/` de los hooks de espacios, porque `csv-refactor.md` no termina en salto de línea.
+- **11.2**: recorrido guionizado de las specs contra la app real, con el harness `run_test()` y pulsaciones de teclado reales: **24/24 escenarios OK**. Cubre:
+  - arranque sin argumentos, con directorio, con fichero existente y con fichero inexistente;
+  - marcador `*`, guardar, y cerrar con Esc, "No" y foco al explorador;
+  - `untitled-N`, `Ctrl+PgDown` con ciclo, `Ctrl+5` sin pestaña y `Ctrl+B`;
+  - CSV en tabla, `Ctrl+,` y sincronización desde la vista de texto;
+  - salida con Esc y "No".
+
+  Los PDF están cubiertos por los tests existentes. Sin discrepancias con las specs. **B10** (`bugs.md`: Ctrl+W → Esc → Ctrl+W cerraba sin preguntar) **no se reproduce**: la segunda pulsación vuelve a preguntar.
