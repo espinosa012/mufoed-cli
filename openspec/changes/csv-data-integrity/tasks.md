@@ -73,7 +73,7 @@
 
 ## 7. Documentación
 
-- [ ] 7.1 Actualizar el README (tipos de fichero: `.tsv`, detección del delimitador, valor por defecto en Configuración) y `AGENTS.md` (`CsvDocument` como fuente de verdad, `read_csv`, sin pandas). Marcar en `notes/analisis-2026-11-27.md` los hallazgos C1–C5 y B15 como resueltos por `csv-data-integrity`. Verificar con revisión con `grep` de que no quedan menciones a `CsvDataFrame`, `parse_csv` ni pandas.
+- [x] 7.1 Actualizar el README (tipos de fichero: `.tsv`, detección del delimitador, valor por defecto en Configuración) y `AGENTS.md` (`CsvDocument` como fuente de verdad, `read_csv`, sin pandas). Marcar en `notes/analisis-2026-11-27.md` los hallazgos C1–C5 y B15 como resueltos por `csv-data-integrity`. Verificar con revisión con `grep` de que no quedan menciones a `CsvDataFrame`, `parse_csv` ni pandas.
 
 ## 8. Verificación final
 

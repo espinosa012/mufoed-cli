@@ -8,7 +8,7 @@ It is focused on Markdown and also handles JSON, `.env`, CSV (table and raw view
 - System clipboard integration
 - Syntax highlighting with per-level Markdown heading colors (tree-sitter)
 - Writing assists: auto-closing pairs, Markdown lists and code fences, JSON and `.env` helpers
-- CSV editor with a table view and a raw text view (`Ctrl+,`)
+- CSV/TSV editor with a table view and a raw text view (`Ctrl+,`) that never alters data it was not asked to change
 - PDF text extraction in a read-only tab
 
 ## Requirements
@@ -98,7 +98,7 @@ resolved against the repository, and `config.json` is stored there.
 | `.md` | Markdown highlighting; `Enter` continues lists (`-`, `*`, `+`, `1.`, `1)`) and exits on an empty item; typing a third backtick expands a code fence |
 | `.json` | `{`/`[` expand into indented blocks, key quotes insert `: `, `Enter` adds a trailing comma |
 | `.env`, `.env.*`, `*.env` | Env highlighting; `Space`/`Enter` after a bare key inserts `=` |
-| `.csv` | Table view and raw view, column colors from the theme, column widths remembered per file |
+| `.csv`, `.tsv` | Table view and raw view. The delimiter (`,` `;` `\|` or tab) is detected per file (`.tsv` is always tab) and kept when saving; quoted values, multi-line cells, ragged rows, line endings and the final newline are preserved, and saving an unchanged file leaves it byte-for-byte identical. Column colors come from the theme; column widths are remembered per file |
 | `.pdf` | Read-only extracted text with `--- Page N ---` markers; encrypted PDFs show an error dialog |
 | Others | Highlighting by extension (`.py`, `.toml`, `.yaml`, `.html`, `.css`, `.js`, `.ts`, `.sh`, `.sql`) or plain text |
 
@@ -108,8 +108,9 @@ Settings are stored in `config.json` in the working directory (the repository di
 use `vg-notebook.sh`). The file is created the first time a setting is saved and is not tracked
 by git.
 
-- `csv.delimiter`: single character used to read and write CSV files (change it from the command
-  palette → **settings**)
+- `csv.delimiter`: default CSV delimiter, used for new files and when a file's delimiter cannot be
+  detected (single column, empty file). Change it from the command palette → **settings**; type `\t`
+  for a tab. Files that are already open keep their own delimiter.
 - `sidebar_width`: sidebar width (12–60), saved when you resize it with the mouse
 - `csv.column_widths`: column widths per CSV file
 
@@ -162,6 +163,7 @@ src/vg_notebook/
 ├── app.py            # VgNotebookApp: layout, bindings, file/tab/quit flows, entry point
 ├── editor.py         # EditorTextArea: text editor with language assistants
 ├── editors/
+│   ├── csv_document.py # CsvDocument: CSV text model, parse/serialize, delimiter detection
 │   └── csv_editor.py # CsvEditor (table + raw views), CsvGrid, CsvRawEditor
 ├── editing/          # key constants, language detection, text utils, assistants/
 ├── managers/         # ConfigManager, FileManager, TabManager

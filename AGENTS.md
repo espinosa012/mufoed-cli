@@ -4,7 +4,8 @@
 All code lives in the `vg_notebook` package under `src/` (absolute imports: `from vg_notebook.x import ...`).
 - `src/vg_notebook/app.py`: `VgNotebookApp(App)` — app orchestration, bindings, modals, sidebar/tab management; `main()` is the `vg-notebook` entry point (`python -m vg_notebook` also works)
 - `src/vg_notebook/editor.py`: `EditorTextArea` (main text editor with language assistants)
-- `src/vg_notebook/editors/csv_editor.py`: `CsvEditor(Container)` — grid + raw views, `CsvGrid(DataTable)`, `CsvRawEditor(TextArea)`
+- `src/vg_notebook/editors/csv_document.py`: `CsvDocument` — pure-Python CSV model (no Textual): the document **text** is the source of truth and is what gets saved; rows are parsed from it with the `csv` module. Also `parse`/`serialize`/`detect_delimiter`/`detect_newline`.
+- `src/vg_notebook/editors/csv_editor.py`: `CsvEditor(Container)` — grid + raw views over one `CsvDocument`, `CsvGrid(DataTable)`, `CsvRawEditor(TextArea)`
 - `src/vg_notebook/managers/`: `ConfigManager`, `FileManager`, `TabManager`
 - `src/vg_notebook/editing/`: key constants (`keys.py`), language detection, text utils, assistants under `assistants/`
 - `src/vg_notebook/theme/`: `theme.json` (packaged default theme), parser, loader, builder, defaults, aliases — plus `theme_manager.py` backward-compat shim
@@ -26,7 +27,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Starting analysis and roadmap: `notes/analisis-2026-11-27.md`.
 
 ## Testing
-- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_isolation.py`.
+- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`.
 - `tests/conftest.py` has an autouse fixture that chdirs into `tmp_path`: tests must never read or write files in the repository (notably `config.json`).
 - Apps created with `app = VgNotebookApp()` + `async with app.run_test() as pilot:`. Use `await pilot.pause()` to let async events settle. `asyncio_mode = "auto"` is configured.
 - `test_editor.py` uses `_EditorHarnessApp(App)` helper for isolated editor tests.
@@ -43,7 +44,8 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - `Tab` in EditorTextArea: 4-space indent (not widget focus change). In CsvGrid: `Tab`/`Shift+Tab` commit and move right/left (no wrap-around).
 
 ## File-type flows
-- `.csv` → `CsvEditor` (grid + raw toggle via `Ctrl+,`). Delimiter from `config.json` (`csv.delimiter`); settings modal persists changes.
+- `.csv`, `.tsv` → `CsvEditor` (grid + raw toggle via `Ctrl+,`), built from `FileManager.read_csv` (reads with `newline=""`). Delimiter detected per file (Sniffer validated against the header → header counting → `config.json` `csv.delimiter` as default; `.tsv` = tab) and fixed while the file is open; the settings modal only changes the default (accepts `\t`).
+- CSV invariants (easy to regress): unchanged files save byte-for-byte; grid edits re-serialize but restore the saved text when rows match again; ragged rows keep their length; the raw view text is kept verbatim until the grid edits it. No pandas.
 - `.pdf` → `EditorTextArea` read-only after `pdfplumber` `extract_text(layout=True)`. Encrypted PDF → info modal error.
 - `.md` → `EditorTextArea`, forced to markdown language.
 - `.env`, `.env.*`, `*.env` → env language mode (bash parser + custom ENV query).
@@ -72,5 +74,5 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 
 ## Config
 - `ConfigManager` persists to `config.json` in the current working directory (untracked). CSV delimiter via `csv_delimiter` property; getter returns stored delimiter, setter writes to disk.
-- `FileManager` static methods: `read_text_file`, `write_text_file`, `save_editor`, `parse_csv`, `save_csv_editor`, `extract_pdf_text`.
+- `FileManager` static methods: `read_text_file`, `write_text_file`, `save_editor`, `read_csv`, `save_csv_editor`, `extract_pdf_text`.
 - Public API on `CsvGrid`: `get_row_values(row_index)` returns list of strings for a row.
