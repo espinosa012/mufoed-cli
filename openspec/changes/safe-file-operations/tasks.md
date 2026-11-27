@@ -57,8 +57,8 @@
 
 - [x] 7.1 En un clon limpio de la rama, ejecutar `uv sync --locked && uv run ruff check && uv run ruff format --check && uv run pyright && uv run pytest -q` y `uv run pre-commit run --all-files`. Todo debe pasar.
 - [x] 7.2 Recorrido guionizado contra la app real (harness `run_test()`) de todos los escenarios de las specs delta y de los escenarios base de `file-explorer` y `tab-management`, en un directorio temporal y con `FileManager.trash` sustituido.
-- [ ] 7.3 Comprobación manual de la papelera real: lanzar la app sobre un directorio temporal con un fichero desechable, borrarlo con `Delete` → "Yes" y comprobar que aparece en la papelera del sistema. Anotar el resultado.
-- [ ] 7.4 Ejecutar `openspec validate safe-file-operations --strict` y `openspec validate --specs --strict`. Ambos deben pasar.
+- [x] 7.3 Comprobación manual de la papelera real: lanzar la app sobre un directorio temporal con un fichero desechable, borrarlo con `Delete` → "Yes" y comprobar que aparece en la papelera del sistema. Anotar el resultado.
+- [x] 7.4 Ejecutar `openspec validate safe-file-operations --strict` y `openspec validate --specs --strict`. Ambos deben pasar.
 
 ## Workflow follow-up
 
@@ -90,3 +90,4 @@
   - permisos;
   - salir con 3 ficheros modificados;
   - que no queden temporales.
+- **7.3**: comprobación manual del usuario el 2026-11-27 en macOS. Lanzó la app en el Terminal panel sobre una carpeta temporal y, con `fn+Delete` y "Yes" sobre `borrame-vg-notebook.md`, el fichero desapareció del disco y del árbol y **apareció en la Papelera del sistema**. Nota de uso: en un Mac, la tecla `Delete` sola es retroceso; el borrado del explorador usa el borrado hacia delante (`fn+Delete` o ⌦).
