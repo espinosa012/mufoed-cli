@@ -17,7 +17,5 @@ class SettingsCommandProvider(command.Provider):
             )
 
     def _open_settings(self) -> None:
-        app = self.screen.app
-        if hasattr(app, "action_open_settings"):
-            # TODO(document-model-and-messages): replace duck-typed app access with messages
-            app.action_open_settings()  # pyright: ignore[reportAttributeAccessIssue]
+        # Resolved by name: the provider does not need to know the app class.
+        self.app.call_later(self.app.run_action, "open_settings")

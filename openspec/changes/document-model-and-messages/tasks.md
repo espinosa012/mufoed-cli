@@ -2,15 +2,15 @@
 
 ## 1. Línea base
 
-- [ ] 1.1 Ejecutar `uv run pytest -q`, `uv run ruff check` y `uv run pyright` en `refactor/document-model-and-messages`, y contar las supresiones con `grep -rc "TODO(document-model-and-messages)" src`. Anotar todo en "Línea base" al final de este fichero.
+- [x] 1.1 Ejecutar `uv run pytest -q`, `uv run ruff check` y `uv run pyright` en `refactor/document-model-and-messages`, y contar las supresiones con `grep -rc "TODO(document-model-and-messages)" src`. Anotar todo en "Línea base" al final de este fichero.
 
 ## 2. Contrato y mensajes
 
-- [ ] 2.1 Crear `src/vg_notebook/documents.py` con `EditableDocument`, `DocumentStateChanged`, `CloseRequested` y `ColumnWidthsChanged` (D1). Verificar con `uv run pyright` y con el test de importación de `test_package.py`.
+- [x] 2.1 Crear `src/vg_notebook/documents.py` con `EditableDocument`, `DocumentStateChanged`, `CloseRequested` y `ColumnWidthsChanged` (D1). Verificar con `uv run pyright` y con el test de importación de `test_package.py`.
 
 ## 3. Editores
 
-- [ ] 3.1 Hacer que `EditorTextArea` implemente el protocolo (D2): `untitled_name=` en el constructor, `display_name`, `text_to_save`, `write_newline`, `saved_as` y los mensajes en lugar de `hasattr(app, …)`. Que `CsvEditor` y `CsvRawEditor` hagan lo propio. Tests en `tests/test_documents.py`:
+- [x] 3.1 Hacer que `EditorTextArea` implemente el protocolo (D2): `untitled_name=` en el constructor, `display_name`, `text_to_save`, `write_newline`, `saved_as` y los mensajes en lugar de `hasattr(app, …)`. Que `CsvEditor` y `CsvRawEditor` hagan lo propio. Tests en `tests/test_documents.py`:
   - en una `App` mínima, editar publica `DocumentStateChanged` y `Ctrl+W` publica `CloseRequested`, para `EditorTextArea` y para la vista de texto CSV;
   - ensanchar una columna de un `CsvEditor` con ruta publica `ColumnWidthsChanged`;
   - `isinstance(editor, EditableDocument)` es verdadero para ambos.
@@ -39,3 +39,7 @@
 - Commits por bloque en `refactor/document-model-and-messages`.
 - Archivar con `/opsx:archive`; no hay specs que sincronizar.
 - Siguientes changes: `modal-screens-refactor` y `language-registry`.
+
+## Línea base
+
+- 2026-11-27, rama `refactor/document-model-and-messages` (a30abb7): pytest da `397 passed in 40.65s`; ruff sin avisos; pyright `0 errors, 47 warnings, 0 informations`; `TODO(document-model-and-messages)` en `src`: **10**.

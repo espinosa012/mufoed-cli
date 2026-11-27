@@ -20,6 +20,7 @@ from textual.containers import Container
 from textual.coordinate import Coordinate
 from textual.widgets import DataTable, TextArea
 
+from vg_notebook.documents import CloseRequested, ColumnWidthsChanged, DocumentStateChanged
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editors.csv_document import CsvDocument
 from vg_notebook.theme.theme_manager import load_csv_theme
@@ -614,9 +615,7 @@ class CsvRawEditor(TextArea):
 
     def action_request_close_tab(self) -> None:
         """Request parent app to close this tab."""
-        if hasattr(self.app, "action_close_tab"):
-            # TODO(document-model-and-messages): replace duck-typed app access with messages
-            self.app.action_close_tab()  # pyright: ignore[reportAttributeAccessIssue]
+        self.post_message(CloseRequested())
 
 
 class CsvEditor(Container):
@@ -720,13 +719,8 @@ class CsvEditor(Container):
         """Persist column widths to config."""
         if self._grid and self._grid.column_widths:
             self._column_widths = self._grid.column_widths
-        if hasattr(self.app, "config_manager") and self._column_widths:
-            file_path = self.file_path
-            if file_path:
-                # TODO(document-model-and-messages): replace duck-typed app access with messages
-                self.app.config_manager.set_column_widths(  # pyright: ignore[reportAttributeAccessIssue]
-                    str(file_path.resolve()), self._column_widths
-                )
+        if self._column_widths and self.file_path is not None:
+            self.post_message(ColumnWidthsChanged(self.file_path.resolve(), self._column_widths))
 
     def _get_raw_editor(self) -> CsvRawEditor:
         """Create the raw editor view from the document text."""
@@ -793,11 +787,8 @@ class CsvEditor(Container):
             self._notify_change()
 
     def _notify_change(self) -> None:
-        """Notify app of dirty state change."""
-        app = self.app
-        if hasattr(app, "update_tab_label"):
-            # TODO(document-model-and-messages): replace duck-typed app access with messages
-            app.update_tab_label(self)  # pyright: ignore[reportAttributeAccessIssue]
+        """Tell the host that the dirty state or path changed."""
+        self.post_message(DocumentStateChanged(self))
 
     def mark_saved(self) -> None:
         """Mark current state as saved."""
@@ -824,6 +815,28 @@ class CsvEditor(Container):
             self._grid.focus()
         elif self._current_view == "raw" and self._raw_editor:
             self._raw_editor.focus()
+
+    # ---------------------------------------------------------- EditableDocument
+
+    @property
+    def display_name(self) -> str:
+        return self.file_path.name if self.file_path is not None else "untitled"
+
+    @property
+    def is_read_only(self) -> bool:
+        return False
+
+    @property
+    def write_newline(self) -> str | None:
+        # The document carries its own line endings: write them verbatim.
+        return ""
+
+    def text_to_save(self) -> str:
+        return self._document.text
+
+    def saved_as(self, path: Path) -> None:
+        self.file_path = path
+        self.mark_saved()
 
     def to_csv_text(self) -> str:
         """CSV content to save (the document text)."""

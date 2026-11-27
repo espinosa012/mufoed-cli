@@ -16,6 +16,7 @@ from textual.widgets import TextArea
 from textual.widgets._text_area import get_language  # noqa: PLC2701  # pyright: ignore[reportPrivateImportUsage]
 from textual.widgets.text_area import Selection
 
+from vg_notebook.documents import CloseRequested, DocumentStateChanged
 from vg_notebook.editing.assistants import (
     EnvAssistant,
     JsonAssistant,
@@ -116,6 +117,7 @@ class EditorTextArea(TextArea):
         *,
         file_path: Path | None = None,
         language: str | None = None,
+        untitled_name: str | None = None,
         _id: str | None = None,
         classes: str | None = None,
     ):
@@ -152,8 +154,8 @@ class EditorTextArea(TextArea):
         # Cursor move callback
         self._on_cursor_move = None
 
-        # Optional: Untitled name for new files
-        self.untitled_name: str | None = None
+        # Name shown for files without a path (e.g. "untitled-1")
+        self.untitled_name: str | None = untitled_name
 
         # Apply custom theme
         vg_theme = build_text_area_theme()
@@ -201,19 +203,40 @@ class EditorTextArea(TextArea):
         new_dirty = self.text != self._initial_text
         if new_dirty != self._dirty:
             self._dirty = new_dirty
-            app = self.app
-            if hasattr(app, "update_tab_label"):
-                # TODO(document-model-and-messages): replace duck-typed app access with messages
-                app.update_tab_label(self)  # pyright: ignore[reportAttributeAccessIssue]
+            self.post_message(DocumentStateChanged(self))
 
     def mark_saved(self) -> None:
         """Mark current text as saved (resets dirty state)."""
         self._initial_text = self.text
         self._dirty = False
-        app = self.app
-        if hasattr(app, "update_tab_label"):
-            # TODO(document-model-and-messages): replace duck-typed app access with messages
-            app.update_tab_label(self)  # pyright: ignore[reportAttributeAccessIssue]
+        self.post_message(DocumentStateChanged(self))
+
+    # ==================== EditableDocument ====================
+
+    @property
+    def display_name(self) -> str:
+        if self.file_path is not None:
+            return self.file_path.name
+        return self.untitled_name or "untitled"
+
+    @property
+    def is_read_only(self) -> bool:
+        return bool(self.read_only)
+
+    @property
+    def write_newline(self) -> str | None:
+        return None
+
+    def text_to_save(self) -> str:
+        return self.text
+
+    def saved_as(self, path: Path) -> None:
+        """Adopt ``path`` after saving: language follows the extension, cursor stays."""
+        cursor_pos = self.cursor_location
+        self.file_path = path
+        self.set_language_for_path(path)
+        self.mark_saved()
+        self.cursor_location = cursor_pos
 
     # ==================== Clipboard Actions ====================
 
@@ -254,9 +277,7 @@ class EditorTextArea(TextArea):
 
     def action_request_close_tab(self) -> None:
         """Request parent app to close this tab."""
-        if hasattr(self.app, "action_close_tab"):
-            # TODO(document-model-and-messages): replace duck-typed app access with messages
-            self.app.action_close_tab()  # pyright: ignore[reportAttributeAccessIssue]
+        self.post_message(CloseRequested())
 
     # ==================== Editing Actions ====================
 

@@ -13,6 +13,7 @@ from textual.containers import Horizontal
 from textual.css.query import NoMatches
 from textual.widgets import DirectoryTree, Footer, Header, Static, TabbedContent
 
+from vg_notebook.documents import CloseRequested, ColumnWidthsChanged, DocumentStateChanged
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.editors.csv_editor import CsvEditor
@@ -157,7 +158,9 @@ class VgNotebookApp(App):
     def compose(self) -> ComposeResult:
         yield Header(icon=">")
         with Horizontal():
-            yield AsciiDirectoryTree(self._root_dir, id="sidebar")
+            yield AsciiDirectoryTree(
+                self._root_dir, id="sidebar", width=self.config_manager.sidebar_width
+            )
             yield TabbedContent(id="main-tabs")
         yield Static("", id="status-bar")
         yield Footer()
@@ -418,8 +421,7 @@ class VgNotebookApp(App):
     def action_new_file(self) -> None:
         """Create a new untitled file."""
         untitled_name = self.tab_manager.get_next_untitled_name()
-        editor = EditorTextArea("", file_path=None, language=None)
-        editor.untitled_name = untitled_name
+        editor = EditorTextArea("", file_path=None, language=None, untitled_name=untitled_name)
         self.tab_manager.add_tab(editor, untitled_name)
 
     def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
@@ -434,13 +436,18 @@ class VgNotebookApp(App):
         """Handle all tabs being cleared."""
         self._clear_csv_status()
 
-    def update_tab_label(self, editor) -> None:
-        """Update a tab's label (called by editors when dirty state changes).
+    def on_document_state_changed(self, message: DocumentStateChanged) -> None:
+        """An editor's dirty state or path changed: refresh its tab label."""
+        self.tab_manager.update_tab_label(message.document)
 
-        Args:
-            editor: The editor whose tab should be updated
-        """
-        self.tab_manager.update_tab_label(editor)
+    def on_close_requested(self, message: CloseRequested) -> None:
+        """An editor asked to close its tab (Ctrl+W)."""
+        message.stop()
+        self.action_close_tab()
+
+    def on_column_widths_changed(self, message: ColumnWidthsChanged) -> None:
+        """Persist the column widths of a CSV file."""
+        self.config_manager.set_column_widths(str(message.file_path), message.widths)
 
     # Tab selection actions (Ctrl+1 through Ctrl+9) — generated below
 
@@ -555,16 +562,17 @@ class VgNotebookApp(App):
 
     # ==================== File Deletion ====================
 
-    def action_prompt_delete_path(self) -> None:
-        """Prompt to delete a file/directory from sidebar."""
-        node = self._sidebar.cursor_node
-        if node is None or node.data is None:
-            return
+    def on_ascii_directory_tree_delete_requested(
+        self, message: AsciiDirectoryTree.DeleteRequested
+    ) -> None:
+        """The sidebar asked to delete the entry under its cursor."""
+        self.prompt_delete(message.path)
 
-        target_path = getattr(node.data, "path", None)
-        if target_path is None:
-            return
-        self.prompt_delete(Path(target_path))
+    def on_ascii_directory_tree_width_changed(
+        self, message: AsciiDirectoryTree.WidthChanged
+    ) -> None:
+        """Persist the sidebar width after a mouse resize."""
+        self.config_manager.sidebar_width = message.width
 
     def prompt_delete(self, target_path: Path) -> None:
         """Ask to delete ``target_path`` (naming open files with unsaved changes)."""
