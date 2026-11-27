@@ -61,7 +61,7 @@ resolved against the repository, and `config.json` is stored there.
 | `Ctrl+P` | Command palette (includes **settings**) |
 | `Ctrl+PgDown` / `Ctrl+PgUp` | Next / previous tab (wraps around) |
 | `Ctrl+1` … `Ctrl+9` | Go to tab by position |
-| `Delete` (in the sidebar) | Move the selected file or folder to the system trash, after confirmation (open files with unsaved changes are named; their tabs are closed). If the trash is unavailable you are asked whether to delete permanently. Symlinks are removed, never their target |
+| `Delete` (in the sidebar; `fn+Delete` / ⌦ on a Mac keyboard) | Move the selected file or folder to the system trash, after confirmation (open files with unsaved changes are named; their tabs are closed). If the trash is unavailable you are asked whether to delete permanently. Symlinks are removed, never their target |
 
 ### Text editor
 
