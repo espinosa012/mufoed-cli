@@ -49,7 +49,7 @@
 
 ## 6. Documentación
 
-- [ ] 6.1 Actualizar el README (borrado a la papelera con alternativa de borrado definitivo; confirmación al sobrescribir) y `AGENTS.md` (`atomic_write_text` como único punto de escritura; `TabManager` como registro síncrono; `close_tabs_under`; los tests deben sustituir `FileManager.trash`). Marcar C6, C7, C8, B1 y B2 como resueltos en `notes/analisis-2026-11-27.md`. Verificar con `grep` que no quedan referencias a `remove_file_from_tracking`, `close_tab_by_file_path` ni a `shutil.rmtree` fuera de `delete_permanently`.
+- [x] 6.1 Actualizar el README (borrado a la papelera con alternativa de borrado definitivo; confirmación al sobrescribir) y `AGENTS.md` (`atomic_write_text` como único punto de escritura; `TabManager` como registro síncrono; `close_tabs_under`; los tests deben sustituir `FileManager.trash`). Marcar C6, C7, C8, B1 y B2 como resueltos en `notes/analisis-2026-11-27.md`. Verificar con `grep` que no quedan referencias a `remove_file_from_tracking`, `close_tab_by_file_path` ni a `shutil.rmtree` fuera de `delete_permanently`.
 
 ## 7. Verificación final
 

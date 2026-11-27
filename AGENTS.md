@@ -6,7 +6,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - `src/vg_notebook/editor.py`: `EditorTextArea` (main text editor with language assistants)
 - `src/vg_notebook/editors/csv_document.py`: `CsvDocument` — pure-Python CSV model (no Textual): the document **text** is the source of truth and is what gets saved; rows are parsed from it with the `csv` module. Also `parse`/`serialize`/`detect_delimiter`/`detect_newline`.
 - `src/vg_notebook/editors/csv_editor.py`: `CsvEditor(Container)` — grid + raw views over one `CsvDocument`, `CsvGrid(DataTable)`, `CsvRawEditor(TextArea)`
-- `src/vg_notebook/managers/`: `ConfigManager`, `FileManager`, `TabManager`
+- `src/vg_notebook/managers/`: `ConfigManager`, `FileManager`, `TabManager`, `atomic_write.atomic_write_text` (the **only** way files and `config.json` are written: temp file + `os.replace`, keeps permissions, writes through symlinks)
 - `src/vg_notebook/editing/`: key constants (`keys.py`), language detection, text utils, assistants under `assistants/`
 - `src/vg_notebook/theme/`: `theme.json` (packaged default theme), parser, loader, builder, defaults, aliases — plus `theme_manager.py` backward-compat shim
 - `src/vg_notebook/ui/`: modals (`ui/modals/`), widgets (`ui/widgets/`), command palette providers
@@ -31,6 +31,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - `tests/conftest.py` has an autouse fixture that chdirs into `tmp_path`: tests must never read or write files in the repository (notably `config.json`).
 - Apps created with `app = VgNotebookApp()` + `async with app.run_test() as pilot:`. Use `await pilot.pause()` to let async events settle. `asyncio_mode = "auto"` is configured.
 - `test_editor.py` uses `_EditorHarnessApp(App)` helper for isolated editor tests.
+- Never use the real system trash: `conftest.py` makes `send2trash.send2trash` fail; deletion tests replace `FileManager.trash`.
 - Mock `pyperclip` and file I/O when appropriate; `monkeypatch.setattr` targets use full module paths (`"vg_notebook.managers.file_manager.pdfplumber"`). Test both success and error paths.
 - Pyright relaxes `reportOptionalMemberAccess` / `reportAttributeAccessIssue` for `tests/` only.
 
@@ -52,7 +53,9 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Other text → `EditorTextArea` with detected language.
 
 ## Tab management (easy to regress)
-- Opening an already-open file focuses existing tab (tracked by `TabManager._open_files`), never duplicates.
+- Opening an already-open file focuses existing tab (tracked by `TabManager._open_files`), never duplicates. Paths are registered **synchronously** in `add_tab` (before mounting) and again after save-as via `register_saved_path`.
+- Deleting from the sidebar goes through `app.prompt_delete(path)` → `FileManager.trash` (send2trash) → optional `FileManager.delete_permanently`; affected tabs come from `TabManager.open_paths_under` (computed before deleting) and are closed with `close_tabs`.
+- Modals close (`pop_screen`) **before** running their callback, so a callback may push another modal or mount the filename prompt.
 - Starting with a missing file path creates it and opens it.
 - Tab panes use `EditorTabPane` wrapper with type-safe `.editor` attribute (`EditorTextArea | CsvEditor | None`).
 - Dirty tabs show `*` suffix. Quit/close path checks `getattr(content, "dirty", False)` on `.editor`.
@@ -74,5 +77,5 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 
 ## Config
 - `ConfigManager` persists to `config.json` in the current working directory (untracked). CSV delimiter via `csv_delimiter` property; getter returns stored delimiter, setter writes to disk.
-- `FileManager` static methods: `read_text_file`, `write_text_file`, `save_editor`, `read_csv`, `save_csv_editor`, `extract_pdf_text`.
+- `FileManager` static methods: `read_text_file`, `write_text_file`, `save_editor`, `read_csv`, `save_csv_editor`, `trash`, `delete_permanently`, `extract_pdf_text`.
 - Public API on `CsvGrid`: `get_row_values(row_index)` returns list of strings for a row.
