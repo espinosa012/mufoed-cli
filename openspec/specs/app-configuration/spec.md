@@ -25,11 +25,15 @@ Si `config.json` no existe, no es JSON válido o no es un objeto, el sistema MUS
 - **THEN** el delimitador es `,` y la barra lateral mide 30
 
 ### Requirement: Delimitador CSV
-El delimitador CSV SHALL ser un único carácter y SHALL usarse para leer y escribir los CSV que se abran después de configurarlo.
+El delimitador CSV configurado SHALL ser un único carácter (el tabulador incluido). Es el delimitador **por defecto**: se usa al abrir un CSV cuyo delimitador no se puede detectar del contenido y para los CSV nuevos. MUST NOT cambiar el delimitador de los CSV ya abiertos.
 
 #### Scenario: Abrir con punto y coma
 - **WHEN** el delimitador configurado es `;` y el usuario abre un fichero con `a;b`
 - **THEN** la tabla muestra dos columnas `a` y `b`
+
+#### Scenario: Valor por defecto en un fichero de una columna
+- **WHEN** el delimitador configurado es `|` y el usuario abre un fichero que solo tiene una columna
+- **THEN** ese fichero usa `|` como delimitador al guardarse
 
 ### Requirement: Ancho de la barra lateral
 El ancho de la barra lateral SHALL guardarse como `sidebar_width`, limitado a entre 12 y 60. Un valor guardado fuera de ese rango SHALL ajustarse al límite más cercano al cargarlo.
@@ -46,8 +50,9 @@ Los anchos de columna CSV SHALL guardarse en `csv.column_widths`, indexados por 
 - **THEN** esa entrada se ignora y el resto se conserva
 
 ### Requirement: Modal de ajustes
-La paleta de comandos (`Ctrl+P`) SHALL ofrecer el comando "settings", que abre un diálogo para editar el delimitador CSV:
-- Si el valor introducido (sin espacios alrededor) no tiene exactamente un carácter, SHALL mostrar un aviso y mantener el diálogo abierto.
+La paleta de comandos (`Ctrl+P`) SHALL ofrecer el comando "settings", que abre un diálogo para editar el delimitador CSV por defecto:
+- El diálogo SHALL mostrar el tabulador como `\t` y SHALL aceptar `\t` escrito como valor para indicarlo.
+- Cualquier otro valor (sin espacios alrededor) que no tenga exactamente un carácter SHALL producir un aviso y mantener el diálogo abierto.
 - Si es válido, SHALL persistirlo y cerrar el diálogo.
 - `Esc` o "Cancel" SHALL cerrar sin cambios.
 
@@ -58,3 +63,7 @@ La paleta de comandos (`Ctrl+P`) SHALL ofrecer el comando "settings", que abre u
 #### Scenario: Delimitador demasiado largo
 - **WHEN** el usuario escribe `;;` y pulsa "Save"
 - **THEN** se muestra el aviso "CSV delimiter must be a single character" y el diálogo sigue abierto
+
+#### Scenario: Tabulador
+- **WHEN** el usuario escribe `\t` y pulsa Enter
+- **THEN** el diálogo se cierra, el delimitador por defecto pasa a ser el tabulador y, al volver a abrir "settings", el campo muestra `\t`
