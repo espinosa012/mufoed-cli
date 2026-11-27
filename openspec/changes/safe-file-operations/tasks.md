@@ -7,7 +7,7 @@
 
 ## 2. Escritura atómica
 
-- [ ] 2.1 Crear `src/vg_notebook/managers/atomic_write.py` con `atomic_write_text` según D1. En `tests/test_atomic_write.py`:
+- [x] 2.1 Crear `src/vg_notebook/managers/atomic_write.py` con `atomic_write_text` según D1. En `tests/test_atomic_write.py`:
   - contenido escrito y sin temporales sobrantes en el directorio;
   - un fallo simulado durante la escritura y otro en `os.replace` dejan el fichero original intacto y no dejan temporales;
   - se conservan los permisos de un fichero `0o755`;
@@ -17,7 +17,7 @@
   - la alternativa directa cuando `mkstemp` lanza `PermissionError`.
 
   Verificar con `uv run pytest tests/test_atomic_write.py`.
-- [ ] 2.2 Usar `atomic_write_text` en `FileManager.write_text_file`, `FileManager.save_csv_editor` (`newline=""`) y `ConfigManager._save_config`. Verificar que la suite sigue en verde, incluido el test byte a byte de `endpoints.csv`, y añadir:
+- [x] 2.2 Usar `atomic_write_text` en `FileManager.write_text_file`, `FileManager.save_csv_editor` (`newline=""`) y `ConfigManager._save_config`. Verificar que la suite sigue en verde, incluido el test byte a byte de `endpoints.csv`, y añadir:
   - un test de app para "Fallo durante la escritura": se simula el fallo, el fichero conserva su contenido, se muestra "Save failed" y la pestaña sigue con `*`;
   - un test de `ConfigManager` para "Fallo al guardar un ajuste": `config.json` intacto y sin excepción.
 

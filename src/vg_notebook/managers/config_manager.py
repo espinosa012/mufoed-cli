@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from vg_notebook.managers.atomic_write import atomic_write_text
+
 
 class ConfigManager:
     """Manages application configuration (CSV delimiter, etc.)."""
@@ -90,7 +92,7 @@ class ConfigManager:
             True if successful, False otherwise
         """
         try:
-            self._config_path.write_text(json.dumps(self._config, indent=2), encoding="utf-8")
+            atomic_write_text(self._config_path, json.dumps(self._config, indent=2))
             return True
         except OSError:
             return False

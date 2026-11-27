@@ -12,6 +12,7 @@ except ImportError:  # pragma: no cover
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.editors.csv_document import CsvDocument
 from vg_notebook.editors.csv_editor import CsvEditor
+from vg_notebook.managers.atomic_write import atomic_write_text
 
 
 class FileManager:
@@ -44,7 +45,7 @@ class FileManager:
         Raises:
             OSError: If file cannot be written
         """
-        file_path.write_text(content, encoding="utf-8")
+        atomic_write_text(file_path, content)
 
     @staticmethod
     def extract_pdf_text(file_path: Path) -> str:
@@ -148,7 +149,6 @@ class FileManager:
             OSError: If file cannot be written
         """
         # newline="" keeps the document's own line endings byte for byte.
-        with file_path.open("w", encoding="utf-8", newline="") as handle:
-            handle.write(editor.to_csv_text())
+        atomic_write_text(file_path, editor.to_csv_text(), newline="")
         editor.file_path = file_path
         editor.mark_saved()
