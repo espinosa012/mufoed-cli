@@ -2,8 +2,8 @@
 
 ## 1. Línea base y dependencias
 
-- [ ] 1.1 Ejecutar `uv run pytest -q`, `uv run ruff check` y `uv run pyright` en `fix/csv-data-integrity` y anotar el resultado en "Línea base" al final de este fichero. Verificación: la sección existe y todo está en verde.
-- [ ] 1.2 Añadir `hypothesis` al grupo `dev` de `pyproject.toml` y ejecutar `uv lock` (sin `--upgrade`). Verificar que `uv run python -c "import hypothesis"` funciona. `pandas` se elimina en la tarea 4.4, cuando ya no se use.
+- [x] 1.1 Ejecutar `uv run pytest -q`, `uv run ruff check` y `uv run pyright` en `fix/csv-data-integrity` y anotar el resultado en "Línea base" al final de este fichero. Verificación: la sección existe y todo está en verde.
+- [x] 1.2 Añadir `hypothesis` al grupo `dev` de `pyproject.toml` y ejecutar `uv lock` (sin `--upgrade`). Verificar que `uv run python -c "import hypothesis"` funciona. `pandas` se elimina en la tarea 4.4, cuando ya no se use.
 
 ## 2. Modelo `CsvDocument`
 
@@ -86,3 +86,7 @@
 - Commits por bloque en `fix/csv-data-integrity`; el merge a `main` queda a decisión del usuario.
 - Archivar con `/opsx:archive` tras la verificación final.
 - Siguiente change de la hoja de ruta: `safe-file-operations`.
+
+## Línea base
+
+- 2026-11-27, rama `fix/csv-data-integrity` (58452df): `uv run pytest -q` da **269 passed**; `ruff check` sin avisos; `pyright` con 0 errores y 41 warnings (los de los tests).
