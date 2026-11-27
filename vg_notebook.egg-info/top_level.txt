@@ -1,8 +1,0 @@
-editing
-editor
-editors
-main
-managers
-theme
-theme_manager
-ui

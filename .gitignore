@@ -21,3 +21,14 @@ dist/
 .eggs/
 
 .DS_Store
+
+# Local app state and secrets
+config.json
+.env
+.env.*
+!sample-files/*.env
+!sample-files/.env*
+
+# IDEs
+.idea/
+.vscode/
