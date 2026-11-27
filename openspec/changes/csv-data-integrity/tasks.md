@@ -77,9 +77,9 @@
 
 ## 8. Verificación final
 
-- [ ] 8.1 En un clon limpio de la rama, ejecutar `uv sync --locked && uv run ruff check && uv run ruff format --check && uv run pyright && uv run pytest -q` y `uv run pre-commit run --all-files`. Todo debe pasar.
-- [ ] 8.2 Recorrido guionizado contra la app real (harness `run_test()`) de todos los escenarios de `specs/csv-editing` (base y delta) y de `specs/app-configuration`, usando copias de `sample-files/*.csv` en un directorio temporal. Anotar el resultado al final de este fichero.
-- [ ] 8.3 Ejecutar `openspec validate csv-data-integrity --strict` y `openspec validate --specs --strict`. Ambos deben pasar.
+- [x] 8.1 En un clon limpio de la rama, ejecutar `uv sync --locked && uv run ruff check && uv run ruff format --check && uv run pyright && uv run pytest -q` y `uv run pre-commit run --all-files`. Todo debe pasar.
+- [x] 8.2 Recorrido guionizado contra la app real (harness `run_test()`) de todos los escenarios de `specs/csv-editing` (base y delta) y de `specs/app-configuration`, usando copias de `sample-files/*.csv` en un directorio temporal. Anotar el resultado al final de este fichero.
+- [x] 8.3 Ejecutar `openspec validate csv-data-integrity --strict` y `openspec validate --specs --strict`. Ambos deben pasar.
 
 ## Workflow follow-up
 
@@ -90,3 +90,20 @@
 ## Línea base
 
 - 2026-11-27, rama `fix/csv-data-integrity` (58452df): `uv run pytest -q` da **269 passed**; `ruff check` sin avisos; `pyright` con 0 errores y 41 warnings (los de los tests).
+
+## Notas de implementación
+
+- **D2**: se usa `csv.writer` tal como estaba previsto. En Python 3.11 entrecomilla los valores con `\r` o `\n` aunque no coincidan con el terminador, cosa que se comprobó antes de implementar. La ida y vuelta se verifica con dos propiedades de hypothesis (300 ejemplos cada una, con y sin salto final), para los cuatro delimitadores y los tres fines de línea.
+- **D3**: comprobado empíricamente que `csv.Sniffer` falla con filas irregulares, una sola columna y fichero vacío; esos casos los resuelve el conteo en la cabecera o el valor por defecto.
+- **Vista de texto**: `TextArea` normaliza los fines de línea mezclados al cargar sin emitir `Changed`. `CsvEditor` guarda el texto tal como lo cargó la vista y, si no hay edición real, conserva el texto original del documento. Lo cubre `test_untouched_raw_view_keeps_mixed_newlines`, y en el recorrido 8.2, `endpoints.csv` (CRLF y CR mezclados) queda idéntico byte a byte tras alternar y guardar.
+- **Tests cuyas expectativas cambian**, ambos por diseño:
+  - `test_ctrl_a_select_all` y `test_save_csv_editor`: la vista de texto y el guardado usan ahora el CSV serializado, que termina en salto de línea, en lugar de `"\n".join`.
+  - `test_csv_editor_delimiter_setter` pasa a `test_csv_editor_delimiter_is_read_only` (D6).
+  - Los tests de `CsvDataFrame` y `parse_csv` se reescribieron contra `CsvDocument` y `read_csv`.
+- **8.1**: en un clon limpio pasan ruff, el formato, pyright (0 errores), pytest (350) y los 9 hooks de pre-commit.
+- **8.2**: recorrido guionizado con copias de `sample-files/`: **29/29 OK**, sin discrepancias con las specs. Cubre:
+  - `endpoints.csv` y `test.csv`: detección de `;`, abrir sin cambios, alternar y guardar idéntico;
+  - los escenarios base de `csv-editing`: colores, editar, cancelar, deshacer y rehacer, insertar fila, anchos persistidos y restaurados, y borrado de palabra en la vista de texto;
+  - `app-configuration`: ajustes con `;;`, `|`, `\t` y Esc; valor por defecto en un fichero de una columna; un fichero abierto conserva su delimitador; configuración corrupta.
+
+  Los escenarios delta están cubiertos uno a uno en `tests/test_csv_integrity.py` (25 tests).
