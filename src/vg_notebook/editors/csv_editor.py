@@ -6,7 +6,6 @@ import csv
 import io
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from pyperclip import PyperclipException
 from rich.text import Text
@@ -14,16 +13,13 @@ from textual import events
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.coordinate import Coordinate
-from textual.containers import Container, Horizontal
-from textual.widgets import DataTable, Input, TextArea
+from textual.containers import Container
+from textual.widgets import DataTable, TextArea
 
 import pandas as pd
 import pyperclip
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.theme.theme_manager import load_csv_theme
-
-if TYPE_CHECKING:
-    pass
 
 
 class CsvDataFrame:

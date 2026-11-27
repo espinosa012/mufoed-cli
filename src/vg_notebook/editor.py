@@ -1,16 +1,14 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pyperclip
 # noinspection PyUnresolvedReferences
 from pyperclip import PyperclipException  # type: ignore[attr-defined]
-from rich.text import Text
 from textual import events
 from textual.binding import Binding
 from textual.coordinate import Coordinate
-from textual.widgets import DataTable, TextArea
+from textual.widgets import TextArea
 # noinspection PyProtectedMember
 from textual.widgets._text_area import get_language  # noqa: PLC2701
 
@@ -24,10 +22,6 @@ from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editing.language_detector import LanguageDetector
 from vg_notebook.editing.text_utils import TextUtils
 from vg_notebook.theme.theme_manager import build_text_area_theme
-
-if TYPE_CHECKING:
-    # Avoid circular import for type hints
-    pass
 
 
 class EditorTextArea(TextArea):

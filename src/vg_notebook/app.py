@@ -139,7 +139,6 @@ class VgNotebookApp(App):
         yield Footer()
 
     def on_mount(self) -> None:
-        self.dark = True
         if self._startup_file is not None:
             self.call_later(self._open_startup_file)
         self._update_status_for_content(self.tab_manager.get_current_content())
