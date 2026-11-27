@@ -39,28 +39,28 @@
 
 ## 3. Lectura y escritura en `FileManager`
 
-- [ ] 3.1 Añadir `FileManager.read_csv(path, default_delimiter) -> CsvDocument`, que lee con `newline=""` (D5). Cambiar `save_csv_editor` para que escriba `document.text` con `newline=""` y llame a `mark_saved`. Eliminar `parse_csv` y migrar sus tests de `tests/test_main.py` a `read_csv`. Verificar con tests en `tmp_path` que leer y guardar `sample-files/endpoints.csv` (copiado) sin cambios deja el fichero idéntico byte a byte (`filecmp.cmp(..., shallow=False)`).
+- [x] 3.1 Añadir `FileManager.read_csv(path, default_delimiter) -> CsvDocument`, que lee con `newline=""` (D5). Cambiar `save_csv_editor` para que escriba `document.text` con `newline=""` y llame a `mark_saved`. Eliminar `parse_csv` y migrar sus tests de `tests/test_main.py` a `read_csv`. Verificar con tests en `tmp_path` que leer y guardar `sample-files/endpoints.csv` (copiado) sin cambios deja el fichero idéntico byte a byte (`filecmp.cmp(..., shallow=False)`).
 
 ## 4. Widgets del editor CSV
 
-- [ ] 4.1 Hacer que `CsvEditor` reciba `document` (y conserve el atajo `initial_data=` + `delimiter=`) y delegue en él `header`, `data`, `to_csv_text`, `delimiter` (solo lectura) y `dirty`, con el setter de "descartado" de D6. Eliminar `_data`, `_initial_data` y `_sync_data_to_source`. Verificar que los tests de `TestCsvEditorToggle` y `TestCsvEditorNavigation` siguen pasando y añadir un test del setter `dirty = False`.
-- [ ] 4.2 Hacer que `CsvGrid` dibuje desde `document.rows` con `document.width` columnas (cabecera y filas rellenadas solo para mostrar) y que edite mediante `set_cell`, `insert_row` y `delete_row`. Sustituir el centinela `-2` del historial por entradas con tipo. `Alt+Enter` con cero filas inserta la primera fila. Verificar que los tests de edición, deshacer, rehacer, cabecera y portapapeles de `tests/test_csv_editor.py` pasan sin cambiar sus expectativas, y añadir tests para:
+- [x] 4.1 Hacer que `CsvEditor` reciba `document` (y conserve el atajo `initial_data=` + `delimiter=`) y delegue en él `header`, `data`, `to_csv_text`, `delimiter` (solo lectura) y `dirty`, con el setter de "descartado" de D6. Eliminar `_data`, `_initial_data` y `_sync_data_to_source`. Verificar que los tests de `TestCsvEditorToggle` y `TestCsvEditorNavigation` siguen pasando y añadir un test del setter `dirty = False`.
+- [x] 4.2 Hacer que `CsvGrid` dibuje desde `document.rows` con `document.width` columnas (cabecera y filas rellenadas solo para mostrar) y que edite mediante `set_cell`, `insert_row` y `delete_row`. Sustituir el centinela `-2` del historial por entradas con tipo. `Alt+Enter` con cero filas inserta la primera fila. Verificar que los tests de edición, deshacer, rehacer, cabecera y portapapeles de `tests/test_csv_editor.py` pasan sin cambiar sus expectativas, y añadir tests para:
   - "Filas irregulares" (los tres escenarios);
   - "CSV con solo cabecera" (los dos escenarios).
-- [ ] 4.3 Hacer que `CsvRawEditor` se cree con `document.text` y llame a `document.set_text` en cada cambio. Alternar sin editar en la tabla muestra el mismo texto. Añadir tests para:
+- [x] 4.3 Hacer que `CsvRawEditor` se cree con `document.text` y llame a `document.set_text` en cada cambio. Alternar sin editar en la tabla muestra el mismo texto. Añadir tests para:
   - "Fidelidad de la vista de texto" (comilla sin cerrar);
   - "CSV vacío" (rellenar desde la vista de texto);
   - el escenario "Cambio de formato en la vista de texto" de "Cambios sin guardar en CSV".
-- [ ] 4.4 Eliminar `CsvDataFrame` y el import de `pandas`, sacar `pandas` de `[project].dependencies` y ejecutar `uv lock`. Reescribir los tests `test_data_frame_*` contra `CsvDocument` o eliminarlos si ya están cubiertos en `test_csv_document.py`, dejando constancia en el commit. Verificar que `grep -rn pandas src tests pyproject.toml` no devuelve nada y que `uv run pytest -q` pasa.
+- [x] 4.4 Eliminar `CsvDataFrame` y el import de `pandas`, sacar `pandas` de `[project].dependencies` y ejecutar `uv lock`. Reescribir los tests `test_data_frame_*` contra `CsvDocument` o eliminarlos si ya están cubiertos en `test_csv_document.py`, dejando constancia en el commit. Verificar que `grep -rn pandas src tests pyproject.toml` no devuelve nada y que `uv run pytest -q` pasa.
 
 ## 5. Integración en la app
 
-- [ ] 5.1 En `VgNotebookApp._create_editor_for_path`, abrir `.csv` y `.tsv` con `FileManager.read_csv(path, config.csv_delimiter)` (D8). Tests de app (`run_test`) para:
+- [x] 5.1 En `VgNotebookApp._create_editor_for_path`, abrir `.csv` y `.tsv` con `FileManager.read_csv(path, config.csv_delimiter)` (D8). Tests de app (`run_test`) para:
   - "Abrir un CSV" y "Abrir un TSV";
   - "Punto y coma con valor por defecto coma";
   - "Abrir no marca cambios": abrir un CSV con filas irregulares, comillas y CRLF, pulsar `Ctrl+,` dos veces y comprobar que la etiqueta no tiene `*`.
-- [ ] 5.2 Hacer que `_apply_csv_delimiter` solo persista el valor (D7). Test del escenario "Cambiar el ajuste con un fichero abierto": el fichero abierto con `;` se guarda con `;` tras cambiar el valor por defecto a `,`.
-- [ ] 5.3 Guardado de extremo a extremo desde la app. Tests para:
+- [x] 5.2 Hacer que `_apply_csv_delimiter` solo persista el valor (D7). Test del escenario "Cambiar el ajuste con un fichero abierto": el fichero abierto con `;` se guarda con `;` tras cambiar el valor por defecto a `,`.
+- [x] 5.3 Guardado de extremo a extremo desde la app. Tests para:
   - "Delimitador dentro de un valor";
   - "Comillas dentro de un valor";
   - "Campo multilínea";
@@ -69,7 +69,7 @@
 
 ## 6. Ajustes: tabulador
 
-- [ ] 6.1 Hacer que `SettingsModal` muestre `\t` cuando el delimitador es un tabulador y que el callback de `action_open_settings` traduzca `\t` a tabulador antes de `strip()` (D7). Tests para el escenario "Tabulador" (incluido reabrir el diálogo) y para que el escenario "Delimitador demasiado largo" siga igual.
+- [x] 6.1 Hacer que `SettingsModal` muestre `\t` cuando el delimitador es un tabulador y que el callback de `action_open_settings` traduzca `\t` a tabulador antes de `strip()` (D7). Tests para el escenario "Tabulador" (incluido reabrir el diálogo) y para que el escenario "Delimitador demasiado largo" siga igual.
 
 ## 7. Documentación
 
