@@ -9,8 +9,8 @@ from textual.app import App, ComposeResult
 from textual.coordinate import Coordinate
 from rich.text import Text
 
-from editors.csv import CsvEditor, CsvDataFrame, CsvGrid, CsvRawEditor
-from editing.keys import KeyEnum
+from vg_notebook.editors.csv_editor import CsvEditor, CsvDataFrame, CsvGrid, CsvRawEditor
+from vg_notebook.editing.keys import KeyEnum
 
 
 class TestCsvEditorToggle:

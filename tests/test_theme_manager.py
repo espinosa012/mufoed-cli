@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from theme.theme_manager import (
+from vg_notebook.theme.theme_manager import (
     DEFAULT_THEME,
     _parse_style_string,
     build_text_area_theme,
@@ -93,7 +93,7 @@ class TestLoadTheme:
         theme_file = tmp_path / "theme.json"
         theme_file.write_text(json.dumps(theme_data))
 
-        monkeypatch.setattr("theme.loader.ThemeLoader._default_theme_path", lambda self=None: theme_file)
+        monkeypatch.setattr("vg_notebook.theme.loader.ThemeLoader._default_theme_path", lambda self=None: theme_file)
 
         styles = load_theme(None)
         assert styles["json.label"].bold is True
@@ -139,7 +139,9 @@ class TestLoadTheme:
         assert "env.key" in styles
 
     def test_existing_theme_file(self):
-        project_theme = Path(__file__).resolve().parent.parent / "theme.json"
+        project_theme = (
+            Path(__file__).resolve().parent.parent / "src" / "vg_notebook" / "theme" / "theme.json"
+        )
         if project_theme.exists():
             styles = load_theme(project_theme)
             assert "heading1" in styles

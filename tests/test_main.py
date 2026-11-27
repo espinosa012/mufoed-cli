@@ -4,11 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from editor import EditorTextArea
-from editors.csv import CsvEditor
-from editing.keys import KeyEnum
-from main import VgNotebookApp
-from ui.modals import (
+from vg_notebook.editor import EditorTextArea
+from vg_notebook.editors.csv_editor import CsvEditor
+from vg_notebook.editing.keys import KeyEnum
+from vg_notebook.app import VgNotebookApp
+from vg_notebook.ui.modals import (
     DeleteConfirmModal,
     FilenamePromptModal,
     InfoModal,
@@ -265,8 +265,8 @@ class TestAppInit:
         def fake_open(_path):
             return FakePdf()
 
-        monkeypatch.setattr("managers.file_manager.pdfplumber", SimpleNamespace(open=fake_open), raising=False)
-        from managers.file_manager import FileManager
+        monkeypatch.setattr("vg_notebook.managers.file_manager.pdfplumber", SimpleNamespace(open=fake_open), raising=False)
+        from vg_notebook.managers.file_manager import FileManager
         out = FileManager.extract_pdf_text(tmp_path / "sample.pdf")
         assert out == "--- Page 1 ---\nOne\n\n--- Page 2 ---\nTwo"
 
@@ -280,8 +280,8 @@ class TestAppInit:
             def __exit__(self, exc_type, exc, tb):
                 return False
 
-        monkeypatch.setattr("managers.file_manager.pdfplumber", SimpleNamespace(open=lambda _path: FakePdf()), raising=False)
-        from managers.file_manager import FileManager
+        monkeypatch.setattr("vg_notebook.managers.file_manager.pdfplumber", SimpleNamespace(open=lambda _path: FakePdf()), raising=False)
+        from vg_notebook.managers.file_manager import FileManager
         with pytest.raises(RuntimeError):
             FileManager.extract_pdf_text(tmp_path / "secret.pdf")
 
@@ -303,7 +303,7 @@ class TestAppInit:
             def __exit__(self, exc_type, exc, tb):
                 return False
 
-        monkeypatch.setattr("managers.file_manager.pdfplumber", SimpleNamespace(open=lambda _path: FakePdf()), raising=False)
+        monkeypatch.setattr("vg_notebook.managers.file_manager.pdfplumber", SimpleNamespace(open=lambda _path: FakePdf()), raising=False)
 
         app = VgNotebookApp(start_path=tmp_path)
         async with app.run_test() as pilot:
@@ -352,7 +352,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text("{invalid json!!!", encoding="utf-8")
 
-        from managers.config_manager import ConfigManager
+        from vg_notebook.managers.config_manager import ConfigManager
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -360,7 +360,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text('["not", "a", "dict"]', encoding="utf-8")
 
-        from managers.config_manager import ConfigManager
+        from vg_notebook.managers.config_manager import ConfigManager
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -368,7 +368,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text('{"other": 1}', encoding="utf-8")
 
-        from managers.config_manager import ConfigManager
+        from vg_notebook.managers.config_manager import ConfigManager
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -376,7 +376,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text('{"csv": [1, 2, 3]}', encoding="utf-8")
 
-        from managers.config_manager import ConfigManager
+        from vg_notebook.managers.config_manager import ConfigManager
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -384,7 +384,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text('{"csv": {"delimiter": 42}}', encoding="utf-8")
 
-        from managers.config_manager import ConfigManager
+        from vg_notebook.managers.config_manager import ConfigManager
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -392,14 +392,14 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text('{"csv": {"delimiter": ";;"}}', encoding="utf-8")
 
-        from managers.config_manager import ConfigManager
+        from vg_notebook.managers.config_manager import ConfigManager
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
     def test_set_delimiter_persists_to_disk(self, tmp_path):
         config_file = tmp_path / "config.json"
 
-        from managers.config_manager import ConfigManager
+        from vg_notebook.managers.config_manager import ConfigManager
         mgr = ConfigManager(config_file)
         mgr.csv_delimiter = ";"
         assert mgr.csv_delimiter == ";"
@@ -411,7 +411,7 @@ class TestConfigManagerEdges:
     def test_default_creates_config_nonexistent(self, tmp_path):
         config_file = tmp_path / "nonexistent" / "config.json"
 
-        from managers.config_manager import ConfigManager
+        from vg_notebook.managers.config_manager import ConfigManager
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
 
@@ -423,39 +423,39 @@ class TestFileManager:
         file_path = tmp_path / "test.txt"
         file_path.write_text("hello world", encoding="utf-8")
 
-        from managers.file_manager import FileManager
+        from vg_notebook.managers.file_manager import FileManager
         assert FileManager.read_text_file(file_path) == "hello world"
 
     def test_read_text_file_raises_on_missing(self, tmp_path):
-        from managers.file_manager import FileManager
+        from vg_notebook.managers.file_manager import FileManager
         with pytest.raises(OSError):
             FileManager.read_text_file(tmp_path / "nonexistent.txt")
 
     def test_write_text_file(self, tmp_path):
         file_path = tmp_path / "output.txt"
 
-        from managers.file_manager import FileManager
+        from vg_notebook.managers.file_manager import FileManager
         FileManager.write_text_file(file_path, "content")
 
         assert file_path.read_text(encoding="utf-8") == "content"
 
     def test_parse_csv_comma_delimiter(self):
-        from managers.file_manager import FileManager
+        from vg_notebook.managers.file_manager import FileManager
         rows = FileManager.parse_csv("a,b,c\n1,2,3", ",")
         assert rows == [["a", "b", "c"], ["1", "2", "3"]]
 
     def test_parse_csv_semicolon_delimiter(self):
-        from managers.file_manager import FileManager
+        from vg_notebook.managers.file_manager import FileManager
         rows = FileManager.parse_csv("x;y\n4;5", ";")
         assert rows == [["x", "y"], ["4", "5"]]
 
     def test_parse_csv_empty_text(self):
-        from managers.file_manager import FileManager
+        from vg_notebook.managers.file_manager import FileManager
         rows = FileManager.parse_csv("", ",")
         assert rows == [[""]]
 
     def test_parse_csv_single_row(self):
-        from managers.file_manager import FileManager
+        from vg_notebook.managers.file_manager import FileManager
         rows = FileManager.parse_csv("only,row", ",")
         assert rows == [["only", "row"]]
 
@@ -468,7 +468,7 @@ class TestFileManager:
             def compose(self):
                 yield editor
 
-        from managers.file_manager import FileManager
+        from vg_notebook.managers.file_manager import FileManager
 
         async with _App().run_test() as pilot:
             await pilot.pause()
@@ -488,7 +488,7 @@ class TestFileManager:
             def compose(self):
                 yield editor
 
-        from managers.file_manager import FileManager
+        from vg_notebook.managers.file_manager import FileManager
 
         async with _App().run_test() as pilot:
             await pilot.pause()
@@ -499,8 +499,8 @@ class TestFileManager:
         assert editor.dirty is False
 
     def test_extract_pdf_text_no_pdfplumber(self, monkeypatch, tmp_path):
-        monkeypatch.setattr("managers.file_manager.pdfplumber", None)
-        from managers.file_manager import FileManager
+        monkeypatch.setattr("vg_notebook.managers.file_manager.pdfplumber", None)
+        from vg_notebook.managers.file_manager import FileManager
         with pytest.raises(RuntimeError, match="not installed"):
             FileManager.extract_pdf_text(tmp_path / "fake.pdf")
 

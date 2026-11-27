@@ -1,31 +1,42 @@
 [project]
 name = "vg-notebook"
 version = "0.1.0"
-description = "Terminal Markdown editor built with Textual"
-requires-python = ">=3.10"
+description = "Terminal multi-tab notebook editor (Markdown, JSON, env, CSV, PDF) built with Textual"
+readme = "README.md"
+requires-python = ">=3.11"
 authors = [
     { name = "espinosa012" },
 ]
 dependencies = [
-    "textual[syntax]>=0.40.0",
+    "textual[syntax]>=8,<9",
     "pyperclip>=1.8.0",
     "pdfplumber>=0.11.0",
     "pandas",
 ]
 
-[project.optional-dependencies]
+[project.scripts]
+vg-notebook = "vg_notebook.app:main"
+
+[dependency-groups]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
+    "ruff>=0.8",
+    "pyright>=1.1.390",
+    "pre-commit>=4.0",
 ]
 
 [build-system]
 requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-py-modules = ["main", "editor", "theme_manager"]
-packages = ["ui", "ui.modals", "ui.widgets", "managers", "editing", "editing.assistants", "editors", "theme"]
+[tool.setuptools.packages.find]
+where = ["src"]
 
-[project.scripts]
-vg-notebook = "main:main"
+[tool.setuptools.package-data]
+vg_notebook = ["theme/theme.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+

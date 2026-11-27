@@ -5,8 +5,8 @@ from textual.app import App, ComposeResult
 from textual.coordinate import Coordinate
 from rich.text import Text
 
-from editor import EditorTextArea
-from editing.keys import KeyEnum
+from vg_notebook.editor import EditorTextArea
+from vg_notebook.editing.keys import KeyEnum
 
 
 class _EditorHarnessApp(App):
