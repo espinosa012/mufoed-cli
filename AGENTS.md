@@ -1,36 +1,49 @@
 # vg-notebook — agent notes
 
 ## Project shape
-- `main.py`: `VgNotebookApp(App)` — app orchestration, bindings, modals, sidebar/tab management
-- `editor.py`: `EditorTextArea` (main text editor with language assistants)
-- `editors/csv_editor.py`: `CsvEditor(Container)` — grid + raw views, `CsvGrid(DataTable)`, `CsvRawEditor(TextArea)`
-- `managers/`: `ConfigManager`, `FileManager`, `TabManager`
-- `editing/`: language assistants under `assistants/`
-- `theme/`: parser, loader, builder, defaults, aliases — plus `theme_manager.py` backward-compat shim
-- `ui/`: modals (`ui/modals/`), widgets (`ui/widgets/`)
-- `pyproject.toml` `py-modules`: `["main", "editor", "theme_manager"]` (the shim imports `from theme` internally). `packages`: `["ui", "ui.modals", "ui.widgets", "managers", "editing", "editing.assistants", "editors", "theme"]`
+All code lives in the `vg_notebook` package under `src/` (absolute imports: `from vg_notebook.x import ...`).
+- `src/vg_notebook/app.py`: `VgNotebookApp(App)` — app orchestration, bindings, modals, sidebar/tab management; `main()` is the `vg-notebook` entry point (`python -m vg_notebook` also works)
+- `src/vg_notebook/editor.py`: `EditorTextArea` (main text editor with language assistants)
+- `src/vg_notebook/editors/csv_editor.py`: `CsvEditor(Container)` — grid + raw views, `CsvGrid(DataTable)`, `CsvRawEditor(TextArea)`
+- `src/vg_notebook/managers/`: `ConfigManager`, `FileManager`, `TabManager`
+- `src/vg_notebook/editing/`: key constants (`keys.py`), language detection, text utils, assistants under `assistants/`
+- `src/vg_notebook/theme/`: `theme.json` (packaged default theme), parser, loader, builder, defaults, aliases — plus `theme_manager.py` backward-compat shim
+- `src/vg_notebook/ui/`: modals (`ui/modals/`), widgets (`ui/widgets/`), command palette providers
+- Packaging: setuptools with `packages.find where = ["src"]`; `theme/theme.json` is package data.
 
-## Run and test
-- Launch: `bash vg-notebook.sh` or `uv run main.py [path]`.
-- Tests: `.venv/bin/python -m pytest tests/ -v` (189 tests, `pytest-asyncio`, Textual `run_test()` harness).
-- Single file: `.venv/bin/python -m pytest tests/test_editor.py -v`.
-- No lint/typecheck task configured.
+## Run, test, lint
+- Python ≥ 3.11 (pinned to 3.11 locally via `.python-version`), environment managed by `uv`.
+- Launch: `uv run vg-notebook [path]` or `bash vg-notebook.sh [path]` (the script cds into the repo first).
+- Tests: `uv run pytest` (single file: `uv run pytest tests/test_editor.py -v`).
+- Lint / format: `uv run ruff check`, `uv run ruff format`.
+- Types: `uv run pyright` (basic mode, must report 0 errors).
+- All hooks: `uv run pre-commit run --all-files`. CI runs ruff, pyright and pytest on 3.11–3.13.
+- Everything above must pass before committing.
+
+## Spec-driven workflow (OpenSpec)
+- Specs (current behavior contracts) live in `openspec/specs/<capability>/spec.md`; changes in `openspec/changes/<name>/` (proposal, design, delta specs, tasks). Artifacts are written in Spanish; code, identifiers and docstrings in English.
+- New behavior or behavior fixes start with a change proposal (`/opsx:propose`), are implemented with `/opsx:apply` and archived with `/opsx:archive`.
+- Starting analysis and roadmap: `notes/analisis-2026-11-27.md`.
 
 ## Testing
-- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`.
-- Apps created with `app = VgNotebookApp()` + `async with app.run_test() as pilot:`. Use `await pilot.pause()` to let async events settle.
+- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_isolation.py`.
+- `tests/conftest.py` has an autouse fixture that chdirs into `tmp_path`: tests must never read or write files in the repository (notably `config.json`).
+- Apps created with `app = VgNotebookApp()` + `async with app.run_test() as pilot:`. Use `await pilot.pause()` to let async events settle. `asyncio_mode = "auto"` is configured.
 - `test_editor.py` uses `_EditorHarnessApp(App)` helper for isolated editor tests.
-- Mock `pyperclip` and file I/O when appropriate. Test both success and error paths.
-- All 189 tests must pass before committing.
+- Mock `pyperclip` and file I/O when appropriate; `monkeypatch.setattr` targets use full module paths (`"vg_notebook.managers.file_manager.pdfplumber"`). Test both success and error paths.
+- Pyright relaxes `reportOptionalMemberAccess` / `reportAttributeAccessIssue` for `tests/` only.
 
-## Shortcuts (from code — README is stale on some)
+## Typing suppressions
+- Inline `# pyright: ignore[...]` is allowed only with a preceding `# TODO(<openspec-change>): ...` comment naming the change that removes it (today: duck-typed `self.app` access → `document-model-and-messages`; private `get_language` → `language-registry`).
+
+## Shortcuts (from code)
 - App-level (Ctrl on all OSes): `Ctrl+Q/S/W/B/N`, `Ctrl+P` (command palette), `Ctrl+,` (CSV toggle), `Ctrl+PgDown/PgUp` (next/prev tab), `Ctrl+1..9` (select tab).
 - Editor-level (in `EditorTextArea.BINDINGS`): `Ctrl+D` (duplicate), `Ctrl+A/Z/Y`, `Super+C/X/V` (macOS clipboard), `Ctrl/Alt+Backspace/Delete` (word delete), `Ctrl/Alt+Left/Right` (word nav), `Ctrl/Alt+Shift+Left/Right` (word select).
 - Toggle focus: `Alt+Tab` (not `Ctrl+T`).
-- `Tab` in EditorTextArea: 4-space indent (not widget focus change). In CsvGrid: `Tab`/`Shift+Tab` column navigation (wraps around).
+- `Tab` in EditorTextArea: 4-space indent (not widget focus change). In CsvGrid: `Tab`/`Shift+Tab` commit and move right/left (no wrap-around).
 
 ## File-type flows
-- `.csv` → `CsvEditor` (grid + raw toggle via `Ctrl+,`). Delimiter from `config.json` (`csv.delimiter`); settings modal persists changes and updates all open CSV viewers.
+- `.csv` → `CsvEditor` (grid + raw toggle via `Ctrl+,`). Delimiter from `config.json` (`csv.delimiter`); settings modal persists changes.
 - `.pdf` → `EditorTextArea` read-only after `pdfplumber` `extract_text(layout=True)`. Encrypted PDF → info modal error.
 - `.md` → `EditorTextArea`, forced to markdown language.
 - `.env`, `.env.*`, `*.env` → env language mode (bash parser + custom ENV query).
@@ -47,18 +60,17 @@
 - JSON: auto-pairs, empty-pair backspace, key quote → `: ` assist, Enter appends trailing comma, `{`/`[` block expansion.
 - Env: Enter/Space on key-only lines inserts `=`.
 - Markdown: Enter on list items auto-continues (unordered keeps marker, ordered increments, preserves indent). Enter on empty list item exits.
-- Pairs: auto-close `""`, `()`, `{}`, `[]`, backspace handling for empty pairs.
+- Pairs: auto-close `""`, `''`, `()`, `{}`, `[]`, backspace handling for empty pairs.
 - `Ctrl+D` duplicates selection or entire current line.
-- `Ctrl+C`/`Ctrl+X` route through `pyperclip`; with no selection, Textual's TextArea default handles the whole line.
+- `Ctrl+C`/`Ctrl+X` route through `pyperclip`.
 
 ## Theme system
-- Scoped schema: `common`, `markdown`, `json`, `python`, `shell`, `env`, `csv`.
+- Scoped schema: `common`, `markdown`, `json`, `python`, `shell`, `env`, `csv` (note: scopes are currently flattened into one token map — last scope wins; see `scoped-themes` in the roadmap).
 - `csv.column_colors` is a list (not a syntax token); colors wrap when columns exceed list length.
-- `ThemeLoader` is forgiving: missing/malformed → falls back to `DEFAULT_THEME`. Flat legacy keys still accepted.
-- Backward compat via `theme/theme_manager.py` shim; new code imports from `theme` package.
-- Editor imports: `from theme.theme_manager import build_text_area_theme` (shim).
+- `ThemeLoader` is forgiving: missing/malformed file → falls back to `DEFAULT_THEME`. Flat legacy keys still accepted.
+- Backward compat via `vg_notebook/theme/theme_manager.py` shim; new code imports from `vg_notebook.theme`.
 
 ## Config
-- `ConfigManager` persists to `config.json`. CSV delimiter via `csv_delimiter` property; getter returns stored delimiter, setter writes to disk.
-- `FileManager` static methods: `read_text_file`, `save_editor`, `parse_csv`, `save_csv_editor`, `extract_pdf_text`.
-- Public API on CsvEditor: `get_row_values(row_index)` returns list of strings for a row.
+- `ConfigManager` persists to `config.json` in the current working directory (untracked). CSV delimiter via `csv_delimiter` property; getter returns stored delimiter, setter writes to disk.
+- `FileManager` static methods: `read_text_file`, `write_text_file`, `save_editor`, `parse_csv`, `save_csv_editor`, `extract_pdf_text`.
+- Public API on `CsvGrid`: `get_row_values(row_index)` returns list of strings for a row.

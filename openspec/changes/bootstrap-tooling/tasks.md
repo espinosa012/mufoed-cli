@@ -62,9 +62,9 @@
 
 ## 10. Documentación
 
-- [ ] 10.1 Mover con `git mv` `REFACTORING.md`, `THEME_REFACTORING.md` y `csv-refactor.md` a `docs/history/`. Verificar que `git status` los muestra como *renamed*.
-- [ ] 10.2 Reescribir `README.md` según D12, con la nota BREAKING del comando de lanzamiento. Verificar que cada atajo del README existe en `VgNotebookApp.BINDINGS`, `EditorTextArea.BINDINGS` o `CsvGrid.BINDINGS` (revisión con `grep`) y que los comandos de "Desarrollo" funcionan tal como están escritos.
-- [ ] 10.3 Actualizar `AGENTS.md` según D12: rutas `src/vg_notebook/...`, comandos `uv run pytest`, `uv run ruff check` y `uv run pyright`, sin cifra de tests y con una sección sobre `openspec/` y el flujo SDD. Verificar que todas las rutas citadas existen (`grep -o 'src/vg_notebook[^` )]*'` y comprobar cada una con `test -e`).
+- [x] 10.1 Mover con `git mv` `REFACTORING.md`, `THEME_REFACTORING.md` y `csv-refactor.md` a `docs/history/`. Verificar que `git status` los muestra como *renamed*.
+- [x] 10.2 Reescribir `README.md` según D12, con la nota BREAKING del comando de lanzamiento. Verificar que cada atajo del README existe en `VgNotebookApp.BINDINGS`, `EditorTextArea.BINDINGS` o `CsvGrid.BINDINGS` (revisión con `grep`) y que los comandos de "Desarrollo" funcionan tal como están escritos.
+- [x] 10.3 Actualizar `AGENTS.md` según D12: rutas `src/vg_notebook/...`, comandos `uv run pytest`, `uv run ruff check` y `uv run pyright`, sin cifra de tests y con una sección sobre `openspec/` y el flujo SDD. Verificar que todas las rutas citadas existen (`grep -o 'src/vg_notebook[^` )]*'` y comprobar cada una con `test -e`).
 
 ## 11. Verificación final
 

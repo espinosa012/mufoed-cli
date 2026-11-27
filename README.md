@@ -1,164 +1,173 @@
 # vg-notebook
 
-`vg-notebook` is a terminal-based multi-tab text editor built with [Textual](https://textual.textualize.io/), with a strong focus on Markdown editing.
+`vg-notebook` is a terminal multi-tab notebook editor built with [Textual](https://textual.textualize.io/).
+It is focused on Markdown and also handles JSON, `.env`, CSV (table and raw views) and read-only PDF.
 
-It includes:
-
-- multi-tab editing
-- file explorer sidebar
-- system clipboard support
-- custom Markdown syntax highlighting (including different colors for h1..h6)
-- safe save/discard prompts for unsaved changes
+- Multi-tab editing with unsaved-changes protection
+- File explorer sidebar (ASCII icons, mouse-resizable, delete with confirmation)
+- System clipboard integration
+- Syntax highlighting with per-level Markdown heading colors (tree-sitter)
+- Writing assists: auto-closing pairs, Markdown lists and code fences, JSON and `.env` helpers
+- CSV editor with a table view and a raw text view (`Ctrl+,`)
+- PDF text extraction in a read-only tab
 
 ## Requirements
 
-- Python 3.10+
-- `uv` installed (recommended), or `pip`
+- Python 3.11 or newer
+- [uv](https://docs.astral.sh/uv/)
 
-## Quick Start
+## Quick start
 
-From the project root:
+From the repository root:
+
+```bash
+uv run vg-notebook
+```
+
+or use the wrapper script, which forwards all arguments to the same command:
 
 ```bash
 bash vg-notebook.sh
 ```
 
-This script will:
+`uv` creates the virtual environment and installs dependencies on first run.
 
-1. create `.venv` if missing
-2. install required dependencies
-3. run the app with `uv run main.py`
+> **Breaking change:** `uv run main.py` no longer exists. The code now lives in the `vg_notebook`
+> package under `src/`; use `uv run vg-notebook` (or `python -m vg_notebook`) instead.
 
-## Start with a Specific Path
-
-You can launch with an optional path argument:
+### Start with a path
 
 ```bash
-bash vg-notebook.sh path/to/file.md
+uv run vg-notebook notes/             # directory: becomes the explorer root
+uv run vg-notebook notes/today.md     # file: opens it (its folder becomes the root)
+uv run vg-notebook notes/new-idea.md  # missing file: it is created and opened
 ```
 
-or
+`vg-notebook.sh` runs from the repository directory, so relative paths passed to the script are
+resolved against the repository, and `config.json` is stored there.
 
-```bash
-bash vg-notebook.sh path/to/directory
-```
+## Keyboard shortcuts
 
-- If you pass a file, it opens automatically in a tab.
-- If you pass a directory, the sidebar starts at that directory.
+### Application
 
-You can also run directly:
+| Keys | Action |
+|---|---|
+| `Ctrl+N` | New untitled file (`untitled-1`, `untitled-2`, …) |
+| `Ctrl+S` | Save (asks for a name for untitled files; `.md` is added if there is no extension) |
+| `Ctrl+W` | Close tab (asks to save if there are unsaved changes) |
+| `Ctrl+Q` | Quit (asks for every file with unsaved changes) |
+| `Ctrl+B` | Show/hide the sidebar |
+| `Alt+Tab` | Move focus between the sidebar and the editor |
+| `Ctrl+P` | Command palette (includes **settings**) |
+| `Ctrl+PgDown` / `Ctrl+PgUp` | Next / previous tab (wraps around) |
+| `Ctrl+1` … `Ctrl+9` | Go to tab by position |
+| `Delete` (in the sidebar) | Delete the selected file or folder, after confirmation |
 
-```bash
-uv run main.py [path]
-```
+### Text editor
 
-## Core Behavior
+| Keys | Action |
+|---|---|
+| `Tab` | Indent with 4 spaces (does not move focus) |
+| `Ctrl+A` / `Super+A` | Select all |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste with the system clipboard (`Super+C/X/V` on macOS) |
+| `Ctrl+D` | Duplicate the selection, or the current line |
+| `Shift+Arrows` | Extend the selection |
+| `Ctrl+Left/Right`, `Alt+Left/Right` | Move by word |
+| `Ctrl+Shift+Left/Right`, `Alt+Shift+Left/Right` | Select by word |
+| `Ctrl+Backspace/Delete`, `Alt+Backspace/Delete` | Delete word left / right |
 
-### Tabs
+### CSV editor
 
-- One tab per file (no duplicate tabs for the same path).
-- Dirty tabs display `*` in the tab title.
-- Closing a dirty tab shows a confirmation modal.
+| Keys | Action |
+|---|---|
+| `Ctrl+,` | Toggle table / raw text view |
+| Type a character | Start editing the cell, replacing its value |
+| `F2` | Edit the cell keeping its value |
+| `Enter` / `Tab` / `Shift+Tab` | Commit and move down / right / left |
+| `Esc` | Cancel the current edit |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo cell edits and row insertions |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste the cell value |
+| `Alt+Enter` | Insert an empty row below |
+| `Ctrl+Shift+Left/Right` | Narrow / widen the column (also drag the column border with the mouse) |
 
-### New Files
+## File types
 
-- `Ctrl+N` creates a new untitled tab.
-- Untitled files are saved on demand:
-  - the app asks for a filename in a centered input modal
-  - if no extension is provided, `.md` is used by default
+| File | Behavior |
+|---|---|
+| `.md` | Markdown highlighting; `Enter` continues lists (`-`, `*`, `+`, `1.`, `1)`) and exits on an empty item; typing a third backtick expands a code fence |
+| `.json` | `{`/`[` expand into indented blocks, key quotes insert `: `, `Enter` adds a trailing comma |
+| `.env`, `.env.*`, `*.env` | Env highlighting; `Space`/`Enter` after a bare key inserts `=` |
+| `.csv` | Table view and raw view, column colors from the theme, column widths remembered per file |
+| `.pdf` | Read-only extracted text with `--- Page N ---` markers; encrypted PDFs show an error dialog |
+| Others | Highlighting by extension (`.py`, `.toml`, `.yaml`, `.html`, `.css`, `.js`, `.ts`, `.sh`, `.sql`) or plain text |
 
-### File Explorer
+## Configuration
 
-- ASCII-only tree icons (terminal-friendly look).
-- Open files by selecting them in the sidebar.
-- `Delete` on a selected file/folder asks for confirmation.
+Settings are stored in `config.json` in the working directory (the repository directory when you
+use `vg-notebook.sh`). The file is created the first time a setting is saved and is not tracked
+by git.
 
-### Save / Close Safety
+- `csv.delimiter`: single character used to read and write CSV files (change it from the command
+  palette → **settings**)
+- `sidebar_width`: sidebar width (12–60), saved when you resize it with the mouse
+- `csv.column_widths`: column widths per CSV file
 
-- Unsaved changes trigger a modal before close/quit.
-- Modal options:
-  - `Yes`: save then continue
-  - `No`: discard and continue
-  - `Esc`: cancel
+## Theme
 
-## Keyboard Shortcuts
+Colors come from [`src/vg_notebook/theme/theme.json`](src/vg_notebook/theme/theme.json), merged over a
+built-in Dracula-inspired default. Sections: `common`, `markdown`, `json`, `python`, `shell`,
+`env` and `csv`. A flat legacy format (no sections) is also accepted.
 
-All app shortcuts use `Ctrl` across platforms.
-
-- `Ctrl+N` - New file
-- `Ctrl+S` - Save current file
-- `Ctrl+W` - Close current tab
-- `Ctrl+Q` - Quit app
-- `Ctrl+B` - Toggle sidebar
-- `Ctrl+T` - Toggle focus (sidebar/editor)
-- `Ctrl+A` - Select all
-- `Ctrl+Z` - Undo
-- `Ctrl+Y` - Redo
-- `Ctrl+1..9` - Jump to tab by index
-
-### Text Editing (Editor)
-
-- `Tab` inserts 4 spaces (does not change widget focus)
-- `Shift + Arrow keys` selects text
-- `Ctrl + Left/Right` moves by word
-- `Ctrl + Shift + Left/Right` selects by word
-- `Ctrl + Backspace/Delete` deletes word left/right
-
-On macOS, the editor also supports:
-
-- `Cmd+C`, `Cmd+X`, `Cmd+V` for copy/cut/paste
-- `Cmd+A` for select all
-- `Option + Left/Right` and `Option + Shift + Left/Right` for word movement/selection
-- `Option + Backspace/Delete` for word deletion
-
-## Markdown Features
-
-Markdown files use custom syntax highlighting with tree-sitter.
-
-- h1..h6 have distinct colors
-- links, list markers, inline code, escapes, and punctuation are styled
-- pressing `Enter` on list items auto-continues lists:
-  - unordered lists keep the marker (`-`, `*`, `+`)
-  - ordered lists increment numbers (`1.` -> `2.`)
-  - indentation level is preserved
-- pressing `Enter` on an empty list item exits the list
-
-## Theme Configuration
-
-Theme values come from `theme.json`.
-
-You can customize styles using tree-sitter token keys. For headings by level, use:
-
-- `heading_1` .. `heading_6`
-- `heading_1.marker` .. `heading_6.marker`
-
-Example:
+Styles are space-separated words: modifiers (`bold`, `italic`, `underline`, `strike`, `dim`), a
+color (`#rrggbb` or a name) and `on <color>` for the background. Headings use `heading1`…`heading6`
+(aliases: `h1`…`h6`, `heading_1`…`heading_6`), each with a `.marker` variant. `csv.column_colors`
+is a list of colors that repeats when there are more columns than colors.
 
 ```json
 {
-  "heading_1": "bold #ff79c6",
-  "heading_2": "bold #ffb86c",
-  "heading_3": "bold #f1fa8c",
-  "heading_4": "bold #50fa7b",
-  "heading_5": "bold #8be9fd",
-  "heading_6": "bold #bd93f9"
+  "markdown": {
+    "heading1": "bold #ff79c6",
+    "heading2": "bold #ffb86c"
+  },
+  "csv": {
+    "column_colors": ["#8be9fd", "#50fa7b", "#ffb86c"]
+  }
 }
 ```
 
-If `theme.json` is missing or invalid, the app falls back to built-in defaults.
+If the file is missing or invalid, the built-in theme is used.
 
-## Testing
-
-Run the test suite with:
+## Development
 
 ```bash
-.venv/bin/python -m pytest tests/ -v
+uv sync                          # create .venv with runtime and dev dependencies
+uv run pytest                    # tests (Textual run_test harness, pytest-asyncio)
+uv run ruff check                # lint
+uv run ruff format               # format
+uv run pyright                   # type-check
+uv run pre-commit install        # run ruff and pyright on every commit
 ```
 
-## Project Structure
+CI (GitHub Actions) runs lint, format check, pyright and tests on Python 3.11, 3.12 and 3.13.
 
-- `main.py` - app orchestration, keybindings, modals, sidebar/tab management
-- `editor.py` - custom TextArea behavior, clipboard integration, list editing helpers
-- `theme_manager.py` - theme parsing and TextArea theme building
-- `theme.json` - user-editable syntax style configuration
-- `vg-notebook.sh` - setup + run script
+Changes follow a spec-driven workflow with [OpenSpec](https://github.com/Fission-AI/OpenSpec):
+specs live in [`openspec/specs/`](openspec/specs/) and in-flight changes in
+[`openspec/changes/`](openspec/changes/).
+
+## Project structure
+
+```
+src/vg_notebook/
+├── app.py            # VgNotebookApp: layout, bindings, file/tab/quit flows, entry point
+├── editor.py         # EditorTextArea: text editor with language assistants
+├── editors/
+│   └── csv_editor.py # CsvEditor (table + raw views), CsvGrid, CsvRawEditor
+├── editing/          # key constants, language detection, text utils, assistants/
+├── managers/         # ConfigManager, FileManager, TabManager
+├── theme/            # theme.json, loader, parser, builder, defaults, aliases
+└── ui/               # modals/, widgets/, command palette providers
+tests/                # pytest suite
+openspec/             # specs and changes (spec-driven development)
+docs/history/         # notes from earlier refactors
+```
