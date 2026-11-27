@@ -67,3 +67,10 @@ La paleta de comandos (`Ctrl+P`) SHALL ofrecer el comando "settings", que abre u
 #### Scenario: Tabulador
 - **WHEN** el usuario escribe `\t` y pulsa Enter
 - **THEN** el diálogo se cierra, el delimitador por defecto pasa a ser el tabulador y, al volver a abrir "settings", el campo muestra `\t`
+
+### Requirement: Escritura atómica de la configuración
+Guardar `config.json` MUST reemplazarlo de forma atómica: si la escritura falla a mitad, `config.json` SHALL conservar íntegro su contenido anterior y la aplicación SHALL seguir funcionando con los valores que tiene en memoria.
+
+#### Scenario: Fallo al guardar un ajuste
+- **WHEN** guardar `config.json` falla a mitad de escritura al cambiar el ancho de la barra lateral
+- **THEN** `config.json` conserva exactamente su contenido anterior y la aplicación no se cierra
