@@ -3,12 +3,12 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
     hooks:
-      # Sample fixtures and personal notes are kept byte-for-byte.
+      # Sample fixtures, personal notes and historical docs are kept byte-for-byte.
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md]
-        exclude: ^(sample-files|notes)/
+        exclude: ^(sample-files|notes|docs/history)/
       - id: end-of-file-fixer
-        exclude: ^(sample-files|notes)/
+        exclude: ^(sample-files|notes|docs/history)/
       - id: check-yaml
       - id: check-toml
       - id: check-added-large-files
