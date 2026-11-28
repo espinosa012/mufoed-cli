@@ -54,6 +54,7 @@ resolved against the repository, and `config.json` is stored there.
 |---|---|
 | `Ctrl+N` | New untitled file (`untitled-1`, `untitled-2`, …) |
 | `Ctrl+S` | Save (asks for a name for untitled files; `.md` is added if there is no extension; asks before overwriting an existing file and refuses a file open in another tab). Saves are atomic: a failed save never leaves a half-written file |
+| `Ctrl+Shift+S` / palette → **save as** | Save the current tab under another name or path, pre-filled with its current path. `Ctrl+Shift+S` only reaches the app in terminals with the kitty keyboard protocol (kitty, WezTerm, Ghostty, iTerm2 with CSI u); elsewhere it arrives as `Ctrl+S`, so use the command palette |
 | `Ctrl+W` | Close tab (asks to save if there are unsaved changes) |
 | `Ctrl+Q` | Quit (asks for every file with unsaved changes) |
 | `Ctrl+B` | Show/hide the sidebar |
@@ -62,6 +63,8 @@ resolved against the repository, and `config.json` is stored there.
 | `Ctrl+PgDown` / `Ctrl+PgUp` | Next / previous tab (wraps around) |
 | `Ctrl+1` … `Ctrl+9` | Go to tab by position |
 | `Delete` (in the sidebar; `fn+Delete` / ⌦ on a Mac keyboard) | Move the selected file or folder to the system trash, after confirmation (open files with unsaved changes are named; their tabs are closed). If the trash is unavailable you are asked whether to delete permanently. Symlinks are removed, never their target |
+
+While a dialog is open (save prompt, confirmations, settings), app shortcuts are disabled: press `Esc` first. In the filename prompt, `Tab` completes folder names relative to the explorer root (absolute and `~` paths work too); press it again to cycle.
 
 ### Text editor
 

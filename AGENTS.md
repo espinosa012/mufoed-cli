@@ -34,10 +34,11 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Every widget must work in a bare `App` (see `tests/test_documents.py`).
 
 ## Testing
-- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps).
+- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps), `test_modal_screens.py`.
 - `tests/conftest.py` has an autouse fixture that chdirs into `tmp_path`: tests must never read or write files in the repository (notably `config.json`).
 - Apps created with `app = VgNotebookApp()` + `async with app.run_test() as pilot:`. Use `await pilot.pause()` to let async events settle. `asyncio_mode = "auto"` is configured.
 - `test_editor.py` uses `_EditorHarnessApp(App)` helper for isolated editor tests.
+- Answer dialogs in tests with the `conftest.py` helpers (`answer_filename`, `answer_settings`, `modal_result`, `settle`) or real key presses / clicks, never by poking callbacks.
 - Never use the real system trash: `conftest.py` makes `send2trash.send2trash` fail; deletion tests replace `FileManager.trash`.
 - Mock `pyperclip` and file I/O when appropriate; `monkeypatch.setattr` targets use full module paths (`"vg_notebook.managers.file_manager.pdfplumber"`). Test both success and error paths.
 - Pyright relaxes `reportOptionalMemberAccess` / `reportAttributeAccessIssue` for `tests/` only.
@@ -62,10 +63,12 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 ## Tab management (easy to regress)
 - Opening an already-open file focuses existing tab (tracked by `TabManager._open_files`), never duplicates. Paths are registered **synchronously** in `add_tab` (before mounting) and again after save-as via `register_saved_path`.
 - Deleting from the sidebar goes through `app.prompt_delete(path)` → `FileManager.trash` (send2trash) → optional `FileManager.delete_permanently`; affected tabs come from `TabManager.open_paths_under` (computed before deleting) and are closed with `close_tabs`.
-- Modals close (`pop_screen`) **before** running their callback, so a callback may push another modal or mount the filename prompt.
+- Dialogs are `ModalScreen[T]` that return their answer with `dismiss(...)`; nobody calls `pop_screen` by hand. Single-step dialogs use `push_screen(modal, callback)`; multi-step flows (`_save_as_flow`, `_resolve_unsaved`, `_close_flow`, `_quit_flow`) are workers that `await push_screen_wait(...)` (started via `_start_flow`, one at a time).
+- `VgNotebookApp.check_action` disables every app shortcut while a `ModalScreen` is on top (Textual keeps App bindings active otherwise).
+- `FilenamePromptModal(root=..., initial=...)` completes directories with `Tab` relative to the explorer root (`PathSuggester.completions`). Save As: `action_save_as` (Ctrl+Shift+S, kitty-protocol terminals only) and the palette command "save as".
 - Starting with a missing file path creates it and opens it.
 - Tab panes use `EditorTabPane` wrapper with type-safe `.editor` attribute (`EditorTextArea | CsvEditor | None`); `TabManager` and the app's save/close/quit helpers are typed against `EditableDocument`.
-- Dirty tabs show `*` suffix (not yet for untitled tabs: B20). Quit/close path checks `editor.dirty`.
+- Dirty tabs show `*` suffix, untitled ones too (`untitled-N*`). Quit/close path checks `editor.dirty`.
 - Untitled files default to `.md` extension; `FilenamePromptModal` handles save-as flow.
 
 ## Editing assists (all in EditorTextArea via assistants)

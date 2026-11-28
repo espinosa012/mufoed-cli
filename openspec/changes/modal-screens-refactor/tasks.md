@@ -25,7 +25,7 @@
 
 ## 6. Documentación
 
-- [ ] 6.1 README: añadir "save as" a los atajos (`Ctrl+Shift+S`, que solo funciona en terminales con el protocolo de kitty, y siempre desde la paleta), contar que los atajos se bloquean con un diálogo abierto y que el autocompletado es relativo a la raíz. `AGENTS.md`: patrón `ModalScreen[T]` + `dismiss` + flujos como workers, `check_action` y el helper de tests. Marcar B4, B5, B10 y B20 como resueltos en `notes/analisis-2026-11-27.md`.
+- [x] 6.1 README: añadir "save as" a los atajos (`Ctrl+Shift+S`, que solo funciona en terminales con el protocolo de kitty, y siempre desde la paleta), contar que los atajos se bloquean con un diálogo abierto y que el autocompletado es relativo a la raíz. `AGENTS.md`: patrón `ModalScreen[T]` + `dismiss` + flujos como workers, `check_action` y el helper de tests. Marcar B4, B5, B10 y B20 como resueltos en `notes/analisis-2026-11-27.md`.
 
 ## 7. Verificación final
 
