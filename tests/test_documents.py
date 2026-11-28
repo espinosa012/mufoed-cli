@@ -190,3 +190,23 @@ async def test_settings_command_opens_settings(tmp_path: Path):
         provider._open_settings()
         await _settle(pilot, 3)
         assert isinstance(app.screen, SettingsModal)
+
+
+async def test_ctrl_w_in_editor_closes_exactly_one_tab(tmp_path: Path):
+    from textual.widgets import TabbedContent
+
+    from vg_notebook.app import VgNotebookApp
+
+    a, b = tmp_path / "a.md", tmp_path / "b.md"
+    a.write_text("a", encoding="utf-8")
+    b.write_text("b", encoding="utf-8")
+    app = VgNotebookApp(start_path=tmp_path)
+    async with app.run_test() as pilot:
+        for path in (a, b):
+            app._open_file_in_tab(path)
+            await _settle(pilot)
+        assert isinstance(app.focused, EditorTextArea)
+        await pilot.press("ctrl+w")
+        await _settle(pilot, 3)
+        tabs = app.query_one("#main-tabs", TabbedContent)
+        assert [str(t.label) for t in tabs.query("ContentTab")] == ["a.md"]

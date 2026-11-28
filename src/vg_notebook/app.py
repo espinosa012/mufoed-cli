@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from rich.text import Text
@@ -334,14 +335,18 @@ class VgNotebookApp(App):
             self.notify(f"Save failed: {e}", severity="error")
             return False
 
-    def _prompt_filename_and_save(self, editor, after_save=None) -> None:
+    def _prompt_filename_and_save(
+        self,
+        editor: EditableDocument,
+        after_save: Callable[[bool], None] | None = None,
+    ) -> None:
         """Prompt for filename and save.
 
         Args:
             editor: Editor or viewer to save
             after_save: Optional callback after successful save
         """
-        default_name = getattr(editor, "untitled_name", "untitled")
+        default_name = editor.display_name
 
         def callback(raw_name: str | None) -> None:
             if raw_name is None:
@@ -407,7 +412,7 @@ class VgNotebookApp(App):
         content = self.tab_manager.get_current_content()
         if content is None:
             return
-        if getattr(content, "dirty", False):
+        if content.dirty:
             self._show_dirty_modal(content, "close")
         else:
             self.tab_manager.remove_current_tab()
@@ -521,7 +526,7 @@ class VgNotebookApp(App):
         else:
             self.exit()
 
-    def _show_dirty_modal(self, editor, context: str) -> None:
+    def _show_dirty_modal(self, editor: EditableDocument, context: str) -> None:
         """Show modal for handling unsaved changes.
 
         Args:
@@ -536,7 +541,7 @@ class VgNotebookApp(App):
             )
         )
 
-    def _handle_dirty_result(self, editor, result: str, context: str) -> None:
+    def _handle_dirty_result(self, editor: EditableDocument, result: str, context: str) -> None:
         """Handle the result of the save/discard/cancel modal."""
         if result == "save":
             self._handle_dirty_save(editor, context)
@@ -547,7 +552,7 @@ class VgNotebookApp(App):
             if context == "quit":
                 self.action_quit()
 
-    def _handle_dirty_save(self, editor, context: str) -> None:
+    def _handle_dirty_save(self, editor: EditableDocument, context: str) -> None:
         """Save the editor and continue with the original action."""
 
         def after_save(success: bool) -> None:
@@ -591,7 +596,7 @@ class VgNotebookApp(App):
         dirty_names = [
             path.name
             for path in affected
-            if getattr(self.tab_manager.editor_for_path(path), "dirty", False)
+            if (editor := self.tab_manager.editor_for_path(path)) is not None and editor.dirty
         ]
 
         def callback(confirmed: bool) -> None:

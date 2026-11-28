@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from textual.css.query import NoMatches
 from textual.widgets import TabbedContent
 
-from vg_notebook.editor import EditorTextArea
+from vg_notebook.documents import EditableDocument
 from vg_notebook.ui.widgets import EditorTabPane
 
 if TYPE_CHECKING:
@@ -54,16 +54,7 @@ class TabManager:
             return None
         return pane.editor
 
-    def get_current_editor(self) -> EditorTextArea | None:
-        """Get the current editor if it's an EditorTextArea.
-
-        Returns:
-            Current EditorTextArea or None
-        """
-        content = self.get_current_content()
-        return content if isinstance(content, EditorTextArea) else None
-
-    def find_pane_for_editor(self, editor) -> EditorTabPane | None:
+    def find_pane_for_editor(self, editor: EditableDocument) -> EditorTabPane | None:
         """Find the tab pane containing a specific editor.
 
         Args:
@@ -89,7 +80,7 @@ class TabManager:
         """
         return file_path in self._open_files
 
-    def editor_for_path(self, file_path: Path):
+    def editor_for_path(self, file_path: Path) -> EditableDocument | None:
         """Return the editor registered for ``file_path`` (None if not open or not mounted)."""
         pane_id = self._open_files.get(file_path)
         if pane_id is None:
@@ -101,7 +92,7 @@ class TabManager:
             return None
         return pane.editor if isinstance(pane, EditorTabPane) else None
 
-    def register_saved_path(self, editor, file_path: Path) -> None:
+    def register_saved_path(self, editor: EditableDocument, file_path: Path) -> None:
         """Track ``file_path`` as the file of ``editor``'s tab (after "save as")."""
         pane = self.find_pane_for_editor(editor)
         if pane is None or pane.id is None:
@@ -209,7 +200,7 @@ class TabManager:
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         content = self.get_current_content()
 
-        file_path = getattr(content, "file_path", None) if content else None
+        file_path = content.file_path if content is not None else None
         if file_path:
             self._open_files.pop(file_path, None)
 
@@ -226,7 +217,7 @@ class TabManager:
 
             self.app.run_worker(_remove())
 
-    def remove_tab_for_editor(self, editor) -> None:
+    def remove_tab_for_editor(self, editor: EditableDocument) -> None:
         """Remove the tab that contains ``editor`` (not necessarily the active one)."""
         pane = self.find_pane_for_editor(editor)
         if pane is None or pane.id is None:
@@ -249,21 +240,22 @@ class TabManager:
 
         self.app.run_worker(_remove())
 
-    def update_tab_label(self, editor) -> None:
+    def update_tab_label(self, editor: EditableDocument) -> None:
         """Update a tab's label based on editor state.
 
         Args:
             editor: The editor whose tab should be updated
         """
-        if getattr(editor, "file_path", None) is None:
+        # Untitled tabs keep their label (B20: no "*" yet; out of scope here).
+        if editor.file_path is None:
             return
 
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         pane = self.find_pane_for_editor(editor)
 
         if pane is not None:
-            name = editor.file_path.name
-            suffix = "*" if getattr(editor, "dirty", False) else ""
+            name = editor.display_name
+            suffix = "*" if editor.dirty else ""
             tab_id = pane.id
             if tab_id is None:
                 return
@@ -353,7 +345,7 @@ class TabManager:
         tabs = self.app.query_one("#main-tabs", TabbedContent)
 
         for pane in tabs.query(EditorTabPane):
-            if pane.editor is not None and getattr(pane.editor, "dirty", False):
+            if pane.editor is not None and pane.editor.dirty:
                 dirty_editors.append(pane.editor)
 
         return dirty_editors

@@ -22,7 +22,7 @@
 ## 5. Capas
 
 - [x] 5.1 Añadir `FileManager.save_document` (D5) y eliminar `save_editor` y `save_csv_editor` y los imports de widgets. Migrar sus tests. Añadir un test que compruebe con `ast` que `file_manager.py` no importa `vg_notebook.editor`, `vg_notebook.editors.csv_editor` ni `vg_notebook.ui`.
-- [ ] 5.2 Conectar en la app los manejadores de mensajes (D2–D4), con `prompt_delete` vía `DeleteRequested`, y eliminar `update_tab_label` y `action_prompt_delete_path` de la app. Tipar `TabManager` y `EditorTabPane` con `EditableDocument`, eliminar `get_current_editor` y quitar los `getattr` (D6). Test: `Ctrl+W` en el editor cierra exactamente una pestaña.
+- [x] 5.2 Conectar en la app los manejadores de mensajes (D2–D4), con `prompt_delete` vía `DeleteRequested`, y eliminar `update_tab_label` y `action_prompt_delete_path` de la app. Tipar `TabManager` y `EditorTabPane` con `EditableDocument`, eliminar `get_current_editor` y quitar los `getattr` (D6). Test: `Ctrl+W` en el editor cierra exactamente una pestaña.
 
 ## 6. Documentación
 
@@ -43,3 +43,11 @@
 ## Línea base
 
 - 2026-11-27, rama `refactor/document-model-and-messages` (a30abb7): pytest da `397 passed in 40.65s`; ruff sin avisos; pyright `0 errors, 47 warnings, 0 informations`; `TODO(document-model-and-messages)` en `src`: **10**.
+
+## Notas de implementación
+
+- **D1**: el miembro del protocolo es `is_read_only` en lugar de `read_only`. El `read_only` de `TextArea` es un descriptor `Reactive[bool]` que pyright no acepta como `bool` en un `Protocol`.
+- **D4**: `run_action` es una corrutina, así que el proveedor de la paleta la programa con `self.app.call_later(self.app.run_action, "open_settings")`.
+- **D6, desviación**: `EditorTabPane.editor` conserva la unión concreta `EditorTextArea | CsvEditor`, porque el pane contiene un widget y la app necesita `focus()` y operaciones de widget que no son parte del contrato. `EditableDocument` se usa en todas las firmas de `TabManager` y de la app que tratan el documento.
+- **`getattr` restantes**: los tres de `action_select_all`, `action_undo` y `action_redo` en la app comprueban si el widget tiene esa acción (`CsvEditor` no la tiene). No es duck typing de la app ni parte del contrato, así que se mantienen.
+- **B20 sigue fuera de alcance**: `update_tab_label` mantiene el retorno temprano para pestañas sin ruta, con un comentario.
