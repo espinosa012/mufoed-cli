@@ -3,6 +3,7 @@
 ## Project shape
 All code lives in the `vg_notebook` package under `src/` (absolute imports: `from vg_notebook.x import ...`).
 - `src/vg_notebook/app.py`: `VgNotebookApp(App)` — app orchestration, bindings, modals, sidebar/tab management; `main()` is the `vg-notebook` entry point (`python -m vg_notebook` also works)
+- `src/vg_notebook/documents.py`: `EditableDocument` protocol (what the app needs from an editor: `file_path`, `display_name`, `dirty`, `is_read_only`, `write_newline`, `text_to_save()`, `saved_as(path)`) and the messages editors post: `DocumentStateChanged`, `CloseRequested`, `ColumnWidthsChanged`.
 - `src/vg_notebook/editor.py`: `EditorTextArea` (main text editor with language assistants)
 - `src/vg_notebook/editors/csv_document.py`: `CsvDocument` — pure-Python CSV model (no Textual): the document **text** is the source of truth and is what gets saved; rows are parsed from it with the `csv` module. Also `parse`/`serialize`/`detect_delimiter`/`detect_newline`.
 - `src/vg_notebook/editors/csv_editor.py`: `CsvEditor(Container)` — grid + raw views over one `CsvDocument`, `CsvGrid(DataTable)`, `CsvRawEditor(TextArea)`
@@ -26,8 +27,14 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - New behavior or behavior fixes start with a change proposal (`/opsx:propose`), are implemented with `/opsx:apply` and archived with `/opsx:archive`.
 - Starting analysis and roadmap: `notes/analisis-2026-11-27.md`.
 
+## Widgets ↔ app (easy to regress)
+- Widgets never access `VgNotebookApp` attributes (`hasattr(self.app, ...)` is gone). They implement `EditableDocument` and **post messages**; the app handles `on_document_state_changed`, `on_close_requested`, `on_column_widths_changed`, `on_ascii_directory_tree_delete_requested`, `on_ascii_directory_tree_width_changed`.
+- `AsciiDirectoryTree` gets its initial width via `width=`; the settings command uses `app.run_action("open_settings")`.
+- `FileManager.save_document(document, path)` saves any `EditableDocument` (atomic write with `document.write_newline`, then `document.saved_as(path)`); `file_manager.py` must not import widgets (a test checks it).
+- Every widget must work in a bare `App` (see `tests/test_documents.py`).
+
 ## Testing
-- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`.
+- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps).
 - `tests/conftest.py` has an autouse fixture that chdirs into `tmp_path`: tests must never read or write files in the repository (notably `config.json`).
 - Apps created with `app = VgNotebookApp()` + `async with app.run_test() as pilot:`. Use `await pilot.pause()` to let async events settle. `asyncio_mode = "auto"` is configured.
 - `test_editor.py` uses `_EditorHarnessApp(App)` helper for isolated editor tests.
@@ -36,7 +43,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Pyright relaxes `reportOptionalMemberAccess` / `reportAttributeAccessIssue` for `tests/` only.
 
 ## Typing suppressions
-- Inline `# pyright: ignore[...]` is allowed only with a preceding `# TODO(<openspec-change>): ...` comment naming the change that removes it (today: duck-typed `self.app` access → `document-model-and-messages`; private `get_language` → `language-registry`).
+- Inline `# pyright: ignore[...]` is allowed only with a preceding `# TODO(<openspec-change>): ...` comment naming the change that removes it (today only: private `get_language` → `language-registry`).
 
 ## Shortcuts (from code)
 - App-level (Ctrl on all OSes): `Ctrl+Q/S/W/B/N`, `Ctrl+P` (command palette), `Ctrl+,` (CSV toggle), `Ctrl+PgDown/PgUp` (next/prev tab), `Ctrl+1..9` (select tab).
@@ -57,8 +64,8 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Deleting from the sidebar goes through `app.prompt_delete(path)` → `FileManager.trash` (send2trash) → optional `FileManager.delete_permanently`; affected tabs come from `TabManager.open_paths_under` (computed before deleting) and are closed with `close_tabs`.
 - Modals close (`pop_screen`) **before** running their callback, so a callback may push another modal or mount the filename prompt.
 - Starting with a missing file path creates it and opens it.
-- Tab panes use `EditorTabPane` wrapper with type-safe `.editor` attribute (`EditorTextArea | CsvEditor | None`).
-- Dirty tabs show `*` suffix. Quit/close path checks `getattr(content, "dirty", False)` on `.editor`.
+- Tab panes use `EditorTabPane` wrapper with type-safe `.editor` attribute (`EditorTextArea | CsvEditor | None`); `TabManager` and the app's save/close/quit helpers are typed against `EditableDocument`.
+- Dirty tabs show `*` suffix (not yet for untitled tabs: B20). Quit/close path checks `editor.dirty`.
 - Untitled files default to `.md` extension; `FilenamePromptModal` handles save-as flow.
 
 ## Editing assists (all in EditorTextArea via assistants)
@@ -77,5 +84,5 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 
 ## Config
 - `ConfigManager` persists to `config.json` in the current working directory (untracked). CSV delimiter via `csv_delimiter` property; getter returns stored delimiter, setter writes to disk.
-- `FileManager` static methods: `read_text_file`, `write_text_file`, `save_editor`, `read_csv`, `save_csv_editor`, `trash`, `delete_permanently`, `extract_pdf_text`.
+- `FileManager` static methods: `read_text_file`, `write_text_file`, `read_csv`, `save_document`, `trash`, `delete_permanently`, `extract_pdf_text`.
 - Public API on `CsvGrid`: `get_row_values(row_index)` returns list of strings for a row.

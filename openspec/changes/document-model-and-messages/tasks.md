@@ -26,7 +26,7 @@
 
 ## 6. Documentación
 
-- [ ] 6.1 Actualizar `AGENTS.md`: mensajes en lugar de `hasattr`, el contrato `EditableDocument` y `save_document`. Quitar de la política de supresiones la referencia a `document-model-and-messages`. Verificar que `grep -rn "TODO(document-model-and-messages)" src AGENTS.md` no devuelve nada.
+- [x] 6.1 Actualizar `AGENTS.md`: mensajes en lugar de `hasattr`, el contrato `EditableDocument` y `save_document`. Quitar de la política de supresiones la referencia a `document-model-and-messages`. Verificar que `grep -rn "TODO(document-model-and-messages)" src AGENTS.md` no devuelve nada.
 
 ## 7. Verificación final
 
