@@ -18,7 +18,7 @@ Sin selección, escribir un carácter de apertura del conjunto de pares del fich
 - En prosa (ficheros Markdown y ficheros sin lenguaje reconocido): `(`, `[`, `{` y `"`.
 - En código (el resto de lenguajes, como JSON, Python, shell o env): `(`, `[`, `{`, `"` y `'`.
 
-Una comilla escrita justo después de una letra o un número MUST NOT auto-cerrarse. Esto aplica salvo que una asistencia específica del lenguaje lo sustituya.
+Esto aplica salvo que una asistencia específica del lenguaje lo sustituya.
 
 #### Scenario: Paréntesis
 - **WHEN** el usuario escribe `(` en una línea vacía de un `.txt`
@@ -31,10 +31,6 @@ Una comilla escrita justo después de una letra o un número MUST NOT auto-cerra
 #### Scenario: Comilla simple en código
 - **WHEN** el usuario escribe `'` en una línea vacía de un `.py`
 - **THEN** la línea queda `''` con el cursor entre las dos comillas
-
-#### Scenario: Comilla tras una letra
-- **WHEN** el usuario escribe `it's` en un `.py`
-- **THEN** la línea queda exactamente `it's`
 
 ### Requirement: Envolver la selección
 Con texto seleccionado en una sola línea, escribir un carácter de apertura de par SHALL envolver la selección con la pareja y mantener seleccionado el texto original, ahora entre los delimitadores.
@@ -132,3 +128,10 @@ Sin selección, escribir `)`, `]`, `}`, `"` o `'` cuando ese mismo carácter est
 #### Scenario: Cerrar una comilla a mano
 - **WHEN** en un `.md` la línea es `"hola"` con el cursor antes de la comilla final y el usuario escribe `"`
 - **THEN** la línea sigue siendo `"hola"` y el cursor queda al final
+
+### Requirement: Comillas tras letra o número
+Una comilla (`"` o `'`) escrita justo después de una letra o un número MUST NOT auto-cerrarse, en ningún tipo de fichero.
+
+#### Scenario: Comilla tras una letra
+- **WHEN** el usuario escribe `it's` en un `.py`
+- **THEN** la línea queda exactamente `it's`
