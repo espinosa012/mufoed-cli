@@ -58,11 +58,12 @@ class PathInput(Input):
     ]
 
     def __init__(self, suggester: PathSuggester, **kwargs) -> None:
-        super().__init__(**kwargs)
+        # Set before Input.__init__: an initial value already triggers the watcher.
         self._path_suggester = suggester
         self._candidates: list[str] = []
         self._index = -1
         self._completing = False
+        super().__init__(**kwargs)
 
     def action_complete(self) -> None:
         """Show the next completion; the first Tab computes them from the typed text."""

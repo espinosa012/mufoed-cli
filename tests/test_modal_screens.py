@@ -193,3 +193,156 @@ class TestFlujos:
             await settle(pilot)
             assert app.is_running
             assert (root / "ideas.md").read_text(encoding="utf-8") == "viejo"
+
+
+# ------------------------------------------------------ guardar como (D5)
+
+
+async def _open(app, pilot, path: Path) -> None:
+    app._open_file_in_tab(path)
+    await settle(pilot)
+
+
+async def _save_as(app, pilot) -> None:
+    app.action_save_as()
+    await settle(pilot)
+
+
+class TestGuardarComo:
+    async def test_copy_with_new_name_keeps_original(self, root: Path):
+        original = root / "notas.md"
+        original.write_text("antes\n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await _open(app, pilot, original)
+            app.query_one(EditorTextArea).insert("cambio ")
+            await pilot.pause()
+            await _save_as(app, pilot)
+            await answer_filename(pilot, "copia")
+            assert (root / "copia.md").read_text(encoding="utf-8") == "cambio antes\n"
+            assert original.read_text(encoding="utf-8") == "antes\n"
+            assert _labels(app) == ["copia.md"]
+
+    async def test_prompt_prefilled_with_relative_path(self, root: Path):
+        (root / "docs").mkdir()
+        target = root / "docs" / "notas.md"
+        target.write_text("x", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await _open(app, pilot, target)
+            await _save_as(app, pilot)
+            assert isinstance(app.screen, FilenamePromptModal)
+            assert app.screen.value == "docs/notas.md"
+
+    async def test_reopen_original_opens_new_tab(self, root: Path):
+        original = root / "notas.md"
+        original.write_text("n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await _open(app, pilot, original)
+            await _save_as(app, pilot)
+            await answer_filename(pilot, "copia")
+            await _open(app, pilot, original)
+            assert _labels(app) == ["copia.md", "notas.md"]
+
+    async def test_same_name_saves_without_confirmation(self, root: Path):
+        target = root / "notas.md"
+        target.write_text("a", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await _open(app, pilot, target)
+            app.query_one(EditorTextArea).insert("b")
+            await pilot.pause()
+            await _save_as(app, pilot)
+            await answer_filename(pilot, app.screen.value)
+            assert not isinstance(app.screen, ConfirmModal)
+            assert target.read_text(encoding="utf-8") == "ba"
+            assert _labels(app) == ["notas.md"]
+
+    async def test_existing_destination_rejected(self, root: Path):
+        target, other = root / "notas.md", root / "otro.md"
+        target.write_text("n", encoding="utf-8")
+        other.write_text("o", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await _open(app, pilot, target)
+            await _save_as(app, pilot)
+            await answer_filename(pilot, "otro")
+            assert isinstance(app.screen, ConfirmModal)
+            await pilot.click("#confirm-no")
+            await settle(pilot)
+            assert other.read_text(encoding="utf-8") == "o"
+            assert _labels(app) == ["notas.md"]
+
+    async def test_read_only_warns_without_prompt(self, root: Path, monkeypatch):
+        from types import SimpleNamespace
+
+        class FakePdf:
+            is_encrypted = False
+            pages = [SimpleNamespace(extract_text=lambda layout=True: "texto")]
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        monkeypatch.setattr(
+            "vg_notebook.managers.file_manager.pdfplumber",
+            SimpleNamespace(open=lambda _path: FakePdf()),
+            raising=False,
+        )
+        pdf = root / "doc.pdf"
+        pdf.write_bytes(b"%PDF-1.4")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            messages: list[str] = []
+            original_notify = app.notify
+            monkeypatch.setattr(
+                app,
+                "notify",
+                lambda m, *a, **k: (messages.append(str(m)), original_notify(m, *a, **k)),
+            )
+            await _open(app, pilot, pdf)
+            await _save_as(app, pilot)
+            assert not isinstance(app.screen, FilenamePromptModal)
+            assert "This file is read-only" in messages
+
+    async def test_save_as_from_command_palette(self, root: Path):
+        from vg_notebook.ui.commands import SaveAsCommandProvider
+
+        target = root / "notas.md"
+        target.write_text("n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await _open(app, pilot, target)
+            hits = [hit async for hit in SaveAsCommandProvider(app.screen).search("save as")]
+            assert hits
+            hits[0].command()
+            await settle(pilot, 3)
+            assert isinstance(app.screen, FilenamePromptModal)
+
+    async def test_ctrl_shift_s_binding(self, root: Path):
+        target = root / "notas.md"
+        target.write_text("n", encoding="utf-8")
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await _open(app, pilot, target)
+            await pilot.press("ctrl+shift+s")
+            await settle(pilot)
+            assert isinstance(app.screen, FilenamePromptModal)
+
+
+class TestAsteriscoSinTitulo:
+    async def test_untitled_tab_shows_and_clears_star(self, root: Path):
+        app = VgNotebookApp(start_path=root)
+        async with app.run_test() as pilot:
+            await pilot.press("ctrl+n")
+            await settle(pilot)
+            assert _labels(app) == ["untitled-1"]
+            await pilot.press("h", "o", "l", "a")
+            await settle(pilot)
+            assert _labels(app) == ["untitled-1*"]
+            await pilot.press(*["backspace"] * 4)
+            await settle(pilot)
+            assert _labels(app) == ["untitled-1"]

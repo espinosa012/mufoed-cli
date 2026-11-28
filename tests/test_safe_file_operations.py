@@ -228,7 +228,7 @@ class TestGuardarComo:
             await pilot.click("#confirm-no")
             await _settle(pilot)
             assert (root / "ideas.md").read_text(encoding="utf-8") == "viejo\n"
-            assert _tab_labels(app) == ["untitled-1"]
+            assert _tab_labels(app) == ["untitled-1*"]  # B20: untitled tabs with content show "*"
             editor = app.tab_manager.get_current_content()
             assert editor.file_path is None and editor.dirty
 
@@ -251,7 +251,7 @@ class TestGuardarComo:
             assert isinstance(app.screen, ConfirmModal)
             await pilot.click("#confirm-no")
             await _settle(pilot)
-            assert _tab_labels(app) == ["untitled-1"]
+            assert _tab_labels(app) == ["untitled-1*"]
             assert (root / "ideas.md").read_text(encoding="utf-8") == "viejo\n"
 
     async def test_destination_open_in_another_tab(self, root: Path, monkeypatch):
@@ -265,7 +265,7 @@ class TestGuardarComo:
             await _save_untitled_as(app, pilot, "ideas", text="nuevo")
             assert any("already open in another tab" in m for m in messages)
             assert target.read_text(encoding="utf-8") == "abierto\n"
-            assert _tab_labels(app) == ["ideas.md", "untitled-1"]
+            assert _tab_labels(app) == ["ideas.md", "untitled-1*"]
 
 
 class TestOrdenDeLosDialogos:

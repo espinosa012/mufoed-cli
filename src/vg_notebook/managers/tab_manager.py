@@ -246,10 +246,6 @@ class TabManager:
         Args:
             editor: The editor whose tab should be updated
         """
-        # Untitled tabs keep their label (B20: no "*" yet; out of scope here).
-        if editor.file_path is None:
-            return
-
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         pane = self.find_pane_for_editor(editor)
 

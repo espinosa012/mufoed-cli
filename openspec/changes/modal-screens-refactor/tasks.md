@@ -20,8 +20,8 @@
 
 ## 5. Guardar como y B20
 
-- [ ] 5.1 Añadir el binding `ctrl+shift+s`, `action_save_as` y `SaveAsCommandProvider` (D5). Tests de app para los escenarios de "Guardar como" y "Reglas de destino al guardar como": copia con otro nombre, petición rellenada, reabrir el original, mismo nombre, destino existente con "No" y solo lectura. Test de que el comando "save as" aparece en la paleta y lanza el flujo.
-- [ ] 5.2 Mostrar `*` en las pestañas sin título (D6). Test del escenario "Pestaña sin título". Actualizar las expectativas de etiquetas `untitled-N` con contenido en los tests existentes, dejando constancia en las notas.
+- [x] 5.1 Añadir el binding `ctrl+shift+s`, `action_save_as` y `SaveAsCommandProvider` (D5). Tests de app para los escenarios de "Guardar como" y "Reglas de destino al guardar como": copia con otro nombre, petición rellenada, reabrir el original, mismo nombre, destino existente con "No" y solo lectura. Test de que el comando "save as" aparece en la paleta y lanza el flujo.
+- [x] 5.2 Mostrar `*` en las pestañas sin título (D6). Test del escenario "Pestaña sin título". Actualizar las expectativas de etiquetas `untitled-N` con contenido en los tests existentes, dejando constancia en las notas.
 
 ## 6. Documentación
 
@@ -43,3 +43,10 @@
 ## Línea base
 
 - 2026-11-28, rama `refactor/modal-screens` (1dab3b7): pytest `410 passed in 44.03s`; ruff sin avisos; pyright `0 errors, 48 warnings, 0 informations`.
+
+## Notas de implementación
+
+- **2.1**: los tests unitarios de `SaveDiscardCancelModal` y `DeleteConfirmModal` pasan a abrir el modal en una `App` mínima con el helper `modal_result` de `conftest.py` y comprueban el valor de `dismiss`. Se fusiona `test_title_includes_filename` con `test_stores_path`, que ya lo cubría.
+- **3.1, bug encontrado al probar Guardar como**: `PathInput` declaraba sus atributos después de `Input.__init__`, y un valor inicial no vacío dispara el *watcher* durante ese constructor. Se declaran antes; lo cubren los tests de Guardar como (petición rellenada).
+- **5.2 (B20)**: 3 expectativas de `tests/test_safe_file_operations.py` pasan de `untitled-1` a `untitled-1*` (pestañas sin título con contenido), como pide la delta.
+- **Proceso**: un commit intermedio entró con 2 errores de pyright en un test, porque `| tail -1` ocultaba el código de salida. Se corrigió con `--amend`, y la comprobación de pyright pasó a exigir explícitamente "0 errors".
