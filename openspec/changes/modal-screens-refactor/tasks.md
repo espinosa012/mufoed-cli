@@ -31,7 +31,7 @@
 
 - [x] 7.1 En un clon limpio, `uv sync --locked`, ruff (check y format), pyright con 0 errores, `pytest -q` y `pre-commit run --all-files`, todo en verde.
 - [x] 7.2 Repetir los recorridos guionizados de `bootstrap-tooling`, `csv-data-integrity` y `safe-file-operations`, adaptando solo la forma de responder a los diálogos y las etiquetas `untitled-N*`. Añadir los escenarios de esta delta.
-- [ ] 7.3 Comprobación manual de `Ctrl+Shift+S` en el terminal del usuario, si lo soporta, y de "save as" desde la paleta.
+- [x] 7.3 Comprobación manual de `Ctrl+Shift+S` en el terminal del usuario, si lo soporta, y de "save as" desde la paleta.
 - [x] 7.4 Ejecutar `openspec validate modal-screens-refactor --strict` y `openspec validate --specs --strict`.
 
 ## Workflow follow-up
@@ -61,3 +61,4 @@
   - B10;
   - salir.
 - **7.4**: `openspec validate modal-screens-refactor --strict` y `openspec validate --specs --strict` pasan.
+- **7.3**: comprobación manual del usuario el 2026-11-28 en su terminal. Tanto "save as" desde la paleta (`Ctrl+P`) como `Ctrl+Shift+S` abren la petición de nombre, así que su terminal distingue `Ctrl+Shift+S` de `Ctrl+S`. En la carpeta de prueba no quedó ninguna copia guardada (la prueba se cerró sin guardar); el guardado con otro nombre lo cubren `TestGuardarComo` y el recorrido 7.2.
