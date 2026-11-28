@@ -3,6 +3,18 @@
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from textual import events
+
+_KEY_NAME_TO_CHAR = {
+    "quotation_mark": '"',
+    "apostrophe": "'",
+    "grave_accent": "`",
+    "dead_grave": "`",
+    "dead_grave_accent": "`",
+}
 
 
 class TextUtils:
@@ -37,3 +49,20 @@ class TextUtils:
         if loc_a <= loc_b:
             return loc_a, loc_b
         return loc_b, loc_a
+
+    @staticmethod
+    def typed_char(event: events.Key) -> str | None:
+        """The character a key event types, including dead/named keys.
+
+        Union of the rules the assistants used to implement separately: the
+        combining grave accent and any ``*grave*`` key name type a backtick;
+        ``quotation_mark`` / ``apostrophe`` type quotes.
+        """
+        if event.character is not None:
+            return "`" if event.character == "\u0300" else event.character
+        if len(event.key) == 1:
+            return event.key
+        mapped = _KEY_NAME_TO_CHAR.get(event.key)
+        if mapped is not None:
+            return mapped
+        return "`" if "grave" in event.key.lower() else None

@@ -291,7 +291,7 @@ class EditorTextArea(TextArea):
             self._registered_languages.add(support.name)
         self.language = support.name or None
         self._assistants = [assistant(self) for assistant in support.assistants]
-        self._pairs_assistant = PairsAssistant(self)
+        self._pairs_assistant = PairsAssistant(self, support.pairs)
 
     # ==================== Compatibility Layer for Tests ====================
     # These methods delegate to the assistants for backward compatibility

@@ -341,8 +341,4 @@ class JsonAssistant(EditingAssistant):
     @staticmethod
     def get_typed_char(event: events.Key) -> str | None:
         """Extract typed character from event."""
-        if event.character is not None:
-            return event.character
-        if len(event.key) == 1:
-            return event.key
-        return JsonAssistant.KEY_TO_CHAR_FALLBACK.get(event.key)
+        return TextUtils.typed_char(event)

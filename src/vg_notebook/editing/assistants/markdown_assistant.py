@@ -143,22 +143,4 @@ class MarkdownAssistant(EditingAssistant):
 
     def get_typed_char(self, event: events.Key) -> str | None:
         """Extract typed character, handling dead keys."""
-        if event.character is not None:
-            # Combining grave accent -> backtick
-            if event.character == "\u0300":
-                return "`"
-            return event.character
-
-        if len(event.key) == 1:
-            return event.key
-
-        mapped = self.KEY_TO_CHAR_FALLBACK.get(event.key)
-        if mapped is not None:
-            return mapped
-
-        # Fallback for any grave-like key
-        lowered = event.key.lower()
-        if "grave" in lowered:
-            return "`"
-
-        return None
+        return TextUtils.typed_char(event)

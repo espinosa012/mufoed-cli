@@ -10,10 +10,19 @@ from vg_notebook.editing.text_utils import TextUtils
 
 if TYPE_CHECKING:
     from textual import events
+    from textual.widgets import TextArea
+
+
+CLOSING_CHARS = frozenset({")", "]", "}", '"', "'"})
+QUOTES = frozenset({'"', "'"})
 
 
 class PairsAssistant(EditingAssistant):
-    """Handles auto-closing of brackets, quotes, and parentheses."""
+    """Auto-closing pairs: insert, wrap, skip the closer and delete empty pairs.
+
+    ``pairs`` is the set of openers that auto-close for the current language
+    (see ``vg_notebook.editing.languages``).
+    """
 
     AUTO_CLOSE_PAIRS = {
         "(": ")",
@@ -23,26 +32,43 @@ class PairsAssistant(EditingAssistant):
         "'": "'",
     }
 
+    def __init__(self, editor: TextArea, pairs: frozenset[str] | None = None):
+        super().__init__(editor)
+        self.pairs: frozenset[str] = (
+            frozenset(self.AUTO_CLOSE_PAIRS) if pairs is None else frozenset(pairs)
+        )
+
     async def handle_key(self, event: events.Key) -> bool:
-        """Handle auto-pair insertion and deletion."""
-        # Handle backspace to delete empty pairs
+        """Handle auto-pair insertion, skipping and deletion."""
         if event.key == KeyEnum.BACKSPACE:
             return await self._handle_backspace_in_pair(event)
 
-        # Handle opening char when text is selected - wrap selection
-        typed_char = self._get_typed_char(event)
-        if typed_char in self.AUTO_CLOSE_PAIRS:
-            start, end = self.get_selection()
-            if start != end:
+        typed_char = TextUtils.typed_char(event)
+        if typed_char is None:
+            return False
+
+        start, end = self.get_selection()
+        if start != end:
+            if typed_char in self.pairs:
                 return await self._wrap_selection(event, typed_char)
+            return False
 
-        # Handle opening char with no selection - insert pair
-        if typed_char in self.AUTO_CLOSE_PAIRS:
-            start, end = self.get_selection()
-            if start == end:
-                return await self._insert_auto_pair(event, typed_char)
+        row, col = self.get_cursor_position()
+        line = self.editor.document.get_line(row)
 
-        return False
+        # Typing the closer that is already to the right moves over it (B7)
+        if typed_char in CLOSING_CHARS and col < len(line) and line[col] == typed_char:
+            event.stop()
+            event.prevent_default()
+            self.editor.action_cursor_right()
+            return True
+
+        if typed_char not in self.pairs:
+            return False
+        # A quote right after a letter or digit is an apostrophe / suffix, not an opener
+        if typed_char in QUOTES and col > 0 and line[col - 1].isalnum():
+            return False
+        return await self._insert_auto_pair(event, typed_char)
 
     async def _handle_backspace_in_pair(self, event: events.Key) -> bool:
         """Delete both opening and closing char if cursor is between empty pair."""
@@ -103,12 +129,3 @@ class PairsAssistant(EditingAssistant):
         closing = line[col]
         expected_closing = self.AUTO_CLOSE_PAIRS.get(opening)
         return expected_closing == closing
-
-    @staticmethod
-    def _get_typed_char(event: events.Key) -> str | None:
-        """Extract the actual character typed from key event."""
-        if event.character is not None:
-            return event.character
-        if len(event.key) == 1:
-            return event.key
-        return None

@@ -23,7 +23,7 @@
 
 ## 4. Pares y carácter tecleado
 
-- [ ] 4.1 Añadir a `PairsAssistant` el conjunto por lenguaje, el salto del cierre y la regla de no abrir comillas tras un alfanumérico (D4). Unificar `TextUtils.typed_char` (D5). Tests de app para los escenarios:
+- [x] 4.1 Añadir a `PairsAssistant` el conjunto por lenguaje, el salto del cierre y la regla de no abrir comillas tras un alfanumérico (D4). Unificar `TextUtils.typed_char` (D5). Tests de app para los escenarios:
   - "Paréntesis", "Apóstrofo en Markdown", "Comilla simple en código" y "Comilla tras una letra";
   - "Cerrar un paréntesis auto-insertado" y "Cerrar una comilla a mano";
   - que con selección, `[` sigue envolviendo en `.txt` y `'` envuelve en `.py`.
