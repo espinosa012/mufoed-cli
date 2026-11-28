@@ -45,9 +45,8 @@ _Ninguna._
 
 - `theming`:
   - "Fuente del tema" añade el tema de usuario.
-  - "Formato por ámbitos" pasa a aplicar cada sección solo a su lenguaje.
   - "Tema ausente o inválido" cubre los estilos inválidos.
-  - Se añaden "Colores de columnas inválidos" y "Tema de la interfaz".
+  - Se añaden "Ámbito de cada lenguaje", "Colores de columnas inválidos" y "Tema de la interfaz".
 
 ## Impact
 

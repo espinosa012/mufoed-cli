@@ -13,21 +13,6 @@ El sistema SHALL construir los estilos fusionando, en este orden, el tema por de
 - **WHEN** el directorio de trabajo contiene un `theme.json` con `{"markdown": {"heading1": "bold #00ff00"}}`
 - **THEN** los encabezados h1 de los ficheros Markdown se muestran en negrita con `#00ff00`, y el resto de estilos coincide con el tema del paquete
 
-### Requirement: Formato por ámbitos
-El sistema SHALL aceptar un `theme.json` organizado en las secciones `common`, `markdown`, `json`, `python`, `shell`, `env` y `csv`, cada una con pares token → estilo. Las secciones desconocidas SHALL ignorarse. Cada editor SHALL usar la sección `common` más la de su lenguaje, con prioridad para la del lenguaje:
-- Markdown usa `markdown`, JSON usa `json`, Python usa `python`, Bash (`.sh`) usa `shell` y los ficheros env usan `env`.
-- El resto de lenguajes solo usan `common`.
-
-Un token definido en la sección de un lenguaje MUST NOT afectar a los demás.
-
-#### Scenario: Sección markdown
-- **WHEN** `theme.json` contiene `{"markdown": {"heading2": "bold #ffb86c"}}`
-- **THEN** los encabezados h2 se muestran en negrita con color `#ffb86c`
-
-#### Scenario: Un ámbito no afecta a otro lenguaje
-- **WHEN** `common.boolean` vale `#ff79c6` y `json.boolean` vale `#50fa7b`
-- **THEN** los booleanos se muestran en `#50fa7b` en un `.json` y en `#ff79c6` en un `.py`
-
 ### Requirement: Tema ausente o inválido
 Si un `theme.json` no existe, no es JSON válido o no es un objeto, el sistema MUST ignorarlo sin mostrar errores y usar las capas restantes. Un estilo individual inválido (color desconocido o formato incorrecto) MUST ignorarse: ese token conserva el valor de la capa anterior y el resto del tema se aplica con normalidad. La aplicación MUST NOT dejar de arrancar ni de abrir ficheros por un tema inválido.
 
@@ -40,6 +25,17 @@ Si un `theme.json` no existe, no es JSON válido o no es un objeto, el sistema M
 - **THEN** la aplicación abre ficheros Markdown sin errores, `heading1` mantiene su estilo anterior y `heading2` se muestra en `#00ff00`
 
 ## ADDED Requirements
+
+### Requirement: Ámbito de cada lenguaje
+Cada editor SHALL usar la sección `common` más la de su lenguaje, con prioridad para la del lenguaje:
+- Markdown usa `markdown`, JSON usa `json`, Python usa `python`, Bash (`.sh`) usa `shell` y los ficheros env usan `env`.
+- El resto de lenguajes solo usan `common`.
+
+Un token definido en la sección de un lenguaje MUST NOT afectar a los demás.
+
+#### Scenario: Un ámbito no afecta a otro lenguaje
+- **WHEN** `common.boolean` vale `#ff79c6` y `json.boolean` vale `#50fa7b`
+- **THEN** los booleanos se muestran en `#50fa7b` en un `.json` y en `#ff79c6` en un `.py`
 
 ### Requirement: Colores de columnas inválidos
 Los elementos de `csv.column_colors` que no sean colores válidos SHALL descartarse. Si no queda ninguno válido, SHALL usarse la lista de la capa anterior.
