@@ -40,9 +40,9 @@
 
 ## 7. Verificación final
 
-- [ ] 7.1 En un clon limpio, `uv sync --locked`, ruff, formato, pyright con 0 errores y **0 supresiones en `src`**, `pytest -q` y `pre-commit run --all-files`, todo en verde.
-- [ ] 7.2 Repetir los recorridos guionizados de los changes anteriores (deben dar el mismo resultado) y añadir los escenarios de la delta con pulsaciones reales en `.md`, `.txt` y `.py`.
-- [ ] 7.3 Ejecutar `openspec validate language-registry --strict` y `openspec validate --specs --strict`.
+- [x] 7.1 En un clon limpio, `uv sync --locked`, ruff, formato, pyright con 0 errores y **0 supresiones en `src`**, `pytest -q` y `pre-commit run --all-files`, todo en verde.
+- [x] 7.2 Repetir los recorridos guionizados de los changes anteriores (deben dar el mismo resultado) y añadir los escenarios de la delta con pulsaciones reales en `.md`, `.txt` y `.py`.
+- [x] 7.3 Ejecutar `openspec validate language-registry --strict` y `openspec validate --specs --strict`.
 
 ## Workflow follow-up
 
@@ -63,3 +63,6 @@
   - `_wrap_selection_with_pair` tenía lógica propia; pasa a `PairsAssistant.wrap_selection` (público), que usa también el envoltorio por teclado.
   - `editor.py` pasa de unas 550 a 286 líneas.
 - **Proceso**: el commit de 2.1 entró con un error de pyright en un test, por el mismo `| tail -1` que en `modal-screens-refactor`. Se corrigió con `--amend`, y desde entonces todos los commits pasan por un script de comprobación que falla de verdad (ruff, formato, pyright con "0 errors" y pytest).
+- **7.1**: el primer clon limpio falló en `ruff format --check`, porque esta versión de ruff también formatea los bloques de Python dentro de los `.md` y el ejemplo de `design.md` (D3) no cumplía. El script de comprobación solo miraba `src` y `tests`, pero el CI y pre-commit miran todo el repositorio. Se formateó el ejemplo y el script ahora comprueba lo mismo que el CI. Con eso, en el clon limpio pasan ruff, el formato, pyright (0 errores y **0 supresiones en `src`**, antes 3), pytest (**473**, antes 431) y los 9 hooks.
+- **7.2**: los recorridos de los changes anteriores dan lo mismo que entonces: 24/24, 29/29, 21/21 y 12/12. El recorrido nuevo de esta delta, con pulsaciones reales en `.md`, `.txt`, `.py` y `.env`, da **9/9**.
+- **7.3**: `openspec validate language-registry --strict` y `openspec validate --specs --strict` pasan.
