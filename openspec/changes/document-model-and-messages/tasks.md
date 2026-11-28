@@ -30,9 +30,9 @@
 
 ## 7. Verificación final
 
-- [ ] 7.1 En un clon limpio: `uv sync --locked`, ruff (check y format), pyright con 0 errores, `pytest -q` y `pre-commit run --all-files`, todo en verde. Las supresiones de pyright en `src` deben ser solo las 3 de `TODO(language-registry)`.
-- [ ] 7.2 Repetir contra este código los recorridos guionizados de los changes anteriores (arranque, pestañas, CSV, ficheros y borrado, con la papelera sustituida). Deben dar el mismo resultado que en sus changes.
-- [ ] 7.3 Ejecutar `openspec validate document-model-and-messages --strict` y `openspec validate --specs --strict`.
+- [x] 7.1 En un clon limpio: `uv sync --locked`, ruff (check y format), pyright con 0 errores, `pytest -q` y `pre-commit run --all-files`, todo en verde. Las supresiones de pyright en `src` deben ser solo las 3 de `TODO(language-registry)`.
+- [x] 7.2 Repetir contra este código los recorridos guionizados de los changes anteriores (arranque, pestañas, CSV, ficheros y borrado, con la papelera sustituida). Deben dar el mismo resultado que en sus changes.
+- [x] 7.3 Ejecutar `openspec validate document-model-and-messages --strict` y `openspec validate --specs --strict`.
 
 ## Workflow follow-up
 
@@ -51,3 +51,6 @@
 - **D6, desviación**: `EditorTabPane.editor` conserva la unión concreta `EditorTextArea | CsvEditor`, porque el pane contiene un widget y la app necesita `focus()` y operaciones de widget que no son parte del contrato. `EditableDocument` se usa en todas las firmas de `TabManager` y de la app que tratan el documento.
 - **`getattr` restantes**: los tres de `action_select_all`, `action_undo` y `action_redo` en la app comprueban si el widget tiene esa acción (`CsvEditor` no la tiene). No es duck typing de la app ni parte del contrato, así que se mantienen.
 - **B20 sigue fuera de alcance**: `update_tab_label` mantiene el retorno temprano para pestañas sin ruta, con un comentario.
+- **7.1**: en un clon limpio pasan ruff, el formato, pyright (0 errores), pytest (**410**, frente a 397 de la línea base) y los 9 hooks de pre-commit. Las supresiones `pyright: ignore` en `src` son **3**, todas `TODO(language-registry)`; antes eran 13.
+- **7.2**: los recorridos guionizados de los changes anteriores, repetidos contra este código, dan el mismo resultado: `bootstrap-tooling` 24/24, `csv-data-integrity` 29/29 y `safe-file-operations` 21/21. No hay cambios de comportamiento.
+- **7.3**: `openspec validate document-model-and-messages --strict` y `openspec validate --specs --strict` pasan.
