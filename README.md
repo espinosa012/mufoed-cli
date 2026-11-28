@@ -7,7 +7,7 @@ It is focused on Markdown and also handles JSON, `.env`, CSV (table and raw view
 - File explorer sidebar (ASCII icons, mouse-resizable, delete with confirmation)
 - System clipboard integration
 - Syntax highlighting with per-level Markdown heading colors (tree-sitter)
-- Writing assists: auto-closing pairs, Markdown lists and code fences, JSON and `.env` helpers
+- Writing assists: auto-closing pairs (`( [ { "` in Markdown and plain text, plus `'` in code; typing the closer skips it), Markdown lists and code fences, JSON and `.env` helpers
 - CSV/TSV editor with a table view and a raw text view (`Ctrl+,`) that never alters data it was not asked to change
 - PDF text extraction in a read-only tab
 

@@ -36,7 +36,7 @@
 
 ## 6. Documentación
 
-- [ ] 6.1 `AGENTS.md`: el registro de lenguajes como fuente de verdad (cómo añadir un lenguaje), los auto-pares de prosa y código con el salto del cierre, y la política de supresiones sin pendientes. README: los auto-pares por tipo de fichero. `notes/analisis-2026-11-27.md`: marcar B7 y §4.5/§5 como resueltos y anotar que B9 no se reproduce.
+- [x] 6.1 `AGENTS.md`: el registro de lenguajes como fuente de verdad (cómo añadir un lenguaje), los auto-pares de prosa y código con el salto del cierre, y la política de supresiones sin pendientes. README: los auto-pares por tipo de fichero. `notes/analisis-2026-11-27.md`: marcar B7 y §4.5/§5 como resueltos y anotar que B9 no se reproduce.
 
 ## 7. Verificación final
 

@@ -8,7 +8,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - `src/vg_notebook/editors/csv_document.py`: `CsvDocument` — pure-Python CSV model (no Textual): the document **text** is the source of truth and is what gets saved; rows are parsed from it with the `csv` module. Also `parse`/`serialize`/`detect_delimiter`/`detect_newline`.
 - `src/vg_notebook/editors/csv_editor.py`: `CsvEditor(Container)` — grid + raw views over one `CsvDocument`, `CsvGrid(DataTable)`, `CsvRawEditor(TextArea)`
 - `src/vg_notebook/managers/`: `ConfigManager`, `FileManager`, `TabManager`, `atomic_write.atomic_write_text` (the **only** way files and `config.json` are written: temp file + `os.replace`, keeps permissions, writes through symlinks)
-- `src/vg_notebook/editing/`: key constants (`keys.py`), language detection, text utils, assistants under `assistants/`
+- `src/vg_notebook/editing/`: key constants (`keys.py`), **language registry** (`languages.py`), language detection facade, text utils (`TextUtils.typed_char` is the only key→character extractor), assistants under `assistants/`
 - `src/vg_notebook/theme/`: `theme.json` (packaged default theme), parser, loader, builder, defaults, aliases — plus `theme_manager.py` backward-compat shim
 - `src/vg_notebook/ui/`: modals (`ui/modals/`), widgets (`ui/widgets/`), command palette providers
 - Packaging: setuptools with `packages.find where = ["src"]`; `theme/theme.json` is package data.
@@ -44,7 +44,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Pyright relaxes `reportOptionalMemberAccess` / `reportAttributeAccessIssue` for `tests/` only.
 
 ## Typing suppressions
-- Inline `# pyright: ignore[...]` is allowed only with a preceding `# TODO(<openspec-change>): ...` comment naming the change that removes it (today only: private `get_language` → `language-registry`).
+- `src/` has **no** `pyright: ignore` today. A new one is allowed only with a preceding `# TODO(<openspec-change>): ...` comment naming the change that removes it. No private Textual imports (`textual.*._*`).
 
 ## Shortcuts (from code)
 - App-level (Ctrl on all OSes): `Ctrl+Q/S/W/B/N`, `Ctrl+P` (command palette), `Ctrl+,` (CSV toggle), `Ctrl+PgDown/PgUp` (next/prev tab), `Ctrl+1..9` (select tab).
@@ -71,11 +71,16 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Dirty tabs show `*` suffix, untitled ones too (`untitled-N*`). Quit/close path checks `editor.dirty`.
 - Untitled files default to `.md` extension; `FilenamePromptModal` handles save-as flow.
 
+## Languages (single source of truth)
+- `vg_notebook/editing/languages.py` `REGISTRY`: one `LanguageSupport` per language (name, extensions / file-name rule, optional public tree-sitter `grammar` + `highlight_query`, `assistants`, `pairs`). To add a language, add an entry; detection, highlighting, key dispatch and auto-pairs follow.
+- `EditorTextArea._apply_language` registers grammars with `tree_sitter.Language(tree_sitter_x.language())` and rebuilds the assistants; `_on_key` runs them in order, then `PairsAssistant`.
+- Test the assistants / `TextUtils` / `LanguageDetector` directly; `EditorTextArea` has no test-only delegates.
+
 ## Editing assists (all in EditorTextArea via assistants)
 - JSON: auto-pairs, empty-pair backspace, key quote → `: ` assist, Enter appends trailing comma, `{`/`[` block expansion.
 - Env: Enter/Space on key-only lines inserts `=`.
 - Markdown: Enter on list items auto-continues (unordered keeps marker, ordered increments, preserves indent). Enter on empty list item exits.
-- Pairs: auto-close `""`, `''`, `()`, `{}`, `[]`, backspace handling for empty pairs.
+- Pairs: prose (Markdown, plain text) auto-closes `( [ { "`; code also `'`. Typing a closer that is already to the right skips it; a quote right after a letter/digit never opens a pair; backspace deletes an empty pair; a selection is wrapped with the language's pairs.
 - `Ctrl+D` duplicates selection or entire current line.
 - `Ctrl+C`/`Ctrl+X` route through `pyperclip`.
 
