@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
 from rich.text import Text
@@ -12,6 +11,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.css.query import NoMatches
+from textual.screen import ModalScreen
 from textual.widgets import DirectoryTree, Footer, Header, Static, TabbedContent
 
 from vg_notebook.documents import (
@@ -26,7 +26,7 @@ from vg_notebook.editors.csv_editor import CsvEditor
 from vg_notebook.managers.config_manager import ConfigManager
 from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
-from vg_notebook.ui.commands import SettingsCommandProvider
+from vg_notebook.ui.commands import SaveAsCommandProvider, SettingsCommandProvider
 from vg_notebook.ui.modals import (
     ConfirmModal,
     DeleteConfirmModal,
@@ -35,7 +35,6 @@ from vg_notebook.ui.modals import (
     SaveDiscardCancelModal,
     SettingsModal,
 )
-from vg_notebook.ui.modals.settings_modal import parse_delimiter
 from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane
 
 CSV_EXTENSIONS = frozenset({".csv", ".tsv"})
@@ -87,6 +86,9 @@ class VgNotebookApp(App):
     BINDINGS = [
         Binding(KeyEnum.CTRL_Q, "quit", "Quit", show=True, key_display="Ctrl+Q"),
         Binding(KeyEnum.CTRL_S, "save_file", "Save", show=True, key_display="Ctrl+S"),
+        # Only reaches the app in terminals that distinguish it from Ctrl+S (kitty
+        # keyboard protocol); "save as" in the command palette always works.
+        Binding(KeyEnum.CTRL_SHIFT_S, "save_as", "Save As", show=False, key_display="Ctrl+Shift+S"),
         Binding(KeyEnum.CTRL_W, "close_tab", "Close Tab", show=True, key_display="Ctrl+W"),
         Binding(
             KeyEnum.CTRL_B, "toggle_sidebar", "Toggle Sidebar", show=True, key_display="Ctrl+B"
@@ -137,7 +139,9 @@ class VgNotebookApp(App):
             )
         )
 
-    COMMANDS = {SettingsCommandProvider}
+    COMMANDS = {SettingsCommandProvider, SaveAsCommandProvider}
+
+    _APP_SHORTCUT_ACTIONS: frozenset[str] = frozenset()  # filled in after the class body
 
     def __init__(self, **kwargs):
         start_path = kwargs.pop("start_path", None)
@@ -183,17 +187,13 @@ class VgNotebookApp(App):
         self.push_screen(command.CommandPalette())
 
     def action_open_settings(self) -> None:
-        """Open the settings modal."""
+        """Open the settings modal (it validates; None means cancelled)."""
 
-        def callback(raw: str) -> None:
-            delimiter = parse_delimiter(raw)
-            if len(delimiter) != 1:
-                self.notify("CSV delimiter must be a single character", severity="warning")
-                return
-            self._apply_csv_delimiter(delimiter)
-            self.pop_screen()
+        def on_result(delimiter: str | None) -> None:
+            if delimiter is not None:
+                self._apply_csv_delimiter(delimiter)
 
-        self.push_screen(SettingsModal(self.config_manager.csv_delimiter, callback))
+        self.push_screen(SettingsModal(self.config_manager.csv_delimiter), on_result)
 
     # ==================== File Operations ====================
 
@@ -283,27 +283,65 @@ class VgNotebookApp(App):
         else:
             self._clear_csv_status()
 
+    def _start_flow(self, flow) -> None:
+        """Run a multi-step dialog flow (only one at a time)."""
+        self.run_worker(flow, group="dialog-flow", exclusive=True)
+
     def action_save_file(self) -> None:
-        """Save the current file."""
+        """Save the current file (asks for a name if it has none)."""
         content = self.tab_manager.get_current_content()
         if content is None:
             return
+        if content.is_read_only:
+            self.notify("This file is read-only", severity="warning")
+            return
+        if content.file_path is None:
+            self._start_flow(self._save_as_flow(content))
+            return
+        self._save_content(content, content.file_path)
 
-        # Handle CsvEditor
-        if isinstance(content, CsvEditor):
-            if content.file_path is None:
-                self._prompt_filename_and_save(content)
-                return
-            self._save_content(content, content.file_path)
-        # Handle text editor
-        else:
-            if content.read_only:
-                self.notify("This file is read-only", severity="warning")
-                return
-            if content.file_path is None:
-                self._prompt_filename_and_save(content)
-                return
-            self._save_content(content, content.file_path)
+    def action_save_as(self) -> None:
+        """Save the current tab under a new name, pre-filled with its current path."""
+        content = self.tab_manager.get_current_content()
+        if content is None:
+            return
+        if content.is_read_only:
+            self.notify("This file is read-only", severity="warning")
+            return
+        initial = ""
+        if content.file_path is not None:
+            path = content.file_path
+            initial = str(
+                path.relative_to(self._root_dir) if path.is_relative_to(self._root_dir) else path
+            )
+        self._start_flow(self._save_as_flow(content, initial=initial))
+
+    async def _save_as_flow(self, editor: EditableDocument, *, initial: str = "") -> bool:
+        """Ask for a name, check the destination and save. Returns True if saved."""
+        raw = await self.push_screen_wait(
+            FilenamePromptModal(
+                root=self._root_dir, initial=initial, placeholder=editor.display_name
+            )
+        )
+        if raw is None:
+            return False
+        file_path = self._resolve_new_file_path(raw)
+        if file_path is None:
+            self.notify("Filename is required", severity="warning")
+            return False
+        if (
+            self.tab_manager.is_file_open(file_path)
+            and self.tab_manager.editor_for_path(file_path) is not editor
+        ):
+            self.notify(f"'{file_path.name}' is already open in another tab", severity="warning")
+            return False
+        if file_path.exists() and file_path != editor.file_path:
+            confirmed = await self.push_screen_wait(
+                ConfirmModal(f"'{file_path.name}' already exists. Overwrite?")
+            )
+            if not confirmed:
+                return False
+        return self._save_content(editor, file_path)
 
     def _save_content(self, content: EditableDocument, file_path: Path) -> bool:
         """Save content to disk.
@@ -335,56 +373,6 @@ class VgNotebookApp(App):
             self.notify(f"Save failed: {e}", severity="error")
             return False
 
-    def _prompt_filename_and_save(
-        self,
-        editor: EditableDocument,
-        after_save: Callable[[bool], None] | None = None,
-    ) -> None:
-        """Prompt for filename and save.
-
-        Args:
-            editor: Editor or viewer to save
-            after_save: Optional callback after successful save
-        """
-        default_name = editor.display_name
-
-        def callback(raw_name: str | None) -> None:
-            if raw_name is None:
-                return
-            file_path = self._resolve_new_file_path(raw_name)
-            if file_path is None:
-                self.notify("Filename is required", severity="warning")
-                return
-
-            if (
-                self.tab_manager.is_file_open(file_path)
-                and self.tab_manager.editor_for_path(file_path) is not editor
-            ):
-                self.notify(
-                    f"'{file_path.name}' is already open in another tab", severity="warning"
-                )
-                return
-
-            def save() -> None:
-                if self._save_content(editor, file_path) and after_save is not None:
-                    after_save(True)
-
-            if file_path.exists():
-
-                def on_overwrite(confirmed: bool) -> None:
-                    if confirmed:
-                        save()
-
-                self.push_screen(
-                    ConfirmModal(f"'{file_path.name}' already exists. Overwrite?", on_overwrite)
-                )
-                return
-
-            save()
-
-        modal = FilenamePromptModal(default_name, callback)
-        self.mount(modal)
-
     def _resolve_new_file_path(self, raw_name: str) -> Path | None:
         """Resolve a raw filename to a full path.
 
@@ -397,7 +385,7 @@ class VgNotebookApp(App):
         cleaned = raw_name.strip()
         if not cleaned:
             return None
-        rel = Path(cleaned)
+        rel = Path(cleaned).expanduser()
         if not rel.name:
             return None
         path = (self._root_dir / rel).resolve()
@@ -413,7 +401,7 @@ class VgNotebookApp(App):
         if content is None:
             return
         if content.dirty:
-            self._show_dirty_modal(content, "close")
+            self._start_flow(self._close_flow(content))
         else:
             self.tab_manager.remove_current_tab()
 
@@ -519,53 +507,45 @@ class VgNotebookApp(App):
     # ==================== Quit & Dirty Handling ====================
 
     def action_quit(self) -> None:
-        """Quit the application, prompting for unsaved changes."""
+        """Quit the application, asking about every file with unsaved changes."""
         dirty_editors = self.tab_manager.get_all_dirty_editors()
         if dirty_editors:
-            self._show_dirty_modal(dirty_editors[0], "quit")
+            self._start_flow(self._quit_flow(dirty_editors))
         else:
             self.exit()
 
-    def _show_dirty_modal(self, editor: EditableDocument, context: str) -> None:
-        """Show modal for handling unsaved changes.
-
-        Args:
-            editor: Editor with unsaved changes
-            context: Either "close" or "quit"
-        """
-        fname = editor.file_path.name if editor.file_path else "untitled"
-        self.push_screen(
-            SaveDiscardCancelModal(
-                fname,
-                lambda result: self._handle_dirty_result(editor, result, context),
-            )
-        )
-
-    def _handle_dirty_result(self, editor: EditableDocument, result: str, context: str) -> None:
-        """Handle the result of the save/discard/cancel modal."""
-        if result == "save":
-            self._handle_dirty_save(editor, context)
-        elif result == "discard":
+    async def _resolve_unsaved(self, editor: EditableDocument) -> bool:
+        """Ask what to do with ``editor``'s changes. True means "go on" (saved or discarded)."""
+        name = editor.file_path.name if editor.file_path else "untitled"
+        choice = await self.push_screen_wait(SaveDiscardCancelModal(name))
+        if choice == "cancel":
+            return False
+        if choice == "discard":
             editor.dirty = False
+            return True
+        if editor.file_path is None:
+            return await self._save_as_flow(editor)
+        return self._save_content(editor, editor.file_path)
+
+    async def _close_flow(self, editor: EditableDocument) -> None:
+        if await self._resolve_unsaved(editor):
+            self.tab_manager.remove_tab_for_editor(editor)
+
+    async def _quit_flow(self, dirty_editors: list[EditableDocument]) -> None:
+        for editor in dirty_editors:
+            if not editor.dirty:
+                continue
+            if not await self._resolve_unsaved(editor):
+                return
             # The asked-about editor, which is not necessarily the active tab (B3).
             self.tab_manager.remove_tab_for_editor(editor)
-            if context == "quit":
-                self.action_quit()
+        self.exit()
 
-    def _handle_dirty_save(self, editor: EditableDocument, context: str) -> None:
-        """Save the editor and continue with the original action."""
-
-        def after_save(success: bool) -> None:
-            if not success:
-                return
-            self.tab_manager.remove_tab_for_editor(editor)
-            if context == "quit":
-                self.action_quit()
-
-        if editor.file_path is None:
-            self._prompt_filename_and_save(editor, after_save=after_save)
-        elif self._save_content(editor, editor.file_path):
-            after_save(True)
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        """App shortcuts do nothing while a dialog is open (they are hidden too)."""
+        if action in self._APP_SHORTCUT_ACTIONS and isinstance(self.screen, ModalScreen):
+            return False
+        return True
 
     # ==================== File Deletion ====================
 
@@ -599,11 +579,11 @@ class VgNotebookApp(App):
             if (editor := self.tab_manager.editor_for_path(path)) is not None and editor.dirty
         ]
 
-        def callback(confirmed: bool) -> None:
+        def on_answer(confirmed: bool | None) -> None:
             if confirmed:
                 self._delete_path(target_path, affected)
 
-        self.push_screen(DeleteConfirmModal(target_path, callback, dirty_names=dirty_names))
+        self.push_screen(DeleteConfirmModal(target_path, dirty_names=dirty_names), on_answer)
 
     def _delete_path(self, target_path: Path, affected: list[Path]) -> None:
         """Move a file or directory to the trash, offering permanent deletion if that fails.
@@ -616,7 +596,7 @@ class VgNotebookApp(App):
             FileManager.trash(target_path)
         except OSError as error:
 
-            def on_permanent(confirmed: bool) -> None:
+            def on_permanent(confirmed: bool | None) -> None:
                 if not confirmed:
                     return
                 try:
@@ -628,9 +608,9 @@ class VgNotebookApp(App):
 
             self.push_screen(
                 ConfirmModal(
-                    f"Cannot move '{target_path.name}' to trash: {error}. Delete permanently?",
-                    on_permanent,
-                )
+                    f"Cannot move '{target_path.name}' to trash: {error}. Delete permanently?"
+                ),
+                on_permanent,
             )
             return
         self._finish_delete(target_path, affected)
@@ -723,6 +703,11 @@ class VgNotebookApp(App):
             delimiter: New default delimiter character
         """
         self.config_manager.csv_delimiter = delimiter
+
+
+VgNotebookApp._APP_SHORTCUT_ACTIONS = frozenset(
+    binding.action for binding in VgNotebookApp.BINDINGS if isinstance(binding, Binding)
+)
 
 
 def _make_tab_select_action(n: int):

@@ -37,6 +37,7 @@ class KeyEnum(StrEnum):
 
     CTRL_Q = "ctrl+q"
     CTRL_S = "ctrl+s"
+    CTRL_SHIFT_S = "ctrl+shift+s"
     CTRL_W = "ctrl+w"
     CTRL_B = "ctrl+b"
     CTRL_N = "ctrl+n"

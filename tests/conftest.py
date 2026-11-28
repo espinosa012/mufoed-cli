@@ -32,3 +32,50 @@ def forbid_real_trash(monkeypatch: pytest.MonkeyPatch) -> None:
         raise AssertionError(f"test tried to use the real system trash for {path}")
 
     monkeypatch.setattr(send2trash, "send2trash", _refuse)
+
+
+async def settle(pilot, times: int = 2) -> None:
+    """Let queued messages, workers and screen changes run."""
+    for _ in range(times):
+        await pilot.pause()
+
+
+async def modal_result(modal, *keys: str, click: str | None = None):
+    """Push ``modal`` in a bare App, press ``keys`` / click ``click`` and return its result."""
+    from textual.app import App
+
+    results: list = []
+    app = App()
+    async with app.run_test() as pilot:
+        app.push_screen(modal, results.append)
+        await settle(pilot)
+        if click is not None:
+            await pilot.click(click)
+        if keys:
+            await pilot.press(*keys)
+        await settle(pilot)
+    return results
+
+
+async def answer_filename(pilot, name: str) -> None:
+    """Type ``name`` into the open filename prompt and press Enter."""
+    from vg_notebook.ui.modals import FilenamePromptModal
+
+    screen = pilot.app.screen
+    assert isinstance(screen, FilenamePromptModal), f"expected filename prompt, got {screen!r}"
+    screen.query_one("#filename-input").value = name
+    await pilot.press("enter")
+    await settle(pilot, 3)
+
+
+async def answer_settings(pilot, raw: str) -> None:
+    """Type ``raw`` into the open settings dialog and press Enter."""
+    from textual.widgets import Input
+
+    from vg_notebook.ui.modals import SettingsModal
+
+    screen = pilot.app.screen
+    assert isinstance(screen, SettingsModal), f"expected settings, got {screen!r}"
+    screen.query_one("#csv-delimiter", Input).value = raw
+    await pilot.press("enter")
+    await settle(pilot, 2)

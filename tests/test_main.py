@@ -61,7 +61,7 @@ class TestBindings:
         assert new_file_bindings[0].key == KeyEnum.CTRL_N
 
     def test_binding_count(self):
-        assert len(VgNotebookApp.BINDINGS) == 22
+        assert len(VgNotebookApp.BINDINGS) == 23  # + Ctrl+Shift+S (save as)
 
 
 class TestTabIDSanitization:
@@ -167,8 +167,9 @@ class TestAppInit:
 
             app.action_save_file()
             await pilot.pause()
-            assert app.query_one(FilenamePromptModal) is not None
-            app.query_one(FilenamePromptModal).remove()
+            assert isinstance(app.screen, FilenamePromptModal)
+            await pilot.press("escape")
+            await pilot.pause()
 
             app.action_close_tab()
             await pilot.pause()
@@ -226,8 +227,9 @@ class TestAppInit:
             app.action_open_settings()
             await pilot.pause()
             assert isinstance(app.screen, SettingsModal)
-            app.screen._callback(";")
-            await pilot.pause()
+            from conftest import answer_settings
+
+            await answer_settings(pilot, ";")
             assert app.config_manager.csv_delimiter == ";"
 
     @pytest.mark.asyncio
@@ -352,26 +354,19 @@ class TestAppInit:
 
 
 class TestSaveDiscardCancelModal:
-    def test_modal_callback_save(self):
-        results = []
-        modal = SaveDiscardCancelModal("test.md", lambda r: results.append(r))
-        modal._callback("save")
-        assert results == ["save"]
+    @pytest.mark.parametrize(
+        ("click", "keys", "expected"),
+        [("#save", (), "save"), ("#discard", (), "discard"), (None, ("escape",), "cancel")],
+    )
+    async def test_modal_result(self, click, keys, expected):
+        from conftest import modal_result
 
-    def test_modal_callback_discard(self):
-        results = []
-        modal = SaveDiscardCancelModal("test.md", lambda r: results.append(r))
-        modal._callback("discard")
-        assert results == ["discard"]
-
-    def test_modal_callback_cancel(self):
-        results = []
-        modal = SaveDiscardCancelModal("test.md", lambda r: results.append(r))
-        modal._callback("cancel")
-        assert results == ["cancel"]
+        assert await modal_result(SaveDiscardCancelModal("test.md"), *keys, click=click) == [
+            expected
+        ]
 
     def test_modal_stores_filename(self):
-        modal = SaveDiscardCancelModal("notes.md", lambda r: None)
+        modal = SaveDiscardCancelModal("notes.md")
         assert modal.filename == "notes.md"
 
 
@@ -607,27 +602,24 @@ class TestFileManager:
 class TestDeleteConfirmModal:
     """Test DeleteConfirmModal behavior."""
 
-    def test_confirm_yes_calls_callback_true(self):
-        results = []
-        modal = DeleteConfirmModal(Path("test.txt"), lambda r: results.append(r))
-        modal._callback(True)
-        assert results == [True]
+    async def test_confirm_yes_dismisses_true(self):
+        from conftest import modal_result
 
-    def test_confirm_no_calls_callback_false(self):
-        results = []
-        modal = DeleteConfirmModal(Path("test.txt"), lambda r: results.append(r))
-        modal._callback(False)
-        assert results == [False]
+        assert await modal_result(DeleteConfirmModal(Path("t.txt")), click="#confirm-delete") == [
+            True
+        ]
+
+    async def test_confirm_no_and_escape_dismiss_false(self):
+        from conftest import modal_result
+
+        assert await modal_result(DeleteConfirmModal(Path("t.txt")), click="#cancel-delete") == [
+            False
+        ]
+        assert await modal_result(DeleteConfirmModal(Path("t.txt")), "escape") == [False]
 
     def test_stores_path(self):
         p = Path("some/file.txt")
-        modal = DeleteConfirmModal(p, lambda r: None)
-        assert modal.path == p
-
-    def test_title_includes_filename(self):
-        p = Path("/long/path/to/notes.md")
-        modal = DeleteConfirmModal(p, lambda r: None)
-        assert "notes.md" in str(modal.path.name)
+        assert DeleteConfirmModal(p).path == p
 
 
 class TestInfoModal:

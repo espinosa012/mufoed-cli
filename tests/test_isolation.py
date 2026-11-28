@@ -29,8 +29,9 @@ async def test_saving_settings_does_not_touch_repo_config(isolated_cwd: Path) ->
         app.action_open_settings()
         await pilot.pause()
         assert isinstance(app.screen, SettingsModal)
-        app.screen._callback("|")
-        await pilot.pause()
+        from conftest import answer_settings
+
+        await answer_settings(pilot, "|")
         assert app.config_manager.csv_delimiter == "|"
 
     assert _snapshot(repo_config) == before

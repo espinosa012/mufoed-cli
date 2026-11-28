@@ -8,7 +8,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Static
 
 
-class InfoModal(ModalScreen):
+class InfoModal(ModalScreen[None]):
     """Modal for displaying information or alerts to the user."""
 
     CSS = """
@@ -48,10 +48,10 @@ class InfoModal(ModalScreen):
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "ok":
-            self.app.pop_screen()
+            self.dismiss(None)
 
     def on_key(self, event) -> None:
         if event.key in {"escape", "enter"}:
             event.stop()
             event.prevent_default()
-            self.app.pop_screen()
+            self.dismiss(None)

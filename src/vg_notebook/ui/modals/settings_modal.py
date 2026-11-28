@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
@@ -26,7 +24,7 @@ def parse_delimiter(raw: str) -> str:
     return "\t" if stripped == TAB_ESCAPE else stripped
 
 
-class SettingsModal(ModalScreen):
+class SettingsModal(ModalScreen[str | None]):
     """Modal for configuring application settings."""
 
     CSS = """
@@ -60,16 +58,14 @@ class SettingsModal(ModalScreen):
     }
     """
 
-    def __init__(self, delimiter: str, callback: Callable[[str], None]):
-        """Initialize the modal.
+    def __init__(self, delimiter: str):
+        """Initialize the modal; dismisses with the new delimiter, or None on cancel.
 
         Args:
-            delimiter: Current CSV delimiter
-            callback: Function to call with new delimiter value
+            delimiter: Current default CSV delimiter
         """
         super().__init__()
         self._delimiter = delimiter
-        self._callback = callback
 
     def compose(self) -> ComposeResult:
         with Vertical(id="settings-modal"):
@@ -84,20 +80,26 @@ class SettingsModal(ModalScreen):
     def on_mount(self) -> None:
         self.query_one("#csv-delimiter", Input).focus()
 
+    def submit(self, raw: str) -> None:
+        """Validate ``raw`` and dismiss with the delimiter, or warn and stay open."""
+        delimiter = parse_delimiter(raw)
+        if len(delimiter) != 1:
+            self.app.notify("CSV delimiter must be a single character", severity="warning")
+            return
+        self.dismiss(delimiter)
+
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "save-settings":
-            raw = self.query_one("#csv-delimiter", Input).value
-            self._callback(raw)
+            self.submit(self.query_one("#csv-delimiter", Input).value)
             return
-        self.app.pop_screen()
+        self.dismiss(None)
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         event.stop()
-        raw = self.query_one("#csv-delimiter", Input).value
-        self._callback(raw)
+        self.submit(self.query_one("#csv-delimiter", Input).value)
 
     def on_key(self, event) -> None:
         if event.key == KeyEnum.ESCAPE:
             event.stop()
             event.prevent_default()
-            self.app.pop_screen()
+            self.dismiss(None)

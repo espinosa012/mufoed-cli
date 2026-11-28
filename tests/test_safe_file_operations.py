@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from textual.widgets import TabbedContent
 
+from conftest import answer_filename
 from vg_notebook.app import VgNotebookApp
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.managers import atomic_write as aw
@@ -114,7 +115,6 @@ class TestEscrituraAtomica:
 
 async def _save_untitled_as(app: VgNotebookApp, pilot, name: str, text: str = "nuevo") -> None:
     """Create an untitled tab with ``text`` and answer the filename prompt with ``name``."""
-    from vg_notebook.ui.modals import FilenamePromptModal
 
     app.action_new_file()
     await _settle(pilot)
@@ -123,10 +123,7 @@ async def _save_untitled_as(app: VgNotebookApp, pilot, name: str, text: str = "n
     editor.insert(text)
     app.action_save_file()
     await _settle(pilot)
-    modal = app.query_one(FilenamePromptModal)
-    modal._callback(name)
-    modal.remove()
-    await _settle(pilot)
+    await answer_filename(pilot, name)
 
 
 class TestRegistro:
@@ -192,10 +189,10 @@ class TestConfirmModal:
 
         from vg_notebook.ui.modals import ConfirmModal
 
-        answers: list[bool] = []
+        answers: list[bool | None] = []
         app = App()
         async with app.run_test() as pilot:
-            app.push_screen(ConfirmModal("Sure?", answers.append))
+            app.push_screen(ConfirmModal("Sure?"), answers.append)
             await _settle(pilot)
             if action == "esc":
                 await pilot.press("escape")
@@ -236,7 +233,7 @@ class TestGuardarComo:
             assert editor.file_path is None and editor.dirty
 
     async def test_reject_overwrite_in_close_flow_keeps_tab(self, root: Path):
-        from vg_notebook.ui.modals import ConfirmModal, FilenamePromptModal, SaveDiscardCancelModal
+        from vg_notebook.ui.modals import ConfirmModal, SaveDiscardCancelModal
 
         (root / "ideas.md").write_text("viejo\n", encoding="utf-8")
         app = VgNotebookApp(start_path=root)
@@ -250,10 +247,7 @@ class TestGuardarComo:
             assert isinstance(app.screen, SaveDiscardCancelModal)
             await pilot.click("#save")
             await _settle(pilot)
-            prompt = app.query_one(FilenamePromptModal)
-            prompt._callback("ideas")
-            prompt.remove()
-            await _settle(pilot)
+            await answer_filename(pilot, "ideas")
             assert isinstance(app.screen, ConfirmModal)
             await pilot.click("#confirm-no")
             await _settle(pilot)
@@ -278,7 +272,7 @@ class TestOrdenDeLosDialogos:
     """Dialogs close before running their callback (found while testing D5)."""
 
     async def test_close_untitled_with_changes_shows_filename_prompt(self, root: Path):
-        from vg_notebook.ui.modals import FilenamePromptModal, SaveDiscardCancelModal
+        from vg_notebook.ui.modals import SaveDiscardCancelModal
 
         app = VgNotebookApp(start_path=root)
         async with app.run_test() as pilot:
@@ -292,10 +286,7 @@ class TestOrdenDeLosDialogos:
             await pilot.click("#save")
             await _settle(pilot)
             assert not isinstance(app.screen, SaveDiscardCancelModal)
-            prompt = app.query_one(FilenamePromptModal)
-            prompt._callback("guardado")
-            prompt.remove()
-            await _settle(pilot, 3)
+            await answer_filename(pilot, "guardado")
             assert (root / "guardado.md").read_text(encoding="utf-8") == "texto"
             assert _tab_labels(app) == []
 
@@ -390,7 +381,7 @@ class TestDeleteConfirmModal:
 
         app = App()
         async with app.run_test() as pilot:
-            app.push_screen(DeleteConfirmModal(tmp_path / "docs", lambda _: None, ["a.md", "b.md"]))
+            app.push_screen(DeleteConfirmModal(tmp_path / "docs", ["a.md", "b.md"]))
             await _settle(pilot)
             text = str(app.screen.query_one("#delete-unsaved", Static).render())
             assert "Unsaved changes in: a.md, b.md" in text
@@ -402,7 +393,7 @@ class TestDeleteConfirmModal:
 
         app = App()
         async with app.run_test() as pilot:
-            app.push_screen(DeleteConfirmModal(tmp_path / "x.md", lambda _: None))
+            app.push_screen(DeleteConfirmModal(tmp_path / "x.md"))
             await _settle(pilot)
             assert not app.screen.query("#delete-unsaved")
 

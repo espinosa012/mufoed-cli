@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from typing import Literal
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
@@ -11,8 +11,11 @@ from textual.widgets import Button, Static
 
 from vg_notebook.editing.keys import KeyEnum
 
+DirtyChoice = Literal["save", "discard", "cancel"]
+"""Answer of :class:`SaveDiscardCancelModal`."""
 
-class SaveDiscardCancelModal(ModalScreen):
+
+class SaveDiscardCancelModal(ModalScreen[DirtyChoice]):
     """Modal for confirming save/discard/cancel operations."""
 
     CSS = """
@@ -21,16 +24,14 @@ class SaveDiscardCancelModal(ModalScreen):
     }
     """
 
-    def __init__(self, filename: str, callback: Callable[[str], None]):
+    def __init__(self, filename: str):
         """Initialize the modal.
 
         Args:
             filename: Name of the file being saved/discarded
-            callback: Function to call with result: "save", "discard", or "cancel"
         """
         super().__init__()
         self.filename = filename
-        self._callback = callback
 
     def compose(self) -> ComposeResult:
         with Vertical(id="save-modal"):
@@ -42,10 +43,8 @@ class SaveDiscardCancelModal(ModalScreen):
     def on_mount(self) -> None:
         self.query_one("#save", Button).focus()
 
-    def _answer(self, result: str) -> None:
-        # Close first: the callback may mount a prompt or push another modal.
-        self.app.pop_screen()
-        self._callback(result)
+    def _answer(self, result: DirtyChoice) -> None:
+        self.dismiss(result)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "save":

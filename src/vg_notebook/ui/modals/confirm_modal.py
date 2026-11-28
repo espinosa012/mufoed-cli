@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
@@ -12,12 +10,8 @@ from textual.widgets import Button, Static
 from vg_notebook.editing.keys import KeyEnum
 
 
-class ConfirmModal(ModalScreen):
-    """Ask a Yes/No question. ``Esc`` answers No.
-
-    The modal is closed *before* the callback runs, so the callback may open
-    another modal.
-    """
+class ConfirmModal(ModalScreen[bool]):
+    """Ask a Yes/No question; dismisses with the answer. ``Esc`` answers No."""
 
     CSS = """
     ConfirmModal {
@@ -41,10 +35,9 @@ class ConfirmModal(ModalScreen):
     }
     """
 
-    def __init__(self, message: str, callback: Callable[[bool], None]):
+    def __init__(self, message: str):
         super().__init__()
         self.message = message
-        self._callback = callback
 
     def compose(self) -> ComposeResult:
         with Vertical(id="confirm-modal"):
@@ -57,8 +50,7 @@ class ConfirmModal(ModalScreen):
         self.query_one("#confirm-no", Button).focus()
 
     def _answer(self, value: bool) -> None:
-        self.app.pop_screen()
-        self._callback(value)
+        self.dismiss(value)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         event.stop()

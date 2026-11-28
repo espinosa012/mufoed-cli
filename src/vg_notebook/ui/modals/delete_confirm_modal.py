@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 
 from textual.app import ComposeResult
@@ -13,7 +12,7 @@ from textual.widgets import Button, Static
 from vg_notebook.editing.keys import KeyEnum
 
 
-class DeleteConfirmModal(ModalScreen):
+class DeleteConfirmModal(ModalScreen[bool]):
     """Modal for confirming file/directory deletion."""
 
     CSS = """
@@ -41,18 +40,16 @@ class DeleteConfirmModal(ModalScreen):
     def __init__(
         self,
         path: Path,
-        callback: Callable[[bool], None],
         dirty_names: list[str] | None = None,
     ):
         """Initialize the modal.
 
         Args:
             path: Path to be deleted
-            callback: Function to call with confirmation result
+            dirty_names: Open files inside ``path`` with unsaved changes
         """
         super().__init__()
         self.path = path
-        self._callback = callback
         self.dirty_names = list(dirty_names or [])
 
     def compose(self) -> ComposeResult:
@@ -72,9 +69,7 @@ class DeleteConfirmModal(ModalScreen):
         self.query_one("#confirm-delete", Button).focus()
 
     def _answer(self, confirmed: bool) -> None:
-        # Close first: the callback may push another modal (permanent delete).
-        self.app.pop_screen()
-        self._callback(confirmed)
+        self.dismiss(confirmed)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         self._answer(event.button.id == "confirm-delete")

@@ -1,85 +1,86 @@
-"""Filename prompt modal for saving new files."""
+"""Filename prompt for "save" of untitled tabs and "save as"."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from pathlib import Path
 
 from textual.app import ComposeResult
-from textual.containers import Container
-from textual.message import Message
-from textual.widgets import Static
+from textual.containers import Vertical
+from textual.screen import ModalScreen
+from textual.widgets import Input, Static
 
 from vg_notebook.editing.keys import KeyEnum
 
 from .path_completer import PathCompleterInput
 
 
-class FilenamePromptModal(Container):
-    """Modal for prompting user to enter a filename with path autocomplete."""
+class FilenamePromptModal(ModalScreen[str | None]):
+    """Ask for a file name; dismisses with the typed text, or None on Esc.
 
-    class Submit(Message):
-        """Posted when the user submits a filename."""
-
-        def __init__(self, value: str) -> None:
-            self.value = value
-            super().__init__()
+    Tab completes directories relative to ``root`` (see ``PathCompleterInput``).
+    """
 
     CSS = """
     FilenamePromptModal {
         align: center middle;
-        width: 50;
+    }
+    #filename-modal {
+        width: 60;
+        max-width: 95%;
         height: auto;
+        padding: 0 1;
+        border: round $primary;
         background: $surface;
-        border: solid $primary;
-        padding: 0;
-        border-radius: 1;
     }
     .modal-title {
         width: 100%;
         height: 1;
-        margin: 0;
-    }
-    #filename-input {
-        height: 3;
     }
     .hint-text {
         width: 100%;
         height: 1;
-        margin: 0;
+        color: $text-muted;
     }
     """
 
-    def __init__(self, default_name: str, callback: Callable[[str | None], None]):
+    def __init__(self, *, root: Path, initial: str = "", placeholder: str = "") -> None:
         super().__init__()
-        self.default_name = default_name
-        self._callback = callback
+        self.root = root
+        self.initial = initial
+        self.placeholder = placeholder
 
     def compose(self) -> ComposeResult:
-        yield Static("Save As", classes="modal-title")
-        yield PathCompleterInput(
-            value="./",
-            placeholder=self.default_name,
-            id="filename-input",
-        )
-        yield Static("Enter: Save | Esc: Cancel", classes="hint-text")
+        with Vertical(id="filename-modal"):
+            yield Static("Save As", classes="modal-title")
+            yield PathCompleterInput(
+                root=self.root,
+                value=self.initial,
+                placeholder=self.placeholder,
+                id="filename-input",
+            )
+            yield Static("Enter: Save | Tab: complete folder | Esc: Cancel", classes="hint-text")
 
     def on_mount(self) -> None:
         self.query_one("#filename-input", PathCompleterInput).focus()
 
-    def _submit(self) -> None:
-        name = self.query_one("#filename-input", PathCompleterInput).value.strip()
+    @property
+    def value(self) -> str:
+        return self.query_one("#filename-input", PathCompleterInput).value
+
+    def submit(self, raw: str) -> None:
+        """Dismiss with ``raw`` if it is not blank; otherwise warn and stay open."""
+        name = raw.strip()
         if not name:
             self.app.notify("Filename is required", severity="warning")
             return
-        self._callback(name)
-        self.remove()
+        self.dismiss(name)
 
-    def on_input_submitted(self, event) -> None:
+    def on_input_submitted(self, event: Input.Submitted) -> None:
         event.stop()
-        self._submit()
+        self.submit(event.value)
 
     def on_key(self, event) -> None:
         if event.key == KeyEnum.ESCAPE:
             event.stop()
-            self._callback(None)
-            self.remove()
+            event.prevent_default()
+            self.dismiss(None)

@@ -361,8 +361,9 @@ class TestAjustesTabulador:
             await pilot.pause()
             screen = app.screen
             assert isinstance(screen, SettingsModal)
-            screen._callback("\\t")
-            await pilot.pause()
+            from conftest import answer_settings
+
+            await answer_settings(pilot, "\\t")
             assert not isinstance(app.screen, SettingsModal)
             assert app.config_manager.csv_delimiter == "\t"
             app.action_open_settings()
@@ -376,7 +377,8 @@ class TestAjustesTabulador:
             await pilot.pause()
             screen = app.screen
             assert isinstance(screen, SettingsModal)
-            screen._callback(";;")
-            await pilot.pause()
+            from conftest import answer_settings
+
+            await answer_settings(pilot, ";;")
             assert isinstance(app.screen, SettingsModal)
             assert app.config_manager.csv_delimiter == ","
