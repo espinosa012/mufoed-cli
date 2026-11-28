@@ -13,7 +13,12 @@ from textual.containers import Horizontal
 from textual.css.query import NoMatches
 from textual.widgets import DirectoryTree, Footer, Header, Static, TabbedContent
 
-from vg_notebook.documents import CloseRequested, ColumnWidthsChanged, DocumentStateChanged
+from vg_notebook.documents import (
+    CloseRequested,
+    ColumnWidthsChanged,
+    DocumentStateChanged,
+    EditableDocument,
+)
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.editors.csv_editor import CsvEditor
@@ -299,7 +304,7 @@ class VgNotebookApp(App):
                 return
             self._save_content(content, content.file_path)
 
-    def _save_content(self, content, file_path: Path) -> bool:
+    def _save_content(self, content: EditableDocument, file_path: Path) -> bool:
         """Save content to disk.
 
         Args:
@@ -312,12 +317,9 @@ class VgNotebookApp(App):
         try:
             # Check if file exists before saving (for sidebar refresh logic)
             was_new_file = not file_path.exists()
-            previous_path = getattr(content, "file_path", None)
+            previous_path = content.file_path
 
-            if isinstance(content, CsvEditor):
-                FileManager.save_csv_editor(content, file_path)
-            else:
-                FileManager.save_editor(content, file_path)
+            FileManager.save_document(content, file_path)
 
             if previous_path != file_path:
                 self.tab_manager.register_saved_path(content, file_path)

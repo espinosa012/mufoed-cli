@@ -12,9 +12,8 @@ try:
 except ImportError:  # pragma: no cover
     pdfplumber = None
 
-from vg_notebook.editor import EditorTextArea
+from vg_notebook.documents import EditableDocument
 from vg_notebook.editors.csv_document import CsvDocument
-from vg_notebook.editors.csv_editor import CsvEditor
 from vg_notebook.managers.atomic_write import atomic_write_text
 
 
@@ -140,39 +139,11 @@ class FileManager:
             shutil.rmtree(path)
 
     @staticmethod
-    def save_editor(editor: EditorTextArea, file_path: Path) -> None:
-        """Save an editor's content to disk.
-
-        Args:
-            editor: The editor to save
-            file_path: Path to save to
+    def save_document(document: EditableDocument, file_path: Path) -> None:
+        """Write an editor's content to ``file_path`` atomically and mark it saved.
 
         Raises:
-            OSError: If file cannot be written
+            OSError: If the file cannot be written (the document stays unsaved).
         """
-        # Preserve cursor position
-        cursor_pos = editor.cursor_location
-
-        FileManager.write_text_file(file_path, editor.text)
-        editor.file_path = file_path
-        editor.set_language_for_path(file_path)
-        editor.mark_saved()
-
-        # Restore cursor position
-        editor.cursor_location = cursor_pos
-
-    @staticmethod
-    def save_csv_editor(editor: CsvEditor, file_path: Path) -> None:
-        """Save a CsvEditor's content to disk.
-
-        Args:
-            editor: The CsvEditor to save
-            file_path: Path to save to
-
-        Raises:
-            OSError: If file cannot be written
-        """
-        # newline="" keeps the document's own line endings byte for byte.
-        atomic_write_text(file_path, editor.to_csv_text(), newline="")
-        editor.file_path = file_path
-        editor.mark_saved()
+        atomic_write_text(file_path, document.text_to_save(), newline=document.write_newline)
+        document.saved_as(file_path)

@@ -8,10 +8,10 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from conftest import REPO_ROOT
 from textual.app import App, ComposeResult
 from textual.widget import Widget
 
+from conftest import REPO_ROOT
 from vg_notebook.documents import (
     CloseRequested,
     ColumnWidthsChanged,
@@ -143,3 +143,50 @@ def test_file_manager_does_not_import_widgets():
             imported.extend(alias.name for alias in node.names)
     forbidden = ("vg_notebook.editor", "vg_notebook.editors.csv_editor", "vg_notebook.ui")
     assert not [m for m in imported if m == forbidden[0] or m.startswith(forbidden[1:])]
+
+
+async def test_sidebar_applies_initial_width(tmp_path: Path):
+    tree = AsciiDirectoryTree(tmp_path, width=33)
+    app = _Recorder(tree)
+    async with app.run_test(size=(120, 30)) as pilot:
+        await _settle(pilot)
+        assert tree.size.width == 33
+
+
+async def test_sidebar_delete_key_posts_delete_requested(tmp_path: Path):
+    (tmp_path / "solo.md").write_text("s", encoding="utf-8")
+    tree = AsciiDirectoryTree(tmp_path)
+    app = _Recorder(tree)
+    async with app.run_test() as pilot:
+        tree.focus()
+        await _settle(pilot, 4)
+        await pilot.press("down", "delete")
+        await _settle(pilot)
+        requests = app.of_type(AsciiDirectoryTree.DeleteRequested)
+        assert [r.path.name for r in requests] == ["solo.md"]
+
+
+async def test_sidebar_resize_posts_width_changed(tmp_path: Path):
+    tree = AsciiDirectoryTree(tmp_path, width=30)
+    app = _Recorder(tree)
+    async with app.run_test(size=(120, 30)) as pilot:
+        await _settle(pilot)
+        await pilot.mouse_down(tree, offset=(29, 2))
+        await pilot.hover(tree, offset=(39, 2))
+        await pilot.mouse_up(tree, offset=(39, 2))
+        await _settle(pilot)
+        changes = app.of_type(AsciiDirectoryTree.WidthChanged)
+        assert changes and changes[-1].width == 40
+
+
+async def test_settings_command_opens_settings(tmp_path: Path):
+    from vg_notebook.app import VgNotebookApp
+    from vg_notebook.ui.commands import SettingsCommandProvider
+    from vg_notebook.ui.modals import SettingsModal
+
+    app = VgNotebookApp(start_path=tmp_path)
+    async with app.run_test() as pilot:
+        provider = SettingsCommandProvider(app.screen)
+        provider._open_settings()
+        await _settle(pilot, 3)
+        assert isinstance(app.screen, SettingsModal)

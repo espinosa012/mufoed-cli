@@ -553,12 +553,12 @@ class TestFileManager:
         async with _App().run_test() as pilot:
             await pilot.pause()
             assert editor.dirty is False
-            FileManager.save_csv_editor(editor, copy)
+            FileManager.save_document(editor, copy)
 
         assert filecmp.cmp(original, copy, shallow=False)
 
     @pytest.mark.asyncio
-    async def test_save_editor(self, tmp_path):
+    async def test_save_document_text_editor(self, tmp_path):
         file_path = tmp_path / "save_test.txt"
         editor = EditorTextArea("saved content", file_path=None, language=None)
 
@@ -570,14 +570,14 @@ class TestFileManager:
 
         async with _App().run_test() as pilot:
             await pilot.pause()
-            FileManager.save_editor(editor, file_path)
+            FileManager.save_document(editor, file_path)
 
         assert file_path.read_text(encoding="utf-8") == "saved content"
         assert editor.file_path == file_path
         assert editor.dirty is False
 
     @pytest.mark.asyncio
-    async def test_save_csv_editor(self, tmp_path):
+    async def test_save_document_csv_editor(self, tmp_path):
         file_path = tmp_path / "data.csv"
         data = [["h1", "h2"], ["a", "b"]]
         editor = CsvEditor(initial_data=data)
@@ -590,7 +590,7 @@ class TestFileManager:
 
         async with _App().run_test() as pilot:
             await pilot.pause()
-            FileManager.save_csv_editor(editor, file_path)
+            FileManager.save_document(editor, file_path)
 
         assert file_path.read_bytes() == b"h1,h2\na,b\n"
         assert editor.file_path == file_path
