@@ -1,4 +1,4 @@
-"""Language detection from file paths."""
+"""Language detection from file paths (facade over the language registry)."""
 
 from __future__ import annotations
 
@@ -6,32 +6,19 @@ from pathlib import Path
 
 
 class LanguageDetector:
-    """Detects programming language from file extension."""
+    """Detects the editor language of a file from its name."""
 
     @staticmethod
     def detect_language(file_path: Path) -> str | None:
-        """Detect language from file path, returns None if unknown."""
-        if LanguageDetector.is_env_filename(file_path.name):
-            return "env"
+        """Language name for ``file_path``, or None if unknown."""
+        from vg_notebook.editing.languages import support_for_path
 
-        suffix = file_path.suffix.lower()
-        language_map = {
-            ".md": "markdown",
-            ".py": "python",
-            ".json": "json",
-            ".toml": "toml",
-            ".yaml": "yaml",
-            ".yml": "yaml",
-            ".html": "html",
-            ".css": "css",
-            ".js": "javascript",
-            ".ts": "typescript",
-            ".sh": "bash",
-            ".sql": "sql",
-        }
-        return language_map.get(suffix)
+        support = support_for_path(file_path)
+        return support.name if support is not None else None
 
     @staticmethod
     def is_env_filename(name: str) -> bool:
         """Check if filename matches .env naming patterns."""
-        return name == ".env" or name.startswith(".env.") or name.endswith(".env")
+        from vg_notebook.editing.languages import is_env_filename
+
+        return is_env_filename(name)

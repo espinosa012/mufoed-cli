@@ -2,11 +2,11 @@
 
 ## 1. Línea base
 
-- [ ] 1.1 Ejecutar `uv run pytest -q`, `uv run ruff check` y `uv run pyright` en `refactor/language-registry`, y contar las supresiones `pyright: ignore` en `src` (deben ser 3). Anotar el resultado en "Línea base" al final de este fichero. Capturar además los tokens resaltados de una línea `.env` y de un encabezado Markdown de ejemplo, para compararlos en 3.1.
+- [x] 1.1 Ejecutar `uv run pytest -q`, `uv run ruff check` y `uv run pyright` en `refactor/language-registry`, y contar las supresiones `pyright: ignore` en `src` (deben ser 3). Anotar el resultado en "Línea base" al final de este fichero. Capturar además los tokens resaltados de una línea `.env` y de un encabezado Markdown de ejemplo, para compararlos en 3.1.
 
 ## 2. Registro
 
-- [ ] 2.1 Crear `src/vg_notebook/editing/languages.py` con `LanguageSupport`, `REGISTRY`, `PLAIN_TEXT`, `PROSE_PAIRS`, `CODE_PAIRS`, `support_for_path` y `support_for_language`, con las consultas movidas desde `editor.py` (D1). `LanguageDetector` delega en el registro. Tests en `tests/test_languages.py`:
+- [x] 2.1 Crear `src/vg_notebook/editing/languages.py` con `LanguageSupport`, `REGISTRY`, `PLAIN_TEXT`, `PROSE_PAIRS`, `CODE_PAIRS`, `support_for_path` y `support_for_language`, con las consultas movidas desde `editor.py` (D1). `LanguageDetector` delega en el registro. Tests en `tests/test_languages.py`:
   - cada extensión de la spec "Detección de lenguaje por extensión" da su lenguaje;
   - las reglas `.env`, `.env.*` y `*.env`, y que `prod.env` gana a la extensión;
   - una extensión desconocida da `None`;
@@ -49,3 +49,7 @@
 - Commits por bloque en `refactor/language-registry`.
 - Archivar con `/opsx:archive`, que sincroniza la delta de `editing-assistants`.
 - Siguientes changes: `scoped-themes` y `editor-keyboard-ux`.
+
+## Línea base
+
+- 2026-11-28, rama `refactor/language-registry` (bcad8d6): pytest `431 passed in 63.18s (0:01:03)`; pyright `0 errors, 53 warnings, 0 informations`; `pyright: ignore` en `src`: **3**. Tokens de resaltado de referencia (`.env`, `.md`, `.json`, `.py`) guardados en la carpeta temporal (`tokens.before.json`) para compararlos en 3.1.

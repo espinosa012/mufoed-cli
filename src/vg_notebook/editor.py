@@ -25,6 +25,7 @@ from vg_notebook.editing.assistants import (
 )
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editing.language_detector import LanguageDetector
+from vg_notebook.editing.languages import ENV_HIGHLIGHT_QUERY, MARKDOWN_LEVEL_QUERY
 from vg_notebook.editing.text_utils import TextUtils
 from vg_notebook.theme.theme_manager import build_text_area_theme
 
@@ -33,56 +34,9 @@ class EditorTextArea(TextArea):
     """Enhanced TextArea with language-specific editing assistants."""
 
     # Tree-sitter queries for custom highlighting
-    MARKDOWN_LEVEL_QUERY = """
-(atx_heading (atx_h1_marker) @heading1.marker (inline) @heading1)
-(atx_heading (atx_h2_marker) @heading2.marker (inline) @heading2)
-(atx_heading (atx_h3_marker) @heading3.marker (inline) @heading3)
-(atx_heading (atx_h4_marker) @heading4.marker (inline) @heading4)
-(atx_heading (atx_h5_marker) @heading5.marker (inline) @heading5)
-(atx_heading (atx_h6_marker) @heading6.marker (inline) @heading6)
+    MARKDOWN_LEVEL_QUERY = MARKDOWN_LEVEL_QUERY
 
-(setext_heading (paragraph) @heading1 (setext_h1_underline) @heading1.marker)
-(setext_heading (paragraph) @heading2 (setext_h2_underline) @heading2.marker)
-
-[
-  (link_title)
-  (indented_code_block)
-  (fenced_code_block)
-] @text.literal
-
-[(fenced_code_block_delimiter)] @punctuation.delimiter
-
-(code_fence_content) @none
-
-[(link_destination)] @link.uri
-[(link_label)] @link.label
-
-[
-  (list_marker_plus)
-  (list_marker_minus)
-  (list_marker_star)
-  (list_marker_dot)
-  (list_marker_parenthesis)
-  (thematic_break)
-] @list.marker
-
-[
-  (block_quote_marker)
-] @punctuation.special
-
-[(backslash_escape)] @string.escape
-"""
-
-    ENV_HIGHLIGHT_QUERY = """
-(comment) @comment
-
-(variable_assignment
-  (variable_name) @env.key)
-
-(number) @number
-(string) @string
-(raw_string) @string
-"""
+    ENV_HIGHLIGHT_QUERY = ENV_HIGHLIGHT_QUERY
 
     BINDINGS = [
         *TextArea.BINDINGS,
