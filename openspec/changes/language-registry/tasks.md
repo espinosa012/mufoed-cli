@@ -1,0 +1,51 @@
+# Tasks
+
+## 1. Línea base
+
+- [ ] 1.1 Ejecutar `uv run pytest -q`, `uv run ruff check` y `uv run pyright` en `refactor/language-registry`, y contar las supresiones `pyright: ignore` en `src` (deben ser 3). Anotar el resultado en "Línea base" al final de este fichero. Capturar además los tokens resaltados de una línea `.env` y de un encabezado Markdown de ejemplo, para compararlos en 3.1.
+
+## 2. Registro
+
+- [ ] 2.1 Crear `src/vg_notebook/editing/languages.py` con `LanguageSupport`, `REGISTRY`, `PLAIN_TEXT`, `PROSE_PAIRS`, `CODE_PAIRS`, `support_for_path` y `support_for_language`, con las consultas movidas desde `editor.py` (D1). `LanguageDetector` delega en el registro. Tests en `tests/test_languages.py`:
+  - cada extensión de la spec "Detección de lenguaje por extensión" da su lenguaje;
+  - las reglas `.env`, `.env.*` y `*.env`, y que `prod.env` gana a la extensión;
+  - una extensión desconocida da `None`;
+  - Markdown y el texto plano usan `PROSE_PAIRS`, y JSON, Python y env usan `CODE_PAIRS`;
+  - cada gramática registrada se construye con la API pública.
+
+## 3. Editor
+
+- [ ] 3.1 Registrar las gramáticas desde el registro con `tree_sitter.Language(...)` (D2), eliminar el import privado y el truco `bash → env`, y despachar las teclas recorriendo los asistentes del lenguaje (D3). El caso de envolver con comillas de JSON pasa a `JsonAssistant`. Verificar:
+  - que `grep -rn "_text_area\|pyright: ignore" src` no devuelve nada;
+  - que pyright da 0 errores;
+  - que los tokens de 1.1 coinciden;
+  - que pasan los tests de JSON, env y Markdown existentes.
+
+## 4. Pares y carácter tecleado
+
+- [ ] 4.1 Añadir a `PairsAssistant` el conjunto por lenguaje, el salto del cierre y la regla de no abrir comillas tras un alfanumérico (D4). Unificar `TextUtils.typed_char` (D5). Tests de app para los escenarios:
+  - "Paréntesis", "Apóstrofo en Markdown", "Comilla simple en código" y "Comilla tras una letra";
+  - "Cerrar un paréntesis auto-insertado" y "Cerrar una comilla a mano";
+  - que con selección, `[` sigue envolviendo en `.txt` y `'` envuelve en `.py`.
+
+  Test unitario de `typed_char` con los casos de D5.
+
+## 5. Capa de compatibilidad
+
+- [ ] 5.1 Migrar las llamadas de `tests/test_editor.py` según D6 con un script, revisando el diff. Eliminar los delegados de `EditorTextArea` y las variantes de `get_typed_char` de los asistentes. Verificar que el número de tests no baja, que ninguna expectativa cambia (revisión del diff de líneas `assert`) y que `grep -n "Compatibility Layer" src/vg_notebook/editor.py` no devuelve nada.
+
+## 6. Documentación
+
+- [ ] 6.1 `AGENTS.md`: el registro de lenguajes como fuente de verdad (cómo añadir un lenguaje), los auto-pares de prosa y código con el salto del cierre, y la política de supresiones sin pendientes. README: los auto-pares por tipo de fichero. `notes/analisis-2026-11-27.md`: marcar B7 y §4.5/§5 como resueltos y anotar que B9 no se reproduce.
+
+## 7. Verificación final
+
+- [ ] 7.1 En un clon limpio, `uv sync --locked`, ruff, formato, pyright con 0 errores y **0 supresiones en `src`**, `pytest -q` y `pre-commit run --all-files`, todo en verde.
+- [ ] 7.2 Repetir los recorridos guionizados de los changes anteriores (deben dar el mismo resultado) y añadir los escenarios de la delta con pulsaciones reales en `.md`, `.txt` y `.py`.
+- [ ] 7.3 Ejecutar `openspec validate language-registry --strict` y `openspec validate --specs --strict`.
+
+## Workflow follow-up
+
+- Commits por bloque en `refactor/language-registry`.
+- Archivar con `/opsx:archive`, que sincroniza la delta de `editing-assistants`.
+- Siguientes changes: `scoped-themes` y `editor-keyboard-ux`.
