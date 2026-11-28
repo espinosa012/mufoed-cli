@@ -32,7 +32,7 @@
 
 ## 5. Capa de compatibilidad
 
-- [ ] 5.1 Migrar las llamadas de `tests/test_editor.py` según D6 con un script, revisando el diff. Eliminar los delegados de `EditorTextArea` y las variantes de `get_typed_char` de los asistentes. Verificar que el número de tests no baja, que ninguna expectativa cambia (revisión del diff de líneas `assert`) y que `grep -n "Compatibility Layer" src/vg_notebook/editor.py` no devuelve nada.
+- [x] 5.1 Migrar las llamadas de `tests/test_editor.py` según D6 con un script, revisando el diff. Eliminar los delegados de `EditorTextArea` y las variantes de `get_typed_char` de los asistentes. Verificar que el número de tests no baja, que ninguna expectativa cambia (revisión del diff de líneas `assert`) y que `grep -n "Compatibility Layer" src/vg_notebook/editor.py` no devuelve nada.
 
 ## 6. Documentación
 
@@ -53,3 +53,13 @@
 ## Línea base
 
 - 2026-11-28, rama `refactor/language-registry` (bcad8d6): pytest `431 passed in 63.18s (0:01:03)`; pyright `0 errors, 53 warnings, 0 informations`; `pyright: ignore` en `src`: **3**. Tokens de resaltado de referencia (`.env`, `.md`, `.json`, `.py`) guardados en la carpeta temporal (`tokens.before.json`) para compararlos en 3.1.
+
+## Notas de implementación
+
+- **1.1, captura de tokens**: el script vuelca `_highlights` de `EditorTextArea` para ejemplos `.env`, `.md`, `.json` y `.py`. Tras 2.1 y 3.1, la salida es **idéntica byte a byte** a la de referencia.
+- **5.1**:
+  - 68 llamadas de `tests/test_editor.py` migradas según D6; el número de líneas `assert` se mantiene (135) y el de tests también (473 en total).
+  - Se eliminan 32 asignaciones `editor = EditorTextArea(...)` que solo existían para llamar a métodos que ahora son estáticos.
+  - `_wrap_selection_with_pair` tenía lógica propia; pasa a `PairsAssistant.wrap_selection` (público), que usa también el envoltorio por teclado.
+  - `editor.py` pasa de unas 550 a 286 líneas.
+- **Proceso**: el commit de 2.1 entró con un error de pyright en un test, por el mismo `| tail -1` que en `modal-screens-refactor`. Se corrigió con `--amend`, y desde entonces todos los commits pasan por un script de comprobación que falla de verdad (ruff, formato, pyright con "0 errors" y pytest).

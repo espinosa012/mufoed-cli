@@ -92,22 +92,26 @@ class PairsAssistant(EditingAssistant):
         """Wrap selected text with opening and closing pair."""
         event.stop()
         event.prevent_default()
-
         start, end = self.get_selection()
+        self.wrap_selection(start, end, opening)
+        return True
+
+    def wrap_selection(
+        self,
+        start: tuple[int, int],
+        end: tuple[int, int],
+        opening: str,
+        closing: str | None = None,
+    ) -> None:
+        """Surround the text between ``start`` and ``end`` and keep it selected."""
         ordered_start, ordered_end = TextUtils.ordered_locations(start, end)
         selected_text = self.editor.get_text_range(ordered_start, ordered_end)
-        closing = self.AUTO_CLOSE_PAIRS[opening]
-
-        self.replace_text(
-            opening + selected_text + closing,
-            ordered_start,
-            ordered_end,
-        )
-
+        if closing is None:
+            closing = self.AUTO_CLOSE_PAIRS[opening]
+        self.replace_text(opening + selected_text + closing, ordered_start, ordered_end)
         new_start = TextUtils.advance_location(ordered_start, opening)
         new_end = TextUtils.advance_location(new_start, selected_text)
         self.set_selection(new_start, new_end)
-        return True
 
     async def _insert_auto_pair(self, event: events.Key, opening: str) -> bool:
         """Insert both opening and closing char, cursor between them."""

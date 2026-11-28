@@ -16,15 +16,9 @@ if TYPE_CHECKING:
 class MarkdownAssistant(EditingAssistant):
     """Provides Markdown-specific editing assistance."""
 
-    KEY_TO_CHAR_FALLBACK = {
-        "grave_accent": "`",
-        "dead_grave": "`",
-        "dead_grave_accent": "`",
-    }
-
     async def handle_key(self, event: events.Key) -> bool:
         """Handle Markdown-specific key events."""
-        typed_char = self.get_typed_char(event)
+        typed_char = TextUtils.typed_char(event)
 
         # Handle triple-backtick expansion to code fence
         if typed_char == "`":
@@ -140,7 +134,3 @@ class MarkdownAssistant(EditingAssistant):
         if re.match(r"^\s*\d+[.)]\s*$", line):
             return True
         return False
-
-    def get_typed_char(self, event: events.Key) -> str | None:
-        """Extract typed character, handling dead keys."""
-        return TextUtils.typed_char(event)

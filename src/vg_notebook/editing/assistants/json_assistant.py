@@ -16,14 +16,9 @@ if TYPE_CHECKING:
 class JsonAssistant(EditingAssistant):
     """Provides JSON-specific editing assistance."""
 
-    KEY_TO_CHAR_FALLBACK = {
-        "quotation_mark": '"',
-        "apostrophe": "'",
-    }
-
     async def handle_key(self, event: events.Key) -> bool:
         """Handle JSON-specific key events."""
-        typed_char = self.get_typed_char(event)
+        typed_char = TextUtils.typed_char(event)
 
         # Wrap a selection with quotes (adding ": " for keys) before anything else
         if typed_char in {'"', "'"}:
@@ -337,8 +332,3 @@ class JsonAssistant(EditingAssistant):
             return False
 
         return True
-
-    @staticmethod
-    def get_typed_char(event: events.Key) -> str | None:
-        """Extract typed character from event."""
-        return TextUtils.typed_char(event)

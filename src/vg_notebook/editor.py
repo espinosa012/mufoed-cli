@@ -15,9 +15,6 @@ from textual.widgets.text_area import Selection
 from vg_notebook.documents import CloseRequested, DocumentStateChanged
 from vg_notebook.editing.assistants import (
     EditingAssistant,
-    EnvAssistant,
-    JsonAssistant,
-    MarkdownAssistant,
     PairsAssistant,
 )
 from vg_notebook.editing.keys import KeyEnum
@@ -111,11 +108,6 @@ class EditorTextArea(TextArea):
         vg_theme = build_text_area_theme()
         self.register_theme(vg_theme)
         self.theme = "vg_notebook"
-
-        # Assistants used by the test compatibility layer (removed in task 5.1)
-        self._json_assistant = JsonAssistant(self)
-        self._markdown_assistant = MarkdownAssistant(self)
-        self._env_assistant = EnvAssistant(self)
 
         self._assistants: list[EditingAssistant] = []
         self._pairs_assistant = PairsAssistant(self)
@@ -292,129 +284,3 @@ class EditorTextArea(TextArea):
         self.language = support.name or None
         self._assistants = [assistant(self) for assistant in support.assistants]
         self._pairs_assistant = PairsAssistant(self, support.pairs)
-
-    # ==================== Compatibility Layer for Tests ====================
-    # These methods delegate to the assistants for backward compatibility
-
-    # Language detection
-    AUTO_CLOSE_PAIRS = PairsAssistant.AUTO_CLOSE_PAIRS
-
-    @staticmethod
-    def _is_env_filename(name: str) -> bool:
-        return LanguageDetector.is_env_filename(name)
-
-    @staticmethod
-    def _detect_language_for_path(file_path: Path) -> str | None:
-        return LanguageDetector.detect_language(file_path)
-
-    # Text utilities
-    @staticmethod
-    def _line_indent(line: str) -> str:
-        return TextUtils.line_indent(line)
-
-    @staticmethod
-    def _advance_location(start: tuple[int, int], text: str) -> tuple[int, int]:
-        return TextUtils.advance_location(start, text)
-
-    @staticmethod
-    def _ordered_locations(
-        loc_a: tuple[int, int],
-        loc_b: tuple[int, int],
-    ) -> tuple[tuple[int, int], tuple[int, int]]:
-        return TextUtils.ordered_locations(loc_a, loc_b)
-
-    # Pairs assistant methods
-    def _should_delete_empty_pair_on_backspace(self, line: str, col: int) -> bool:
-        return self._pairs_assistant.should_delete_empty_pair(line, col)
-
-    def _wrap_selection_with_pair(
-        self,
-        start: tuple[int, int],
-        end: tuple[int, int],
-        opening: str,
-        closing: str,
-        selected_text: str | None = None,
-    ) -> None:
-        ordered_start, ordered_end = TextUtils.ordered_locations(start, end)
-        if selected_text is None:
-            selected_text = self.get_text_range(ordered_start, ordered_end)
-        self.replace(
-            opening + selected_text + closing,
-            ordered_start,
-            ordered_end,
-            maintain_selection_offset=False,
-        )
-        new_start = TextUtils.advance_location(ordered_start, opening)
-        new_end = TextUtils.advance_location(new_start, selected_text)
-        self.selection = Selection(new_start, new_end)
-
-    # JSON assistant methods
-    def _is_json_key_closing_quote(self, line: str, col: int, quote_char: str) -> bool:
-        return self._json_assistant.is_key_closing_quote(line, col, quote_char)
-
-    def _insert_json_colon_after_key(self, row: int, col: int) -> None:
-        self._json_assistant.insert_colon_after_key(row, col)
-
-    def _should_insert_json_comma_on_enter(self, line: str, col: int) -> bool:
-        return self._json_assistant.should_insert_comma_on_enter(line, col)
-
-    def _should_insert_colon_on_manual_json_closing_quote(
-        self,
-        line: str,
-        col: int,
-        quote_char: str,
-    ) -> bool:
-        return self._json_assistant.should_insert_colon_on_manual_closing_quote(
-            line, col, quote_char
-        )
-
-    def _should_insert_json_key_pair_with_colon(
-        self,
-        line: str,
-        col: int,
-        quote_char: str,
-    ) -> bool:
-        return self._json_assistant.should_insert_key_pair_with_colon(line, col, quote_char)
-
-    def _json_prefix_allows_key(self, prefix: str) -> bool:
-        return self._json_assistant.json_prefix_allows_key(prefix)
-
-    def _should_insert_colon_after_wrapped_json_selection(
-        self,
-        line: str,
-        start_col: int,
-        end_col: int,
-        quote_char: str,
-    ) -> bool:
-        return self._json_assistant.should_insert_colon_after_wrapped_selection(
-            line, start_col, end_col, quote_char
-        )
-
-    def _json_block_indentation(self, line: str) -> tuple[str, str]:
-        return self._json_assistant.get_block_indentation(line)
-
-    # Markdown assistant methods
-    def _list_continuation_for_line(self, line: str) -> str | None:
-        return self._markdown_assistant.get_list_continuation(line)
-
-    def _is_empty_list_item_line(self, line: str) -> bool:
-        return self._markdown_assistant.is_empty_list_item(line)
-
-    def _should_expand_markdown_fence(self, line: str, col: int) -> bool:
-        return self._markdown_assistant.should_expand_fence(line, col)
-
-    def _typed_char_from_event(self, event: events.Key) -> str | None:
-        # Try JSON-specific fallback first
-        if self.language == "json":
-            result = JsonAssistant.get_typed_char(event)
-            if result is not None:
-                return result
-        # Then try markdown
-        return self._markdown_assistant.get_typed_char(event)
-
-    # ENV assistant methods
-    def _should_insert_env_equals_on_enter(self, line: str, col: int) -> bool:
-        return self._env_assistant.should_insert_equals_on_enter(line, col)
-
-    def _should_insert_env_equals_on_space(self, line: str, col: int) -> bool:
-        return self._env_assistant.should_insert_equals_on_space(line, col)

@@ -18,7 +18,7 @@ class EnvAssistant(EditingAssistant):
 
     async def handle_key(self, event: events.Key) -> bool:
         """Handle ENV-specific key events."""
-        typed_char = self.get_typed_char(event)
+        typed_char = TextUtils.typed_char(event)
 
         # Handle Space to insert =
         if typed_char == " ":
@@ -101,8 +101,3 @@ class EnvAssistant(EditingAssistant):
     def _is_valid_key_name(text: str) -> bool:
         """Check if text matches valid ENV key pattern."""
         return re.match(r"^(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*$", text) is not None
-
-    @staticmethod
-    def get_typed_char(event: events.Key) -> str | None:
-        """Extract typed character from event."""
-        return TextUtils.typed_char(event)

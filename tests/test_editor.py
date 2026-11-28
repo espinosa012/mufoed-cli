@@ -6,7 +6,15 @@ from textual.app import App, ComposeResult
 from textual.dom import BadIdentifier
 from textual.events import Key
 
+from vg_notebook.editing.assistants import (
+    EnvAssistant,
+    JsonAssistant,
+    MarkdownAssistant,
+    PairsAssistant,
+)
 from vg_notebook.editing.keys import KeyEnum
+from vg_notebook.editing.language_detector import LanguageDetector
+from vg_notebook.editing.text_utils import TextUtils
 from vg_notebook.editor import EditorTextArea
 
 
@@ -111,12 +119,12 @@ class TestEditorTextAreaInit:
         assert editor.language == "env"
 
     def test_env_filename_detection_helper(self):
-        assert EditorTextArea._is_env_filename(".env") is True
-        assert EditorTextArea._is_env_filename(".env.prod") is True
-        assert EditorTextArea._is_env_filename("test.env") is True
-        assert EditorTextArea._is_env_filename("notes.env") is True
-        assert EditorTextArea._is_env_filename("env") is False
-        assert EditorTextArea._is_env_filename("notes.env.txt") is False
+        assert LanguageDetector.is_env_filename(".env") is True
+        assert LanguageDetector.is_env_filename(".env.prod") is True
+        assert LanguageDetector.is_env_filename("test.env") is True
+        assert LanguageDetector.is_env_filename("notes.env") is True
+        assert LanguageDetector.is_env_filename("env") is False
+        assert LanguageDetector.is_env_filename("notes.env.txt") is False
 
 
 class TestEditorDirtyState:
@@ -161,72 +169,56 @@ class TestEditorTabBehavior:
 
 class TestMarkdownListContinuation:
     def test_unordered_dash_continuation(self):
-        editor = EditorTextArea("- item")
-        assert editor._list_continuation_for_line("- item") == "- "
+        assert MarkdownAssistant.get_list_continuation("- item") == "- "
 
     def test_unordered_star_continuation(self):
-        editor = EditorTextArea("* item")
-        assert editor._list_continuation_for_line("* item") == "* "
+        assert MarkdownAssistant.get_list_continuation("* item") == "* "
 
     def test_ordered_dot_continuation(self):
-        editor = EditorTextArea("1. item")
-        assert editor._list_continuation_for_line("1. item") == "2. "
+        assert MarkdownAssistant.get_list_continuation("1. item") == "2. "
 
     def test_ordered_paren_continuation(self):
-        editor = EditorTextArea("3) item")
-        assert editor._list_continuation_for_line("3) item") == "4) "
+        assert MarkdownAssistant.get_list_continuation("3) item") == "4) "
 
     def test_respects_indentation(self):
-        editor = EditorTextArea("    - item")
-        assert editor._list_continuation_for_line("    - item") == "    - "
+        assert MarkdownAssistant.get_list_continuation("    - item") == "    - "
 
     def test_respects_indentation_ordered(self):
-        editor = EditorTextArea("  9. item")
-        assert editor._list_continuation_for_line("  9. item") == "  10. "
+        assert MarkdownAssistant.get_list_continuation("  9. item") == "  10. "
 
     def test_non_list_returns_none(self):
-        editor = EditorTextArea("plain text")
-        assert editor._list_continuation_for_line("plain text") is None
+        assert MarkdownAssistant.get_list_continuation("plain text") is None
 
     def test_list_without_space_returns_none(self):
-        editor = EditorTextArea("-item")
-        assert editor._list_continuation_for_line("-item") is None
+        assert MarkdownAssistant.get_list_continuation("-item") is None
 
 
 class TestMarkdownListExit:
     def test_empty_unordered_list_item_detected(self):
-        editor = EditorTextArea("- ")
-        assert editor._is_empty_list_item_line("- ") is True
+        assert MarkdownAssistant.is_empty_list_item("- ") is True
 
     def test_empty_unordered_list_item_with_indent_detected(self):
-        editor = EditorTextArea("  - ")
-        assert editor._is_empty_list_item_line("  - ") is True
+        assert MarkdownAssistant.is_empty_list_item("  - ") is True
 
     def test_empty_ordered_list_item_detected(self):
-        editor = EditorTextArea("3. ")
-        assert editor._is_empty_list_item_line("3. ") is True
+        assert MarkdownAssistant.is_empty_list_item("3. ") is True
 
     def test_empty_ordered_list_item_paren_detected(self):
-        editor = EditorTextArea("3) ")
-        assert editor._is_empty_list_item_line("3) ") is True
+        assert MarkdownAssistant.is_empty_list_item("3) ") is True
 
     def test_non_empty_list_item_not_detected(self):
-        editor = EditorTextArea("- item")
-        assert editor._is_empty_list_item_line("- item") is False
+        assert MarkdownAssistant.is_empty_list_item("- item") is False
 
 
 class TestMarkdownFenceAssist:
     def test_should_expand_markdown_fence_true(self):
-        editor = EditorTextArea("``", language="markdown")
-        assert editor._should_expand_markdown_fence("``", 2) is True
+        assert MarkdownAssistant.should_expand_fence("``", 2) is True
 
     def test_should_expand_markdown_fence_false_with_prefix_text(self):
-        editor = EditorTextArea("x``", language="markdown")
-        assert editor._should_expand_markdown_fence("x``", 3) is False
+        assert MarkdownAssistant.should_expand_fence("x``", 3) is False
 
     def test_should_expand_markdown_fence_false_with_suffix_text(self):
-        editor = EditorTextArea("``x", language="markdown")
-        assert editor._should_expand_markdown_fence("``x", 2) is False
+        assert MarkdownAssistant.should_expand_fence("``x", 2) is False
 
     @pytest.mark.asyncio
     async def test_markdown_fence_expands_via_keyboard_event(self):
@@ -241,31 +233,28 @@ class TestMarkdownFenceAssist:
         assert editor.cursor_location == (1, 0)
 
     def test_typed_char_fallback_for_dead_grave(self):
-        editor = EditorTextArea("", language="markdown")
 
         class E:
             character = None
             key = "dead_grave"
 
-        assert editor._typed_char_from_event(cast(Key, E())) == "`"
+        assert TextUtils.typed_char(cast(Key, E())) == "`"
 
     def test_typed_char_fallback_for_combining_grave_character(self):
-        editor = EditorTextArea("", language="markdown")
 
         class E:
             character = "\u0300"
             key = "unknown"
 
-        assert editor._typed_char_from_event(cast(Key, E())) == "`"
+        assert TextUtils.typed_char(cast(Key, E())) == "`"
 
     def test_typed_char_fallback_for_unknown_grave_named_key(self):
-        editor = EditorTextArea("", language="markdown")
 
         class E:
             character = None
             key = "dead_grave_something"
 
-        assert editor._typed_char_from_event(cast(Key, E())) == "`"
+        assert TextUtils.typed_char(cast(Key, E())) == "`"
 
 
 class TestEditorValidIds:
@@ -284,7 +273,7 @@ class TestEditorValidIds:
 
 class TestAutoClosePairs:
     def test_pairs_mapping_contains_brackets_and_quotes(self):
-        pairs = EditorTextArea.AUTO_CLOSE_PAIRS
+        pairs = PairsAssistant.AUTO_CLOSE_PAIRS
         assert pairs["("] == ")"
         assert pairs["["] == "]"
         assert pairs["{"] == "}"
@@ -293,53 +282,51 @@ class TestAutoClosePairs:
 
     def test_delete_empty_pair_detection_parentheses(self):
         editor = EditorTextArea("()")
-        assert editor._should_delete_empty_pair_on_backspace("()", 1) is True
+        assert PairsAssistant(editor).should_delete_empty_pair("()", 1) is True
 
     def test_delete_empty_pair_detection_brackets(self):
         editor = EditorTextArea("[]")
-        assert editor._should_delete_empty_pair_on_backspace("[]", 1) is True
+        assert PairsAssistant(editor).should_delete_empty_pair("[]", 1) is True
 
     def test_delete_empty_pair_detection_quotes(self):
         editor = EditorTextArea('""')
-        assert editor._should_delete_empty_pair_on_backspace('""', 1) is True
+        assert PairsAssistant(editor).should_delete_empty_pair('""', 1) is True
 
     def test_delete_empty_pair_detection_false_with_content(self):
         editor = EditorTextArea("(a)")
-        assert editor._should_delete_empty_pair_on_backspace("(a)", 2) is False
+        assert PairsAssistant(editor).should_delete_empty_pair("(a)", 2) is False
 
     def test_delete_empty_pair_detection_false_out_of_bounds(self):
         editor = EditorTextArea("()")
-        assert editor._should_delete_empty_pair_on_backspace("()", 0) is False
-        assert editor._should_delete_empty_pair_on_backspace("()", 2) is False
+        assert PairsAssistant(editor).should_delete_empty_pair("()", 0) is False
+        assert PairsAssistant(editor).should_delete_empty_pair("()", 2) is False
 
     def test_wrap_selection_with_parentheses(self):
         editor = EditorTextArea("hello world")
         editor.selection = ((0, 0), (0, 5))
-        editor._wrap_selection_with_pair((0, 0), (0, 5), "(", ")")
+        PairsAssistant(editor).wrap_selection((0, 0), (0, 5), "(", ")")
         assert editor.text == "(hello) world"
         assert editor.selection == ((0, 1), (0, 6))
 
     def test_wrap_selection_with_quotes(self):
         editor = EditorTextArea("hello")
         editor.selection = ((0, 0), (0, 5))
-        editor._wrap_selection_with_pair((0, 0), (0, 5), '"', '"')
+        PairsAssistant(editor).wrap_selection((0, 0), (0, 5), '"', '"')
         assert editor.text == '"hello"'
         assert editor.selection == ((0, 1), (0, 6))
 
     def test_wrap_selection_with_reverse_selection_order(self):
         editor = EditorTextArea("hello world")
         editor.selection = ((0, 5), (0, 0))
-        editor._wrap_selection_with_pair((0, 5), (0, 0), '"', '"')
+        PairsAssistant(editor).wrap_selection((0, 5), (0, 0), '"', '"')
         assert editor.text == '"hello" world'
         assert editor.selection == ((0, 1), (0, 6))
 
     def test_advance_location_multiline(self):
-        editor = EditorTextArea("", language="markdown")
-        assert editor._advance_location((2, 3), "ab\ncd") == (3, 2)
+        assert TextUtils.advance_location((2, 3), "ab\ncd") == (3, 2)
 
     def test_ordered_locations(self):
-        editor = EditorTextArea("", language="markdown")
-        assert editor._ordered_locations((2, 5), (1, 3)) == ((1, 3), (2, 5))
+        assert TextUtils.ordered_locations((2, 5), (1, 3)) == ((1, 3), (2, 5))
 
 
 class TestDuplicateSelectionOrLine:
@@ -367,72 +354,64 @@ class TestJsonEditingAssist:
     def test_json_key_closing_quote_detected(self):
         editor = EditorTextArea('{"name"', language="json")
         line = '  "name"'
-        assert editor._is_json_key_closing_quote(line, line.index('"', 3), '"') is True
+        assert JsonAssistant(editor).is_key_closing_quote(line, line.index('"', 3), '"') is True
 
     def test_json_key_closing_quote_not_detected_for_value(self):
         editor = EditorTextArea('{"name": "john"}', language="json")
         line = '  "name": "john"'
-        assert editor._is_json_key_closing_quote(line, line.rfind('"'), '"') is False
+        assert JsonAssistant(editor).is_key_closing_quote(line, line.rfind('"'), '"') is False
 
     def test_json_key_closing_single_quote_detected(self):
         editor = EditorTextArea("{'name'", language="json")
         line = "  'name'"
-        assert editor._is_json_key_closing_quote(line, line.rfind("'"), "'") is True
+        assert JsonAssistant(editor).is_key_closing_quote(line, line.rfind("'"), "'") is True
 
     def test_insert_json_colon_after_key(self):
         editor = EditorTextArea('"name"', language="json")
         editor.cursor_location = (0, 6)
-        editor._insert_json_colon_after_key(0, 6)
+        JsonAssistant(editor).insert_colon_after_key(0, 6)
         assert editor.text == '"name": '
 
     def test_insert_json_colon_does_not_duplicate(self):
         editor = EditorTextArea('"name": ', language="json")
         editor.cursor_location = (0, 6)
-        editor._insert_json_colon_after_key(0, 6)
+        JsonAssistant(editor).insert_colon_after_key(0, 6)
         assert editor.text == '"name": '
 
     def test_json_comma_on_enter_detected(self):
-        editor = EditorTextArea('"name": "john"', language="json")
         line = '  "name": "john"'
-        assert editor._should_insert_json_comma_on_enter(line, len(line)) is True
+        assert JsonAssistant.should_insert_comma_on_enter(line, len(line)) is True
 
     def test_json_comma_on_enter_not_added_for_existing_comma(self):
-        editor = EditorTextArea('"name": "john",', language="json")
         line = '  "name": "john",'
-        assert editor._should_insert_json_comma_on_enter(line, len(line)) is False
+        assert JsonAssistant.should_insert_comma_on_enter(line, len(line)) is False
 
     def test_json_comma_on_enter_not_added_for_brace(self):
-        editor = EditorTextArea("{", language="json")
         line = "  {"
-        assert editor._should_insert_json_comma_on_enter(line, len(line)) is False
+        assert JsonAssistant.should_insert_comma_on_enter(line, len(line)) is False
 
     def test_json_comma_on_enter_added_for_non_empty_line(self):
-        editor = EditorTextArea("value", language="json")
         line = "  value"
-        assert editor._should_insert_json_comma_on_enter(line, len(line)) is True
+        assert JsonAssistant.should_insert_comma_on_enter(line, len(line)) is True
 
     def test_json_comma_on_enter_added_for_key_with_no_value(self):
-        editor = EditorTextArea('  "name":', language="json")
         line = '  "name":'
-        assert editor._should_insert_json_comma_on_enter(line, len(line)) is True
+        assert JsonAssistant.should_insert_comma_on_enter(line, len(line)) is True
 
     def test_typed_char_from_event_key_fallback_map(self):
-        editor = EditorTextArea("", language="json")
 
         class E:
             character = None
             key = "quotation_mark"
 
-        assert editor._typed_char_from_event(cast(Key, E())) == '"'
+        assert TextUtils.typed_char(cast(Key, E())) == '"'
 
     def test_line_indent_helper(self):
-        editor = EditorTextArea("", language="json")
-        assert editor._line_indent("    key") == "    "
-        assert editor._line_indent("key") == ""
+        assert TextUtils.line_indent("    key") == "    "
+        assert TextUtils.line_indent("key") == ""
 
     def test_json_block_indentation_helper(self):
-        editor = EditorTextArea("", language="json")
-        base, inner = editor._json_block_indentation("    line")
+        base, inner = JsonAssistant.get_block_indentation("    line")
         assert base == "    "
         assert inner == "        "
 
@@ -440,55 +419,63 @@ class TestJsonEditingAssist:
         editor = EditorTextArea("", language="json")
         line = '  "name'
         assert (
-            editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), '"') is True
+            JsonAssistant(editor).should_insert_colon_on_manual_closing_quote(line, len(line), '"')
+            is True
         )
 
     def test_manual_json_closing_quote_no_colon_for_value(self):
         editor = EditorTextArea("", language="json")
         line = '  "name": "john'
         assert (
-            editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), '"') is False
+            JsonAssistant(editor).should_insert_colon_on_manual_closing_quote(line, len(line), '"')
+            is False
         )
 
     def test_manual_json_closing_single_quote_needs_colon(self):
         editor = EditorTextArea("", language="json")
         line = "  'name"
         assert (
-            editor._should_insert_colon_on_manual_json_closing_quote(line, len(line), "'") is True
+            JsonAssistant(editor).should_insert_colon_on_manual_closing_quote(line, len(line), "'")
+            is True
         )
 
     def test_json_prefix_allows_key_after_open_brace(self):
-        editor = EditorTextArea("", language="json")
-        assert editor._json_prefix_allows_key("{") is True
-        assert editor._json_prefix_allows_key("  {") is True
+        assert JsonAssistant.json_prefix_allows_key("{") is True
+        assert JsonAssistant.json_prefix_allows_key("  {") is True
 
     def test_json_prefix_allows_key_after_comma(self):
-        editor = EditorTextArea("", language="json")
-        assert editor._json_prefix_allows_key('"a": 1,') is True
+        assert JsonAssistant.json_prefix_allows_key('"a": 1,') is True
 
     def test_json_prefix_rejects_value_context(self):
-        editor = EditorTextArea("", language="json")
-        assert editor._json_prefix_allows_key('"a": ') is False
+        assert JsonAssistant.json_prefix_allows_key('"a": ') is False
 
     def test_json_wrap_selection_should_insert_colon(self):
         editor = EditorTextArea("name", language="json")
         line = "name"
-        assert editor._should_insert_colon_after_wrapped_json_selection(line, 0, 4, '"') is True
+        assert (
+            JsonAssistant(editor).should_insert_colon_after_wrapped_selection(line, 0, 4, '"')
+            is True
+        )
 
     def test_json_wrap_selection_should_not_insert_colon_for_blank(self):
         editor = EditorTextArea("    ", language="json")
         line = "    "
-        assert editor._should_insert_colon_after_wrapped_json_selection(line, 0, 4, '"') is False
+        assert (
+            JsonAssistant(editor).should_insert_colon_after_wrapped_selection(line, 0, 4, '"')
+            is False
+        )
 
     def test_json_key_pair_with_colon_condition_true(self):
         editor = EditorTextArea("", language="json")
         line = "  "
-        assert editor._should_insert_json_key_pair_with_colon(line, len(line), '"') is True
+        assistant = JsonAssistant(editor)
+        assert assistant.should_insert_key_pair_with_colon(line, len(line), '"') is True
 
     def test_json_key_pair_with_colon_condition_false_in_value_context(self):
         editor = EditorTextArea("", language="json")
         line = '  "a": '
-        assert editor._should_insert_json_key_pair_with_colon(line, len(line), '"') is False
+        assistant = JsonAssistant(editor)
+        assert assistant.should_insert_key_pair_with_colon(line, len(line), '"') is False
 
     @pytest.mark.asyncio
     async def test_json_colon_inserted_via_keyboard_event(self):
@@ -557,32 +544,32 @@ class TestEnvEditingAssist:
     def test_env_equals_on_enter_detected_for_key_only(self):
         editor = EditorTextArea("API_KEY", language="env")
         line = "  API_KEY"
-        assert editor._should_insert_env_equals_on_enter(line, len(line)) is True
+        assert EnvAssistant(editor).should_insert_equals_on_enter(line, len(line)) is True
 
     def test_env_equals_on_enter_detected_for_export_key(self):
         editor = EditorTextArea("export API_KEY", language="env")
         line = "export API_KEY"
-        assert editor._should_insert_env_equals_on_enter(line, len(line)) is True
+        assert EnvAssistant(editor).should_insert_equals_on_enter(line, len(line)) is True
 
     def test_env_equals_on_enter_not_detected_when_has_equals(self):
         editor = EditorTextArea("API_KEY=value", language="env")
         line = "API_KEY=value"
-        assert editor._should_insert_env_equals_on_enter(line, len(line)) is False
+        assert EnvAssistant(editor).should_insert_equals_on_enter(line, len(line)) is False
 
     def test_env_equals_on_enter_not_detected_for_comment(self):
         editor = EditorTextArea("# comment", language="env")
         line = "# comment"
-        assert editor._should_insert_env_equals_on_enter(line, len(line)) is False
+        assert EnvAssistant(editor).should_insert_equals_on_enter(line, len(line)) is False
 
     def test_env_equals_on_space_detected_for_key_only(self):
         editor = EditorTextArea("TEST_KEY", language="env")
         line = "TEST_KEY"
-        assert editor._should_insert_env_equals_on_space(line, len(line)) is True
+        assert EnvAssistant(editor).should_insert_equals_on_space(line, len(line)) is True
 
     def test_env_equals_on_space_not_detected_with_existing_equals(self):
         editor = EditorTextArea("TEST_KEY=value", language="env")
         line = "TEST_KEY=value"
-        assert editor._should_insert_env_equals_on_space(line, len(line)) is False
+        assert EnvAssistant(editor).should_insert_equals_on_space(line, len(line)) is False
 
     @pytest.mark.asyncio
     async def test_env_enter_adds_equals_via_keyboard_event(self):
