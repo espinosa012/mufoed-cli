@@ -44,7 +44,7 @@
 
 ## 7. Verificación
 
-- [ ] 7.1 Puerta completa en verde (comprobando los códigos de salida) y `openspec validate scoped-themes --strict`
+- [x] 7.1 Puerta completa en verde (comprobando los códigos de salida) y `openspec validate scoped-themes --strict`
 - [x] 7.2 Comparar el volcado de tokens con la línea base: solo deben cambiar los tokens que pisaba otro ámbito (p. ej. `boolean` fuera de JSON)
 - [x] 7.3 Recorridos guionizados sin regresiones (walkthrough, walk_csv, walk_files, walk_modals, walk_pairs) y un recorrido nuevo con un `theme.json` de usuario que tenga un color inválido
-- [ ] 7.4 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
+- [x] 7.4 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
