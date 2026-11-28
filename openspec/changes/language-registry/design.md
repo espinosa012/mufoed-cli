@@ -70,10 +70,13 @@ Al cambiar de lenguaje (constructor y `set_language_for_path`), si la entrada ti
 
 ```python
 async def _on_key(self, event):
-    if self.read_only: return await super()._on_key(event)
-    for assistant in self._assistants:            # instancias de support.assistants
-        if await assistant.handle_key(event): return
-    if await self._pairs_assistant.handle_key(event): return
+    if self.read_only:
+        return await super()._on_key(event)
+    for assistant in self._assistants:  # instancias de support.assistants
+        if await assistant.handle_key(event):
+            return
+    if await self._pairs_assistant.handle_key(event):
+        return
     await super()._on_key(event)
 ```
 
