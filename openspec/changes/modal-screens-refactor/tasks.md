@@ -29,10 +29,10 @@
 
 ## 7. Verificación final
 
-- [ ] 7.1 En un clon limpio, `uv sync --locked`, ruff (check y format), pyright con 0 errores, `pytest -q` y `pre-commit run --all-files`, todo en verde.
-- [ ] 7.2 Repetir los recorridos guionizados de `bootstrap-tooling`, `csv-data-integrity` y `safe-file-operations`, adaptando solo la forma de responder a los diálogos y las etiquetas `untitled-N*`. Añadir los escenarios de esta delta.
+- [x] 7.1 En un clon limpio, `uv sync --locked`, ruff (check y format), pyright con 0 errores, `pytest -q` y `pre-commit run --all-files`, todo en verde.
+- [x] 7.2 Repetir los recorridos guionizados de `bootstrap-tooling`, `csv-data-integrity` y `safe-file-operations`, adaptando solo la forma de responder a los diálogos y las etiquetas `untitled-N*`. Añadir los escenarios de esta delta.
 - [ ] 7.3 Comprobación manual de `Ctrl+Shift+S` en el terminal del usuario, si lo soporta, y de "save as" desde la paleta.
-- [ ] 7.4 Ejecutar `openspec validate modal-screens-refactor --strict` y `openspec validate --specs --strict`.
+- [x] 7.4 Ejecutar `openspec validate modal-screens-refactor --strict` y `openspec validate --specs --strict`.
 
 ## Workflow follow-up
 
@@ -50,3 +50,14 @@
 - **3.1, bug encontrado al probar Guardar como**: `PathInput` declaraba sus atributos después de `Input.__init__`, y un valor inicial no vacío dispara el *watcher* durante ese constructor. Se declaran antes; lo cubren los tests de Guardar como (petición rellenada).
 - **5.2 (B20)**: 3 expectativas de `tests/test_safe_file_operations.py` pasan de `untitled-1` a `untitled-1*` (pestañas sin título con contenido), como pide la delta.
 - **Proceso**: un commit intermedio entró con 2 errores de pyright en un test, porque `| tail -1` ocultaba el código de salida. Se corrigió con `--amend`, y la comprobación de pyright pasó a exigir explícitamente "0 errors".
+- **7.1**: en un clon limpio pasan ruff, el formato, pyright (0 errores), pytest (**431**, frente a 410 de la línea base) y los 9 hooks de pre-commit.
+- **7.2**: los recorridos de los changes anteriores dan lo mismo que entonces: `bootstrap-tooling` 24/24, `csv-data-integrity` 29/29 y `safe-file-operations` 21/21. En los dos últimos solo cambió la forma de responder a los diálogos (escribir en el campo y pulsar Enter, en lugar de llamar a `_callback`) y dos etiquetas `untitled-N` que ahora son `untitled-N*`. El recorrido nuevo de esta delta, con pulsaciones reales y la app lanzada desde otro directorio, da **12/12**. Cubre:
+  - el `*` en las pestañas sin título;
+  - la petición modal con los atajos bloqueados;
+  - `Tab` relativo a la raíz;
+  - "save as" desde la paleta, con la petición rellenada, la copia y el original intacto;
+  - `Ctrl+Shift+S` (con la codificación de kitty en el harness);
+  - el destino abierto en otra pestaña;
+  - B10;
+  - salir.
+- **7.4**: `openspec validate modal-screens-refactor --strict` y `openspec validate --specs --strict` pasan.
