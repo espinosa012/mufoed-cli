@@ -15,7 +15,7 @@
 
 ## 3. Editor
 
-- [ ] 3.1 Registrar las gramáticas desde el registro con `tree_sitter.Language(...)` (D2), eliminar el import privado y el truco `bash → env`, y despachar las teclas recorriendo los asistentes del lenguaje (D3). El caso de envolver con comillas de JSON pasa a `JsonAssistant`. Verificar:
+- [x] 3.1 Registrar las gramáticas desde el registro con `tree_sitter.Language(...)` (D2), eliminar el import privado y el truco `bash → env`, y despachar las teclas recorriendo los asistentes del lenguaje (D3). El caso de envolver con comillas de JSON pasa a `JsonAssistant`. Verificar:
   - que `grep -rn "_text_area\|pyright: ignore" src` no devuelve nada;
   - que pyright da 0 errores;
   - que los tokens de 1.1 coinciden;

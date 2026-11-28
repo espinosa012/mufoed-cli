@@ -25,6 +25,18 @@ class JsonAssistant(EditingAssistant):
         """Handle JSON-specific key events."""
         typed_char = self.get_typed_char(event)
 
+        # Wrap a selection with quotes (adding ": " for keys) before anything else
+        if typed_char in {'"', "'"}:
+            start, end = self.get_selection()
+            if start != end:
+                ordered_start, ordered_end = TextUtils.ordered_locations(start, end)
+                selected_text = self.editor.get_text_range(ordered_start, ordered_end)
+                handled, _, _ = await self.handle_wrap_selection(
+                    event, typed_char, ordered_start, ordered_end, selected_text
+                )
+                if handled:
+                    return True
+
         # Handle block expansion for { and [
         if typed_char in {"{", "["}:  # TODO: convertir el set en un miembro de la clase
             if await self._handle_block_insertion(event, typed_char):

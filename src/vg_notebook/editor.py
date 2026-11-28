@@ -10,14 +10,11 @@ from textual import events
 from textual.binding import Binding
 from textual.coordinate import Coordinate
 from textual.widgets import TextArea
-
-# noinspection PyProtectedMember
-# TODO(language-registry): private Textual API, pinned by textual<9
-from textual.widgets._text_area import get_language  # noqa: PLC2701  # pyright: ignore[reportPrivateImportUsage]
 from textual.widgets.text_area import Selection
 
 from vg_notebook.documents import CloseRequested, DocumentStateChanged
 from vg_notebook.editing.assistants import (
+    EditingAssistant,
     EnvAssistant,
     JsonAssistant,
     MarkdownAssistant,
@@ -25,7 +22,11 @@ from vg_notebook.editing.assistants import (
 )
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editing.language_detector import LanguageDetector
-from vg_notebook.editing.languages import ENV_HIGHLIGHT_QUERY, MARKDOWN_LEVEL_QUERY
+from vg_notebook.editing.languages import (
+    ENV_HIGHLIGHT_QUERY,
+    MARKDOWN_LEVEL_QUERY,
+    support_for_language,
+)
 from vg_notebook.editing.text_utils import TextUtils
 from vg_notebook.theme.theme_manager import build_text_area_theme
 
@@ -79,13 +80,9 @@ class EditorTextArea(TextArea):
         if language is None and file_path is not None:
             language = LanguageDetector.detect_language(file_path)
 
-        # ENV mode uses bash parser with custom query
-        env_mode = language == "env"
-        init_language = "bash" if env_mode else language
-
         super().__init__(
             text,
-            language=init_language,
+            language=None,
             id=_id,
             classes=classes,
             show_line_numbers=True,
@@ -101,9 +98,8 @@ class EditorTextArea(TextArea):
         self._dirty = False
         self._initial_text = text
 
-        # Query registration flags
-        self._markdown_query_registered = False
-        self._env_query_registered = False
+        # Languages whose grammar this instance registered from the registry
+        self._registered_languages: set[str] = set()
 
         # Cursor move callback
         self._on_cursor_move = None
@@ -116,18 +112,14 @@ class EditorTextArea(TextArea):
         self.register_theme(vg_theme)
         self.theme = "vg_notebook"
 
-        # Register custom queries for special languages
-        if self.language == "markdown":
-            self._ensure_markdown_query_registered()
-        if env_mode:
-            self._ensure_env_query_registered()
-            self.language = "env"
-
-        # Initialize editing assistants
-        self._pairs_assistant = PairsAssistant(self)
+        # Assistants used by the test compatibility layer (removed in task 5.1)
         self._json_assistant = JsonAssistant(self)
         self._markdown_assistant = MarkdownAssistant(self)
         self._env_assistant = EnvAssistant(self)
+
+        self._assistants: list[EditingAssistant] = []
+        self._pairs_assistant = PairsAssistant(self)
+        self._apply_language(language)
 
     def _on_mount(self, event: events.Mount) -> None:
         """Initialize text after mount."""
@@ -268,114 +260,38 @@ class EditorTextArea(TextArea):
     # ==================== Key Event Handling ====================
 
     async def _on_key(self, event: events.Key) -> None:
-        """Handle key events with language-specific assistance."""
+        """Run the current language's assistants, then auto-pairs, then the default."""
         if self.read_only:
             await super()._on_key(event)
             return
-
-        # Language-specific handling (before pairs for JSON special cases)
-        if self.language == "env":
-            if await self._env_assistant.handle_key(event):
+        for assistant in self._assistants:
+            if await assistant.handle_key(event):
                 return
-
-        if self.language == "markdown":
-            if await self._markdown_assistant.handle_key(event):
-                return
-
-        if self.language == "json":
-            # Handle JSON-specific wrapping first (before pairs assistant)
-            typed_char = self._get_typed_char_for_json(event)
-            if typed_char in {'"', "'"}:
-                start, end = self.selection
-                if start != end:
-                    if await self._handle_json_wrap_selection(event, typed_char):
-                        return
-
-            # Then handle other JSON features (quote+colon, blocks, etc.)
-            if await self._json_assistant.handle_key(event):
-                return
-
-        # Generic auto-pair handling (after language-specific)
         if await self._pairs_assistant.handle_key(event):
             return
-
-        # Default handling
         await super()._on_key(event)
-
-    async def _handle_json_wrap_selection(
-        self,
-        event: events.Key,
-        typed_char: str,
-    ) -> bool:
-        """Handle wrapping selection with quotes in JSON mode."""
-        start, end = self.selection
-        ordered_start, ordered_end = TextUtils.ordered_locations(start, end)
-        selected_text = self.get_text_range(ordered_start, ordered_end)
-
-        handled, new_start, new_end = await self._json_assistant.handle_wrap_selection(
-            event,
-            typed_char,
-            ordered_start,
-            ordered_end,
-            selected_text,
-        )
-
-        return handled
-
-    @staticmethod
-    def _get_typed_char_for_json(event: events.Key) -> str | None:
-        """Extract typed character for JSON context."""
-        if event.character is not None:
-            return event.character
-        if len(event.key) == 1:
-            return event.key
-        fallback = {"quotation_mark": '"', "apostrophe": "'"}
-        return fallback.get(event.key)
 
     # ==================== Language Detection & Setup ====================
 
     def set_language_for_path(self, file_path: Path) -> None:
         """Update language based on new file path (after save)."""
-        # Preserve cursor position during language update
         cursor_pos = self.cursor_location
-
         language = LanguageDetector.detect_language(file_path)
-        if language == "markdown":
-            self._ensure_markdown_query_registered()
-        elif language == "env":
-            self._ensure_env_query_registered()
-
         if self.language != language:
-            self.language = language
-
-        # Restore cursor position
+            self._apply_language(language)
         self.cursor_location = cursor_pos
 
-    def _ensure_markdown_query_registered(self) -> None:
-        """Register custom Markdown highlighting query."""
-        if self._markdown_query_registered:
-            return
-        self.register_language(
-            "markdown",
-            # TODO(language-registry): private Textual API, pinned by textual<9
-            get_language("markdown"),  # pyright: ignore[reportArgumentType]
-            self.MARKDOWN_LEVEL_QUERY,
-        )
-        self.update_highlight_query("markdown", self.MARKDOWN_LEVEL_QUERY)
-        self._markdown_query_registered = True
-
-    def _ensure_env_query_registered(self) -> None:
-        """Register custom ENV highlighting query."""
-        if self._env_query_registered:
-            return
-        self.register_language(
-            "env",
-            # TODO(language-registry): private Textual API, pinned by textual<9
-            get_language("bash"),  # pyright: ignore[reportArgumentType]
-            self.ENV_HIGHLIGHT_QUERY,
-        )
-        self.update_highlight_query("env", self.ENV_HIGHLIGHT_QUERY)
-        self._env_query_registered = True
+    def _apply_language(self, name: str | None) -> None:
+        """Switch to ``name`` using the language registry (grammar, assistants, pairs)."""
+        support = support_for_language(name)
+        if support.grammar is not None and support.name not in self._registered_languages:
+            query = support.highlight_query or ""
+            self.register_language(support.name, support.grammar(), query)
+            self.update_highlight_query(support.name, query)
+            self._registered_languages.add(support.name)
+        self.language = support.name or None
+        self._assistants = [assistant(self) for assistant in support.assistants]
+        self._pairs_assistant = PairsAssistant(self)
 
     # ==================== Compatibility Layer for Tests ====================
     # These methods delegate to the assistants for backward compatibility
