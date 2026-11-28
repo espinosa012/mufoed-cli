@@ -12,28 +12,27 @@ from .loader import ThemeLoader
 from .parser import StyleParser
 
 
-def build_text_area_theme(theme_path: Path | str | None = None) -> TextAreaTheme:
-    """Build a TextAreaTheme from a theme file.
+def build_text_area_theme(
+    theme_path: Path | str | None = None, *, scope: str | None = None
+) -> TextAreaTheme:
+    """Build the TextAreaTheme of one theme scope (``common`` plus ``scope``).
 
     Args:
-        theme_path: Path to theme JSON file, or None for default
+        theme_path: Theme JSON file replacing the packaged one, or None for the packaged one
+        scope: Theme scope of the language (``"markdown"``, ``"json"``...), or None for
+            languages that only use ``common``
 
     Returns:
-        Configured TextAreaTheme for vg-notebook
+        A TextAreaTheme named ``vg_notebook-<scope>`` (``vg_notebook`` without a scope)
 
     Example:
-        >>> theme = build_text_area_theme()
-        >>> theme.name
-        'vg_notebook'
+        >>> build_text_area_theme(scope="json").name
+        'vg_notebook-json'
     """
-    loader = ThemeLoader(theme_path)
-    all_styles = loader.load()
-
-    # Extract only Style objects (not lists) for syntax highlighting
-    syntax_styles = {key: value for key, value in all_styles.items() if isinstance(value, Style)}
+    syntax_styles = ThemeLoader(theme_path).styles_for(scope)
 
     return TextAreaTheme(
-        name="vg_notebook",
+        name=f"vg_notebook-{scope}" if scope else "vg_notebook",
         base_style=Style(
             color=BASE_COLORS["foreground"],
             bgcolor=BASE_COLORS["background"],
@@ -77,13 +76,12 @@ def load_csv_theme(theme_path: Path | str | None = None) -> dict[str, Style | li
         >>> csv_theme["column_colors"]
         ['#8be9fd', '#50fa7b', ...]
     """
-    loader = ThemeLoader(theme_path)
-    all_styles = loader.load()
+    all_styles = ThemeLoader(theme_path).csv_values()
 
-    # Extract column colors with validation
-    column_colors = all_styles.get("column_colors", DEFAULT_THEME["csv"]["column_colors"])
-    if not isinstance(column_colors, list) or not all(isinstance(c, str) for c in column_colors):
-        column_colors = DEFAULT_THEME["csv"]["column_colors"]
+    # The loader already dropped invalid colours and kept the previous layer's list
+    column_colors = all_styles.get("column_colors")
+    if not isinstance(column_colors, list):
+        column_colors = list(DEFAULT_THEME["csv"]["column_colors"])
 
     # Extract header_active style
     header_active = all_styles.get("header_active")

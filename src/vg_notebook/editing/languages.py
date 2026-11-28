@@ -107,6 +107,8 @@ class LanguageSupport:
     highlight_query: str | None = None
     assistants: tuple[type[EditingAssistant], ...] = ()
     pairs: frozenset[str] = CODE_PAIRS
+    theme_scope: str | None = None
+    """Theme section applied on top of ``common`` (None: ``common`` only)."""
 
     def matches(self, path: Path) -> bool:
         if self.filename_rule is not None and self.filename_rule(path.name):
@@ -114,9 +116,9 @@ class LanguageSupport:
         return path.suffix.lower() in self.extensions
 
 
-def _builtin(name: str, *extensions: str) -> LanguageSupport:
+def _builtin(name: str, *extensions: str, theme_scope: str | None = None) -> LanguageSupport:
     """A language highlighted by Textual's own grammar and query."""
-    return LanguageSupport(name=name, extensions=frozenset(extensions))
+    return LanguageSupport(name=name, extensions=frozenset(extensions), theme_scope=theme_scope)
 
 
 REGISTRY: tuple[LanguageSupport, ...] = (
@@ -127,6 +129,7 @@ REGISTRY: tuple[LanguageSupport, ...] = (
         grammar=_bash_grammar,
         highlight_query=ENV_HIGHLIGHT_QUERY,
         assistants=(EnvAssistant,),
+        theme_scope="env",
     ),
     LanguageSupport(
         name="markdown",
@@ -135,16 +138,22 @@ REGISTRY: tuple[LanguageSupport, ...] = (
         highlight_query=MARKDOWN_LEVEL_QUERY,
         assistants=(MarkdownAssistant,),
         pairs=PROSE_PAIRS,
+        theme_scope="markdown",
     ),
-    LanguageSupport(name="json", extensions=frozenset({".json"}), assistants=(JsonAssistant,)),
-    _builtin("python", ".py"),
+    LanguageSupport(
+        name="json",
+        extensions=frozenset({".json"}),
+        assistants=(JsonAssistant,),
+        theme_scope="json",
+    ),
+    _builtin("python", ".py", theme_scope="python"),
     _builtin("toml", ".toml"),
     _builtin("yaml", ".yaml", ".yml"),
     _builtin("html", ".html"),
     _builtin("css", ".css"),
     _builtin("javascript", ".js"),
     _builtin("typescript", ".ts"),
-    _builtin("bash", ".sh"),
+    _builtin("bash", ".sh", theme_scope="shell"),
     _builtin("sql", ".sql"),
 )
 

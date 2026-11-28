@@ -120,8 +120,13 @@ by git.
 ## Theme
 
 Colors come from [`src/vg_notebook/theme/theme.json`](src/vg_notebook/theme/theme.json), merged over a
-built-in Dracula-inspired default. Sections: `common`, `markdown`, `json`, `python`, `shell`,
-`env` and `csv`. A flat legacy format (no sections) is also accepted.
+built-in Dracula-inspired default. To customize them, put a `theme.json` in the working directory
+(next to `config.json`): it is merged over the packaged one, so it only needs the keys you change.
+
+Sections: `common`, `markdown`, `json`, `python`, `shell` (`.sh`), `env` and `csv`. Each editor uses
+`common` plus the section of its language, so a token set in `json` only affects JSON files; other
+languages (TOML, YAML…) use `common` only. A flat legacy format (no sections) is also accepted.
+The rest of the interface uses Textual's built-in `dracula` theme.
 
 Styles are space-separated words: modifiers (`bold`, `italic`, `underline`, `strike`, `dim`), a
 color (`#rrggbb` or a name) and `on <color>` for the background. Headings use `heading1`…`heading6`
@@ -140,7 +145,8 @@ is a list of colors that repeats when there are more columns than colors.
 }
 ```
 
-If the file is missing or invalid, the built-in theme is used.
+A missing or invalid file is ignored. An invalid style (for example an unknown color) is ignored
+too: that token keeps its previous value and the app still starts.
 
 ## Development
 

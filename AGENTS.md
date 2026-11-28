@@ -34,7 +34,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Every widget must work in a bare `App` (see `tests/test_documents.py`).
 
 ## Testing
-- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps), `test_modal_screens.py`.
+- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps), `test_modal_screens.py`, `test_scoped_themes.py` (theme scopes, layers, invalid values, `dracula`).
 - `tests/conftest.py` has an autouse fixture that chdirs into `tmp_path`: tests must never read or write files in the repository (notably `config.json`).
 - Apps created with `app = VgNotebookApp()` + `async with app.run_test() as pilot:`. Use `await pilot.pause()` to let async events settle. `asyncio_mode = "auto"` is configured.
 - `test_editor.py` uses `_EditorHarnessApp(App)` helper for isolated editor tests.
@@ -85,9 +85,12 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - `Ctrl+C`/`Ctrl+X` route through `pyperclip`.
 
 ## Theme system
-- Scoped schema: `common`, `markdown`, `json`, `python`, `shell`, `env`, `csv` (note: scopes are currently flattened into one token map — last scope wins; see `scoped-themes` in the roadmap).
-- `csv.column_colors` is a list (not a syntax token); colors wrap when columns exceed list length.
-- `ThemeLoader` is forgiving: missing/malformed file → falls back to `DEFAULT_THEME`. Flat legacy keys still accepted.
+- Scoped schema: `common`, `markdown`, `json`, `python`, `shell`, `env`, `csv`. Scopes are real: an editor uses `common` + its language's scope (`LanguageSupport.theme_scope`: markdown, json, python, bash→shell, env; others `None` = `common` only). `ThemeLoader.styles_for(scope)` returns them; `build_text_area_theme(scope=...)` names the theme `vg_notebook-<scope>` (`vg_notebook` without scope) and `EditorTextArea._apply_language` registers/activates it. `ThemeLoader.load()` (flattened, last scope wins) is kept only for the `theme_manager` shim.
+- Layers, merged token by token: `DEFAULT_THEME` ← packaged `theme/theme.json` (or `theme_path`) ← user `./theme.json` in the working directory, next to `config.json` (or `user_theme_path`). Each layer: scoped or flat legacy format, with aliases.
+- Forgiving: a missing/unreadable/non-object layer is ignored; an invalid style value (`StyleParser.try_parse` → None) keeps the previous layer's value; `csv.column_colors` drops invalid colours (all invalid → previous list). `StyleParser.parse` still raises.
+- `keyword`, `function`, `comment` are also in `common` so languages without a scope keep them.
+- `csv.column_colors` is a list (not a syntax token); colors wrap when columns exceed list length. CSV values come from `common` + `csv` (`ThemeLoader.csv_values`).
+- App UI uses Textual's built-in `dracula` theme (`VgNotebookApp.__init__`).
 - Backward compat via `vg_notebook/theme/theme_manager.py` shim; new code imports from `vg_notebook.theme`.
 
 ## Config

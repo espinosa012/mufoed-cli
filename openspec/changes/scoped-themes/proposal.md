@@ -2,7 +2,7 @@
 
 ## Why
 
-El tema de vg-notebook parece organizado por lenguajes (`common`, `markdown`, `json`, `python`, `shell`, `env`, `csv`), pero el cargador aplana todas las secciones en un único diccionario y gana la última. Por ejemplo, `boolean` vale `#50fa7b` (el color de la sección `json`) en **todos** los lenguajes, en lugar del `#ff79c6` de `common`. El efecto de cada sección no es el que promete su nombre (§4.7 de `notes/analisis-2026-11-27.md`).
+El tema de vg-notebook parece organizado por lenguajes (`common`, `markdown`, `json`, `python`, `shell`, `env`, `csv`), pero el cargador aplana todas las secciones en un único diccionario y gana la última. Por ejemplo, con los valores por defecto `boolean` vale `#50fa7b` (el color de la sección `json`) en **todos** los lenguajes, en lugar del `#ff79c6` de `common`. El efecto de cada sección no es el que promete su nombre (§4.7 de `notes/analisis-2026-11-27.md`).
 
 Además:
 
@@ -58,4 +58,4 @@ _Ninguna._
   - `src/vg_notebook/editors/csv_editor.py`.
   - `src/vg_notebook/app.py`: tema `dracula`.
 - **Tests**: los de `tests/test_theme_manager.py` que dependen del diccionario aplanado se adaptan a la consulta por ámbito. Se añaden escenarios por lenguaje, de tema de usuario y de estilos inválidos.
-- **Usuarios**: un `theme.json` en el directorio de trabajo pasa a tener efecto. La interfaz cambia de colores al tema Dracula.
+- **Usuarios**: un `theme.json` en el directorio de trabajo pasa a tener efecto. La interfaz cambia de colores al tema Dracula. Con el tema del paquete, los colores del editor no cambian: su `common.boolean` ya vale `#50fa7b`, y `keyword`, `function` y `comment` se añaden a `common` para que los lenguajes sin ámbito los conserven.

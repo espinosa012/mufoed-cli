@@ -25,7 +25,7 @@ from vg_notebook.editing.languages import (
     support_for_language,
 )
 from vg_notebook.editing.text_utils import TextUtils
-from vg_notebook.theme.theme_manager import build_text_area_theme
+from vg_notebook.theme import build_text_area_theme
 
 
 class EditorTextArea(TextArea):
@@ -103,11 +103,6 @@ class EditorTextArea(TextArea):
 
         # Name shown for files without a path (e.g. "untitled-1")
         self.untitled_name: str | None = untitled_name
-
-        # Apply custom theme
-        vg_theme = build_text_area_theme()
-        self.register_theme(vg_theme)
-        self.theme = "vg_notebook"
 
         self._assistants: list[EditingAssistant] = []
         self._pairs_assistant = PairsAssistant(self)
@@ -282,5 +277,8 @@ class EditorTextArea(TextArea):
             self.update_highlight_query(support.name, query)
             self._registered_languages.add(support.name)
         self.language = support.name or None
+        theme = build_text_area_theme(scope=support.theme_scope)
+        self.register_theme(theme)
+        self.theme = theme.name
         self._assistants = [assistant(self) for assistant in support.assistants]
         self._pairs_assistant = PairsAssistant(self, support.pairs)

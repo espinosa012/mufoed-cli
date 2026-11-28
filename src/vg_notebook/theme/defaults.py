@@ -19,6 +19,10 @@ DEFAULT_THEME = {
         "boolean": "#ff79c6",
         "punctuation.bracket": "#f8f8f2",
         "punctuation.delimiter": "#6272a4",
+        # Also in common so languages without a scope (toml, yaml, js...) keep them
+        "keyword": "#ff79c6",
+        "function": "#50fa7b",
+        "comment": "dim #6272a4",
     },
     "markdown": {
         "heading1": "bold #ff79c6",

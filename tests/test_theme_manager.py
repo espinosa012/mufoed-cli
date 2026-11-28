@@ -216,7 +216,7 @@ class TestBuildTextAreaTheme:
         assert theme.name == "vg_notebook"
 
     def test_theme_has_syntax_styles(self):
-        theme = build_text_area_theme(None)
+        theme = build_text_area_theme(None, scope="markdown")
         assert len(theme.syntax_styles) >= 10
 
     def test_theme_base_style(self):
@@ -231,11 +231,11 @@ class TestBuildTextAreaTheme:
         }
         theme_file = tmp_path / "theme.json"
         theme_file.write_text(json.dumps(theme_data))
-        theme = build_text_area_theme(theme_file)
-        assert theme.name == "vg_notebook"
-        assert "heading1" in theme.syntax_styles
-        assert "json.label" in theme.syntax_styles
-        assert "env.key" in theme.syntax_styles
+        for scope, token in (("markdown", "heading1"), ("json", "json.label"), ("env", "env.key")):
+            theme = build_text_area_theme(theme_file, scope=scope)
+            assert theme.name == f"vg_notebook-{scope}"
+            assert token in theme.syntax_styles
+        assert build_text_area_theme(theme_file, scope="markdown").syntax_styles["heading1"].bold
 
     def test_theme_missing_file_graceful(self):
         theme = build_text_area_theme(Path("/nonexistent/theme.json"))
@@ -243,5 +243,5 @@ class TestBuildTextAreaTheme:
         assert len(theme.syntax_styles) > 0
 
     def test_dracula_heading_color(self):
-        theme = build_text_area_theme(None)
+        theme = build_text_area_theme(None, scope="markdown")
         assert theme.syntax_styles["heading1"].bold is True

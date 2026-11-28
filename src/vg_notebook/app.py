@@ -146,6 +146,8 @@ class VgNotebookApp(App):
     def __init__(self, **kwargs):
         start_path = kwargs.pop("start_path", None)
         super().__init__(**kwargs)
+        # Textual's built-in Dracula theme, matching the editor colours
+        self.theme = "dracula"
 
         # Initialize managers
         self.config_manager = ConfigManager()

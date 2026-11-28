@@ -71,9 +71,12 @@ La fusión **valida antes de sobrescribir**: si el valor de una capa no se puede
 ### D5. Tema de la interfaz
 `VgNotebookApp.__init__` hace `self.theme = "dracula"`. Es un tema integrado de Textual ≥ 0.86 (`"dracula" in App().available_themes`), así que no hace falta registrarlo. Los colores del editor siguen saliendo de `BASE_COLORS` porque `TextAreaTheme` define fondo y primer plano propios.
 
+### D6. `keyword`, `function` y `comment` también en `common`
+Al aplanar, los lenguajes sin ámbito propio (toml, yaml, html, css, javascript, typescript, sql) heredaban `keyword`, `function` y `comment` de las secciones `python` y `shell`. Con ámbitos reales perderían esos colores. Se añaden a `common`, con los mismos valores, tanto en `DEFAULT_THEME` como en el `theme.json` del paquete.
+
 ## Risks / Trade-offs
 
-- **Los colores cambian para quien no tenga tema propio**: `boolean` en Python, Markdown, etc. pasa de `#50fa7b` a `#ff79c6` (el de `common`). Es justo la corrección que se busca, y se recoge en el escenario del delta.
+- **Colores con el tema del paquete**: no cambian. Su `common.boolean` ya vale `#50fa7b` y D6 conserva lo que heredaban los lenguajes sin ámbito; el volcado de estilos resueltos antes/después es idéntico salvo el nombre del tema. Solo cambia algo con los valores por defecto (sin `theme.json` del paquete) o con un tema de usuario que defina el mismo token en varios ámbitos, que es justo la corrección que se busca.
 - **Varios temas registrados**: cada `EditorTextArea` registra su tema en su propia instancia (`register_theme` es por widget), así que no hay estado global que se ensucie.
 - **El CSS de la app usa colores fijos** (`#282a36`, etc.) en algunos widgets. Con `dracula` se ven igual. No se migran a variables `$background` en este change.
 

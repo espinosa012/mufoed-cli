@@ -23,7 +23,7 @@ from textual.widgets import DataTable, TextArea
 from vg_notebook.documents import CloseRequested, ColumnWidthsChanged, DocumentStateChanged
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editors.csv_document import CsvDocument
-from vg_notebook.theme.theme_manager import load_csv_theme
+from vg_notebook.theme import load_csv_theme
 
 
 class UndoEntry(NamedTuple):
