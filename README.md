@@ -76,6 +76,8 @@ While a dialog is open (save prompt, confirmations, settings), app shortcuts are
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste with the system clipboard (`Super+C/X/V` on macOS) |
 | `Ctrl+D` | Duplicate the selection, or the current line |
 | `Shift+Arrows` | Extend the selection |
+| `Shift+PgUp` / `Shift+PgDown` | Extend the selection one page up / down. Some terminals (Terminal.app by default) keep these keys for their own scrollback and never send them to the app |
+| `Esc` | Clear the selection (the cursor stays where it was). It never moves the focus: use `Alt+Tab` |
 | `Ctrl+Left/Right`, `Alt+Left/Right` | Move by word |
 | `Ctrl+Shift+Left/Right`, `Alt+Shift+Left/Right` | Select by word |
 | `Ctrl+Backspace/Delete`, `Alt+Backspace/Delete` | Delete word left / right |
@@ -93,6 +95,15 @@ While a dialog is open (save prompt, confirmations, settings), app shortcuts are
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste the cell value |
 | `Alt+Enter` | Insert an empty row below |
 | `Ctrl+Shift+Left/Right` | Narrow / widen the column (also drag the column border with the mouse) |
+
+### Status bar
+
+The bar above the shortcut footer follows the active tab:
+
+- Text files: `Ln 12, Col 5 | Markdown`, plus `| 4 selected` (characters) when there is a selection. Unknown languages show `Plain text`.
+- CSV table: `Rows: 50 | Row: 4 | <preview of the row>`.
+- CSV raw text view: `Ln 1, Col 1 | CSV`.
+- No open tabs: empty.
 
 ## File types
 
@@ -177,7 +188,7 @@ src/vg_notebook/
 ├── editing/          # key constants, language detection, text utils, assistants/
 ├── managers/         # ConfigManager, FileManager, TabManager
 ├── theme/            # theme.json, loader, parser, builder, defaults, aliases
-└── ui/               # modals/, widgets/, command palette providers
+└── ui/               # modals/, widgets/, command palette providers, status bar text
 tests/                # pytest suite
 openspec/             # specs and changes (spec-driven development)
 docs/history/         # notes from earlier refactors

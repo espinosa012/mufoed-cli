@@ -101,6 +101,8 @@ class LanguageSupport:
     """Everything the editor needs to know about one language."""
 
     name: str
+    label: str
+    """Name shown to the user (status bar)."""
     extensions: frozenset[str] = frozenset()
     filename_rule: Callable[[str], bool] | None = None
     grammar: Callable[[], Language] | None = None
@@ -116,15 +118,20 @@ class LanguageSupport:
         return path.suffix.lower() in self.extensions
 
 
-def _builtin(name: str, *extensions: str, theme_scope: str | None = None) -> LanguageSupport:
+def _builtin(
+    name: str, label: str, *extensions: str, theme_scope: str | None = None
+) -> LanguageSupport:
     """A language highlighted by Textual's own grammar and query."""
-    return LanguageSupport(name=name, extensions=frozenset(extensions), theme_scope=theme_scope)
+    return LanguageSupport(
+        name=name, label=label, extensions=frozenset(extensions), theme_scope=theme_scope
+    )
 
 
 REGISTRY: tuple[LanguageSupport, ...] = (
     # First: a file name rule beats the extension (``prod.env``).
     LanguageSupport(
         name="env",
+        label="Env",
         filename_rule=is_env_filename,
         grammar=_bash_grammar,
         highlight_query=ENV_HIGHLIGHT_QUERY,
@@ -133,6 +140,7 @@ REGISTRY: tuple[LanguageSupport, ...] = (
     ),
     LanguageSupport(
         name="markdown",
+        label="Markdown",
         extensions=frozenset({".md"}),
         grammar=_markdown_grammar,
         highlight_query=MARKDOWN_LEVEL_QUERY,
@@ -142,22 +150,23 @@ REGISTRY: tuple[LanguageSupport, ...] = (
     ),
     LanguageSupport(
         name="json",
+        label="JSON",
         extensions=frozenset({".json"}),
         assistants=(JsonAssistant,),
         theme_scope="json",
     ),
-    _builtin("python", ".py", theme_scope="python"),
-    _builtin("toml", ".toml"),
-    _builtin("yaml", ".yaml", ".yml"),
-    _builtin("html", ".html"),
-    _builtin("css", ".css"),
-    _builtin("javascript", ".js"),
-    _builtin("typescript", ".ts"),
-    _builtin("bash", ".sh", theme_scope="shell"),
-    _builtin("sql", ".sql"),
+    _builtin("python", "Python", ".py", theme_scope="python"),
+    _builtin("toml", "TOML", ".toml"),
+    _builtin("yaml", "YAML", ".yaml", ".yml"),
+    _builtin("html", "HTML", ".html"),
+    _builtin("css", "CSS", ".css"),
+    _builtin("javascript", "JavaScript", ".js"),
+    _builtin("typescript", "TypeScript", ".ts"),
+    _builtin("bash", "Shell", ".sh", theme_scope="shell"),
+    _builtin("sql", "SQL", ".sql"),
 )
 
-PLAIN_TEXT = LanguageSupport(name="", pairs=PROSE_PAIRS)
+PLAIN_TEXT = LanguageSupport(name="", label="Plain text", pairs=PROSE_PAIRS)
 """Support for files without a recognised language."""
 
 _BY_NAME = {support.name: support for support in REGISTRY}

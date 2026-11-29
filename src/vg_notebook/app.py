@@ -5,14 +5,22 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from rich.text import Text
-from textual import command
+from textual import command, events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.css.query import NoMatches
 from textual.screen import ModalScreen
-from textual.widgets import DirectoryTree, Footer, Header, Static, TabbedContent
+from textual.widget import Widget
+from textual.widgets import (
+    DataTable,
+    DirectoryTree,
+    Footer,
+    Header,
+    Static,
+    TabbedContent,
+    TextArea,
+)
 
 from vg_notebook.documents import (
     CloseRequested,
@@ -35,6 +43,7 @@ from vg_notebook.ui.modals import (
     SaveDiscardCancelModal,
     SettingsModal,
 )
+from vg_notebook.ui.status import status_for
 from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane
 
 CSV_EXTENSIONS = frozenset({".csv", ".tsv"})
@@ -180,7 +189,7 @@ class VgNotebookApp(App):
     def on_mount(self) -> None:
         if self._startup_file is not None:
             self.call_later(self._open_startup_file)
-        self._update_status_for_content(self.tab_manager.get_current_content())
+        self._refresh_status()
 
     # ==================== Command Palette ====================
 
@@ -247,7 +256,7 @@ class VgNotebookApp(App):
         # If already open, just focus it
         if self.tab_manager.is_file_open(file_path):
             if self.tab_manager.focus_open_file(file_path):
-                self._update_status_for_content(self.tab_manager.get_current_content())
+                self._refresh_status()
             return
 
         # Read file content
@@ -278,12 +287,7 @@ class VgNotebookApp(App):
 
         # Add to tabs
         self.tab_manager.add_tab(editor, file_path.name, file_path)
-
-        # Update status
-        if isinstance(editor, CsvEditor):
-            self._update_csv_editor_status(editor)
-        else:
-            self._clear_csv_status()
+        self._refresh_status()
 
     def _start_flow(self, flow) -> None:
         """Run a multi-step dialog flow (only one at a time)."""
@@ -425,17 +429,18 @@ class VgNotebookApp(App):
         """Handle tab activation."""
         if isinstance(event.pane, EditorTabPane):
             content = event.pane.editor
-            self._update_status_for_content(content)
+            self._refresh_status()
             if content is not None:
                 content.focus()
 
     def on_tabbed_content_cleared(self, event: TabbedContent.Cleared) -> None:
         """Handle all tabs being cleared."""
-        self._clear_csv_status()
+        self._refresh_status()
 
     def on_document_state_changed(self, message: DocumentStateChanged) -> None:
-        """An editor's dirty state or path changed: refresh its tab label."""
+        """An editor's dirty state or path changed: refresh its tab label and the status."""
         self.tab_manager.update_tab_label(message.document)
+        self._refresh_status()
 
     def on_close_requested(self, message: CloseRequested) -> None:
         """An editor asked to close its tab (Ctrl+W)."""
@@ -644,54 +649,33 @@ class VgNotebookApp(App):
 
     # ==================== Status Bar ====================
 
-    def _update_status_for_content(self, content) -> None:
-        """Update status bar based on content type.
-
-        Args:
-            content: Current editor or viewer
-        """
-        if isinstance(content, CsvEditor):
-            self._update_csv_editor_status(content)
-        else:
-            self._clear_csv_status()
-
-    def _update_csv_editor_status(self, editor) -> None:
-        """Update status bar for CsvEditor.
-
-        Args:
-            editor: The CsvEditor
-        """
+    def _refresh_status(self) -> None:
+        """Show the status of the active tab (empty without tabs)."""
         try:
             status = self.query_one("#status-bar", Static)
         except NoMatches:
             return
+        status.update(status_for(self.tab_manager.get_current_content()))
 
-        data = editor.data
-        if not data:
-            status.update("Rows: 0 | Row: 0")
-            return
+    def _is_in_active_tab(self, widget: Widget) -> bool:
+        """Whether ``widget`` is the active tab's content or inside it."""
+        content = self.tab_manager.get_current_content()
+        return content is not None and content in widget.ancestors_with_self
 
-        row_count = len(data)
-        row = editor._grid.cursor_row if editor._current_view == "grid" and editor._grid else 0
-        display_row = max(row + 1, 1)
-        info = Text(f"Rows: {row_count} | Row: {display_row}")
-        if editor._current_view == "grid" and editor._grid and row < len(data):
-            row_values = data[row]
-            preview = " | ".join(str(v) for v in row_values[:5])
-            if len(preview) > 30:
-                preview = preview[:30] + "..."
-            if preview:
-                info.append(" | ")
-                info.append(preview)
-        status.update(info)
+    def on_text_area_selection_changed(self, message: TextArea.SelectionChanged) -> None:
+        """The cursor or the selection of an editor moved."""
+        if self._is_in_active_tab(message.text_area):
+            self._refresh_status()
 
-    def _clear_csv_status(self) -> None:
-        """Clear the status bar."""
-        try:
-            status = self.query_one("#status-bar", Static)
-        except NoMatches:
-            return
-        status.update("")
+    def on_data_table_cell_highlighted(self, message: DataTable.CellHighlighted) -> None:
+        """The cursor of a CSV table moved."""
+        if self._is_in_active_tab(message.data_table):
+            self._refresh_status()
+
+    def on_descendant_focus(self, event: events.DescendantFocus) -> None:
+        """A view got the focus (e.g. after toggling a CSV between table and text)."""
+        if self._is_in_active_tab(event.widget):
+            self._refresh_status()
 
     # ==================== CSV Delimiter Config ====================
 

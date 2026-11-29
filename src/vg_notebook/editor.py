@@ -8,7 +8,6 @@ import pyperclip
 from pyperclip import PyperclipException  # type: ignore[attr-defined]
 from textual import events
 from textual.binding import Binding
-from textual.coordinate import Coordinate
 from textual.widgets import TextArea
 from textual.widgets.text_area import Selection
 
@@ -53,6 +52,8 @@ class EditorTextArea(TextArea):
         Binding(KeyEnum.SHIFT_RIGHT, "cursor_right(True)", show=False, priority=True),
         Binding(KeyEnum.SHIFT_UP, "cursor_up(True)", show=False, priority=True),
         Binding(KeyEnum.SHIFT_DOWN, "cursor_down(True)", show=False, priority=True),
+        Binding(KeyEnum.SHIFT_PAGE_UP, "cursor_page_up(True)", show=False, priority=True),
+        Binding(KeyEnum.SHIFT_PAGE_DOWN, "cursor_page_down(True)", show=False, priority=True),
         Binding(KeyEnum.CTRL_LEFT, "cursor_word_left", show=False, priority=True),
         Binding(KeyEnum.CTRL_RIGHT, "cursor_word_right", show=False, priority=True),
         Binding(KeyEnum.CTRL_SHIFT_LEFT, "cursor_word_left(True)", show=False, priority=True),
@@ -98,9 +99,6 @@ class EditorTextArea(TextArea):
         # Languages whose grammar this instance registered from the registry
         self._registered_languages: set[str] = set()
 
-        # Cursor move callback
-        self._on_cursor_move = None
-
         # Name shown for files without a path (e.g. "untitled-1")
         self.untitled_name: str | None = untitled_name
 
@@ -112,12 +110,6 @@ class EditorTextArea(TextArea):
         """Initialize text after mount."""
         super()._on_mount(event)
         self._initial_text = self.text
-
-    def watch_cursor_coordinate(self, _old: Coordinate, _new: Coordinate) -> None:
-        """Notify cursor move callback when cursor moves."""
-        # Note: TextArea doesn't define this watcher, so we don't call super()
-        if self._on_cursor_move is not None:
-            self._on_cursor_move()
 
     # ==================== Dirty State Management ====================
 
@@ -244,10 +236,41 @@ class EditorTextArea(TextArea):
         )
         self.cursor_location = (row + 1, col)
 
+    # ==================== Page Movement ====================
+
+    def action_cursor_page_up(self, select: bool = False) -> None:
+        """Move the cursor up one page, extending the selection if ``select``."""
+        self._move_page(-1, select)
+
+    def action_cursor_page_down(self, select: bool = False) -> None:
+        """Move the cursor down one page, extending the selection if ``select``."""
+        self._move_page(1, select)
+
+    def _move_page(self, direction: int, select: bool) -> None:
+        """Textual's ``cursor_page_*`` logic, with an optional selection."""
+        if not self.show_cursor:
+            if direction < 0:
+                self.scroll_page_up()
+            else:
+                self.scroll_page_down()
+            return
+        height = self.content_size.height * direction
+        _, cursor_location = self.selection
+        target = self.navigator.get_location_at_y_offset(cursor_location, height)
+        self.scroll_relative(y=height, animate=False)
+        self.move_cursor(target, select=select)
+
     # ==================== Key Event Handling ====================
 
     async def _on_key(self, event: events.Key) -> None:
         """Run the current language's assistants, then auto-pairs, then the default."""
+        if event.key == KeyEnum.ESCAPE:
+            # Textual's indent mode moves the focus on Escape; here it only clears the selection.
+            event.stop()
+            event.prevent_default()
+            if not self.selection.is_empty:
+                self.selection = Selection.cursor(self.selection.end)
+            return
         if self.read_only:
             await super()._on_key(event)
             return

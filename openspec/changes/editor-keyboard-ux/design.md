@@ -58,7 +58,8 @@ Se usan atributos públicos de `CsvEditor` (`current_view`, `grid`, `raw_editor`
 `VgNotebookApp._refresh_status()` escribe `status_for(self.tab_manager.get_current_content())`. Se llama:
 
 - desde `on_text_area_selection_changed` y `on_data_table_cell_highlighted`, pero solo si el widget que envía el mensaje pertenece a la pestaña activa (comprobando que el contenido activo es ese widget o lo contiene, con `is_ancestor_of` / identidad);
-- desde los sitios donde ya se actualizaba (activar pestaña, cambiar de vista, `TabbedContent.Cleared`);
+- desde los sitios donde ya se actualizaba (activar pestaña, `TabbedContent.Cleared`);
+- desde `on_descendant_focus`: al cambiar de vista, `CsvEditor` recompone y da el foco a la vista nueva, que no emite `SelectionChanged` ni `CellHighlighted`. El evento `DescendantFocus` sube hasta la app y cubre ese caso sin que el widget sepa nada de ella;
 - desde `on_document_state_changed`, que cubre las ediciones y el cambio de lenguaje tras "guardar como".
 
 Sustituye a `_update_status_for_content`, `_update_csv_editor_status` y `_clear_csv_status`.

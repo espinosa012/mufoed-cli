@@ -34,6 +34,8 @@ class KeyEnum(StrEnum):
     SHIFT_RIGHT = "shift+right"
     SHIFT_UP = "shift+up"
     SHIFT_DOWN = "shift+down"
+    SHIFT_PAGE_UP = "shift+pageup"
+    SHIFT_PAGE_DOWN = "shift+pagedown"
 
     CTRL_Q = "ctrl+q"
     CTRL_S = "ctrl+s"

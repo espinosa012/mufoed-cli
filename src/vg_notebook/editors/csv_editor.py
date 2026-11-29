@@ -702,6 +702,21 @@ class CsvEditor(Container):
         """The document both views edit."""
         return self._document
 
+    @property
+    def current_view(self) -> Literal["grid", "raw"]:
+        """Which view is shown: the table (``grid``) or the text (``raw``)."""
+        return self._current_view
+
+    @property
+    def grid(self) -> CsvGrid | None:
+        """The table view, or None while the text view is shown."""
+        return self._grid
+
+    @property
+    def raw_editor(self) -> CsvRawEditor | None:
+        """The text view, or None while the table view is shown."""
+        return self._raw_editor
+
     def _get_grid(self) -> CsvGrid:
         """Create the grid view."""
         self._grid = CsvGrid(
