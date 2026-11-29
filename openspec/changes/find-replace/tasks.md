@@ -43,4 +43,4 @@
 - [x] 7.1 Puerta completa en verde (comprobando los códigos de salida) y `openspec validate find-replace --strict`
 - [x] 7.2 Repetir el guion de sondeo: `Ctrl+F`, `Ctrl+R` y `Ctrl+G` hacen lo especificado
 - [x] 7.3 Recorridos guionizados existentes sin regresiones
-- [ ] 7.4 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
+- [x] 7.4 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
