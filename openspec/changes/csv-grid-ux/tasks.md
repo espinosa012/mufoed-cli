@@ -58,4 +58,4 @@
 - [x] 8.1 Puerta completa en verde (ruff, formato, pyright con 0 errores, pytest), comprobando los códigos de salida, y `openspec validate csv-grid-ux --strict`
 - [x] 8.2 Repetir los guiones de sondeo y comparar: B11, B12, B14, B18, B19 y vista de texto corregidos; widen y cabecera sin `_load_data`
 - [x] 8.3 Recorridos guionizados existentes sin regresiones
-- [ ] 8.4 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
+- [x] 8.4 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
