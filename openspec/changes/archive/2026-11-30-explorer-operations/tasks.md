@@ -34,4 +34,4 @@
 
 - [x] 5.1 Puerta completa en verde, comprobando los códigos de salida, y `openspec validate explorer-operations --strict`
 - [x] 5.2 Recorridos guionizados sin regresiones
-- [ ] 5.3 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
+- [x] 5.3 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
