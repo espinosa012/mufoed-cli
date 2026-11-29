@@ -37,8 +37,10 @@ from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
 from vg_notebook.ui.commands import (
     EditorCommandProvider,
+    OpenFileRequested,
     SaveAsCommandProvider,
     SettingsCommandProvider,
+    file_open_provider,
 )
 from vg_notebook.ui.modals import (
     ConfirmModal,
@@ -127,6 +129,14 @@ class VgNotebookApp(App):
             "Toggle CSV View",
             show=True,
             key_display="Ctrl+,",
+        ),
+        Binding(
+            KeyEnum.CTRL_O,
+            "quick_open",
+            "Open File",
+            show=False,
+            priority=True,
+            key_display="Ctrl+O",
         ),
         Binding(KeyEnum.CTRL_F, "find", "Find", show=False, priority=True, key_display="Ctrl+F"),
         Binding(
@@ -244,6 +254,18 @@ class VgNotebookApp(App):
                 self.notify(f"Cannot create {self._startup_file}: {error}", severity="error")
                 return
         self._open_file_in_tab(self._startup_file)
+
+    def action_quick_open(self) -> None:
+        """Fuzzy-find a file of the project and open it (Ctrl+O)."""
+        self.push_screen(
+            command.CommandPalette(
+                providers=[file_open_provider(self._root_dir)], placeholder="Open file…"
+            )
+        )
+
+    def on_open_file_requested(self, message: OpenFileRequested) -> None:
+        """Quick open chose a file."""
+        self._open_file_in_tab(message.path)
 
     def on_directory_tree_file_selected(self, event: DirectoryTree.FileSelected) -> None:
         """Handle file selection from directory tree."""

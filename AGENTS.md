@@ -34,7 +34,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Every widget must work in a bare `App` (see `tests/test_documents.py`).
 
 ## Testing
-- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps), `test_modal_screens.py`, `test_scoped_themes.py` (theme scopes, layers, invalid values, `dracula`), `test_editor_keyboard_ux.py` (Escape, Shift+PgUp/PgDn, status bar, language labels), `test_csv_grid_ux.py` (header editing, visible edit, Backspace, widths in place, raw view keyboard), `test_find_replace.py` (search engine, `FindBar` in a bare app, go-to-line, app flows, bottom layout).
+- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps), `test_modal_screens.py`, `test_scoped_themes.py` (theme scopes, layers, invalid values, `dracula`), `test_editor_keyboard_ux.py` (Escape, Shift+PgUp/PgDn, status bar, language labels), `test_csv_grid_ux.py` (header editing, visible edit, Backspace, widths in place, raw view keyboard), `test_find_replace.py` (search engine, `FindBar` in a bare app, go-to-line, app flows, bottom layout), `test_quick_open.py` (file listing, Ctrl+O palette).
 - `tests/conftest.py` has an autouse fixture that chdirs into `tmp_path`: tests must never read or write files in the repository (notably `config.json`).
 - Apps created with `app = VgNotebookApp()` + `async with app.run_test() as pilot:`. Use `await pilot.pause()` to let async events settle. `asyncio_mode = "auto"` is configured.
 - `test_editor.py` uses `_EditorHarnessApp(App)` helper for isolated editor tests.
@@ -47,12 +47,16 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - `src/` has **no** `pyright: ignore` today. A new one is allowed only with a preceding `# TODO(<openspec-change>): ...` comment naming the change that removes it. No private Textual imports (`textual.*._*`).
 
 ## Shortcuts (from code)
-- App-level (Ctrl on all OSes): `Ctrl+Q/S/W/B/N`, `Ctrl+P` (command palette), `Ctrl+,` (CSV toggle), `Ctrl+PgDown/PgUp` (next/prev tab), `Ctrl+1..9` (select tab).
+- App-level (Ctrl on all OSes): `Ctrl+Q/S/W/B/N`, `Ctrl+P` (command palette), `Ctrl+O` (quick open), `Ctrl+F/R/G` (find, replace, go to line), `Ctrl+,` (CSV toggle), `Ctrl+PgDown/PgUp` (next/prev tab), `Ctrl+1..9` (select tab).
 - Editor-level (in `EditorTextArea.BINDINGS`): `Ctrl+D` (duplicate), `Ctrl+A/Z/Y`, `Super+C/X/V` (macOS clipboard), `Ctrl/Alt+Backspace/Delete` (word delete), `Ctrl/Alt+Left/Right` (word nav), `Ctrl/Alt+Shift+Left/Right` (word select).
 - Toggle focus: `Alt+Tab` (not `Ctrl+T`). `Escape` in `EditorTextArea` only clears the selection (intercepted in `_on_key` before the assistants, also read-only): it never moves the focus, unlike Textual's indent mode.
 - `Shift+PgUp/PgDn` select by pages: `action_cursor_page_up/down(select=False)` copy Textual's logic with `move_cursor(..., select=select)`.
 - The shared text keyboard (bindings, `pyperclip` clipboard, duplicate, pages, Escape, close tab) lives in `editing/text_keys.py` `KeyboardTextArea`; `EditorTextArea` (adds language, assistants, pairs, document) and `CsvRawEditor` (`tab_behavior="indent"`, `indent_type="tabs"`: Tab inserts `\t`) both inherit it. `text_keys.py` must not import app widgets (a test checks it).
 - `Tab` in EditorTextArea: 4-space indent (not widget focus change). In CsvGrid: `Tab`/`Shift+Tab` commit and move right/left (no wrap-around).
+
+## Quick open
+- `Ctrl+O` (`action_quick_open`) pushes Textual's `CommandPalette(providers=[file_open_provider(root)])`. `file_open_provider(root)` builds a `FileOpenProvider` subclass bound to the explorer root (Textual instantiates providers by class), listing `FileManager.list_project_files(root)` in a thread. Choosing a hit posts `OpenFileRequested(path)`; `on_open_file_requested` calls `_open_file_in_tab`.
+- `list_project_files`: `os.walk(followlinks=False)`, prunes hidden folders + `SKIPPED_DIRS`, keeps hidden files, sorted by relative path (case-insensitive), `PROJECT_FILES_LIMIT`.
 
 ## Find / replace / go to line
 - `ui/widgets/find_bar.py` `FindBar`: opened by the app with `open(target_text_area, replace=)`; it searches and replaces on that `TextArea` only (no app access, works in a bare `App`). App bindings `ctrl+f` / `ctrl+r` / `ctrl+g` are `priority=True` (they beat `TextArea`'s `ctrl+f` = delete word). `ctrl+h` is unusable (arrives as `backspace`).
@@ -109,5 +113,5 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 
 ## Config
 - `ConfigManager` persists to `config.json` in the current working directory (untracked). CSV delimiter via `csv_delimiter` property; getter returns stored delimiter, setter writes to disk.
-- `FileManager` static methods: `read_text_file`, `write_text_file`, `read_csv`, `save_document`, `trash`, `delete_permanently`, `extract_pdf_text`.
+- `FileManager` static methods: `list_project_files`, `read_text_file`, `write_text_file`, `read_csv`, `save_document`, `trash`, `delete_permanently`, `extract_pdf_text`.
 - Public API on `CsvGrid`: `get_row_values(row_index)` returns list of strings for a row.

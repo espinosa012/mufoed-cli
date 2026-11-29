@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -16,9 +17,34 @@ from vg_notebook.documents import EditableDocument
 from vg_notebook.editors.csv_document import CsvDocument
 from vg_notebook.managers.atomic_write import atomic_write_text
 
+PROJECT_FILES_LIMIT = 20_000
+"""Most files listed by quick open."""
+SKIPPED_DIRS = frozenset({"__pycache__", "node_modules"})
+"""Folders quick open never enters (besides hidden ones)."""
+
 
 class FileManager:
     """Manages file reading, writing, and format conversion."""
+
+    @staticmethod
+    def list_project_files(root: Path, *, limit: int = PROJECT_FILES_LIMIT) -> list[Path]:
+        """Files under ``root`` for quick open, sorted by relative path (case-insensitive).
+
+        Hidden folders, ``__pycache__`` and ``node_modules`` are skipped (hidden files are
+        kept, e.g. ``.env``); folder symlinks are not followed; at most ``limit`` files.
+        """
+        found: list[Path] = []
+        for directory, folders, files in os.walk(root, followlinks=False):
+            folders[:] = sorted(
+                name for name in folders if not name.startswith(".") and name not in SKIPPED_DIRS
+            )
+            for name in files:
+                found.append(Path(directory) / name)
+                if len(found) >= limit:
+                    break
+            if len(found) >= limit:
+                break
+        return sorted(found, key=lambda path: str(path.relative_to(root)).lower())
 
     @staticmethod
     def read_text_file(file_path: Path) -> str:

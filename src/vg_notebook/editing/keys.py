@@ -42,6 +42,7 @@ class KeyEnum(StrEnum):
 
     CTRL_Q = "ctrl+q"
     CTRL_F = "ctrl+f"
+    CTRL_O = "ctrl+o"
     CTRL_R = "ctrl+r"
     CTRL_G = "ctrl+g"
     CTRL_S = "ctrl+s"

@@ -62,6 +62,7 @@ resolved against the repository, and `config.json` is stored there.
 | `Ctrl+P` | Command palette (includes **settings**) |
 | `Ctrl+PgDown` / `Ctrl+PgUp` | Next / previous tab (wraps around) |
 | `Ctrl+1` … `Ctrl+9` | Go to tab by position |
+| `Ctrl+O` / palette → **open file** | Quick open: fuzzy-find a file under the explorer root by its path (hidden folders, `__pycache__` and `node_modules` are skipped; hidden files such as `.env` are listed) |
 | `Ctrl+F` / palette → **find** | Find in the current file (text editor or CSV raw view): a bar opens above the status bar |
 | `Ctrl+R` / palette → **replace** | Find and replace (`Ctrl+H` is not used: terminals send it as Backspace) |
 | `Ctrl+G` / palette → **go to line** | Go to `line` or `line:column`; in the CSV table, go to a data row |
