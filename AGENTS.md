@@ -8,9 +8,9 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - `src/vg_notebook/editors/csv_document.py`: `CsvDocument` — pure-Python CSV model (no Textual): the document **text** is the source of truth and is what gets saved; rows are parsed from it with the `csv` module. Also `parse`/`serialize`/`detect_delimiter`/`detect_newline`.
 - `src/vg_notebook/editors/csv_editor.py`: `CsvEditor(Container)` — grid + raw views over one `CsvDocument`, `CsvGrid(DataTable)`, `CsvRawEditor(TextArea)`
 - `src/vg_notebook/managers/`: `ConfigManager`, `FileManager`, `TabManager`, `atomic_write.atomic_write_text` (the **only** way files and `config.json` are written: temp file + `os.replace`, keeps permissions, writes through symlinks)
-- `src/vg_notebook/editing/`: key constants (`keys.py`), shared text keyboard (`text_keys.py` `KeyboardTextArea`), **language registry** (`languages.py`), language detection facade, text utils (`TextUtils.typed_char` is the only key→character extractor), assistants under `assistants/`
+- `src/vg_notebook/editing/`: key constants (`keys.py`), pure plain-text search (`search.py`: `find_matches`, `replace_all`, `parse_goto`), shared text keyboard (`text_keys.py` `KeyboardTextArea`), **language registry** (`languages.py`), language detection facade, text utils (`TextUtils.typed_char` is the only key→character extractor), assistants under `assistants/`
 - `src/vg_notebook/theme/`: `theme.json` (packaged default theme), parser, loader, builder, defaults, aliases — plus `theme_manager.py` backward-compat shim
-- `src/vg_notebook/ui/`: modals (`ui/modals/`), widgets (`ui/widgets/`), command palette providers, `status.py` (status bar text)
+- `src/vg_notebook/ui/`: modals (`ui/modals/`), widgets (`ui/widgets/`), command palette providers (`EditorCommandProvider`: find / replace / go to line), `status.py` (status bar text)
 - Packaging: setuptools with `packages.find where = ["src"]`; `theme/theme.json` is package data.
 
 ## Run, test, lint
@@ -34,7 +34,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Every widget must work in a bare `App` (see `tests/test_documents.py`).
 
 ## Testing
-- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps), `test_modal_screens.py`, `test_scoped_themes.py` (theme scopes, layers, invalid values, `dracula`), `test_editor_keyboard_ux.py` (Escape, Shift+PgUp/PgDn, status bar, language labels), `test_csv_grid_ux.py` (header editing, visible edit, Backspace, widths in place, raw view keyboard).
+- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps), `test_modal_screens.py`, `test_scoped_themes.py` (theme scopes, layers, invalid values, `dracula`), `test_editor_keyboard_ux.py` (Escape, Shift+PgUp/PgDn, status bar, language labels), `test_csv_grid_ux.py` (header editing, visible edit, Backspace, widths in place, raw view keyboard), `test_find_replace.py` (search engine, `FindBar` in a bare app, go-to-line, app flows, bottom layout).
 - `tests/conftest.py` has an autouse fixture that chdirs into `tmp_path`: tests must never read or write files in the repository (notably `config.json`).
 - Apps created with `app = VgNotebookApp()` + `async with app.run_test() as pilot:`. Use `await pilot.pause()` to let async events settle. `asyncio_mode = "auto"` is configured.
 - `test_editor.py` uses `_EditorHarnessApp(App)` helper for isolated editor tests.
@@ -53,6 +53,12 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - `Shift+PgUp/PgDn` select by pages: `action_cursor_page_up/down(select=False)` copy Textual's logic with `move_cursor(..., select=select)`.
 - The shared text keyboard (bindings, `pyperclip` clipboard, duplicate, pages, Escape, close tab) lives in `editing/text_keys.py` `KeyboardTextArea`; `EditorTextArea` (adds language, assistants, pairs, document) and `CsvRawEditor` (`tab_behavior="indent"`, `indent_type="tabs"`: Tab inserts `\t`) both inherit it. `text_keys.py` must not import app widgets (a test checks it).
 - `Tab` in EditorTextArea: 4-space indent (not widget focus change). In CsvGrid: `Tab`/`Shift+Tab` commit and move right/left (no wrap-around).
+
+## Find / replace / go to line
+- `ui/widgets/find_bar.py` `FindBar`: opened by the app with `open(target_text_area, replace=)`; it searches and replaces on that `TextArea` only (no app access, works in a bare `App`). App bindings `ctrl+f` / `ctrl+r` / `ctrl+g` are `priority=True` (they beat `TextArea`'s `ctrl+f` = delete word). `ctrl+h` is unusable (arrives as `backspace`).
+- `VgNotebookApp._search_target()`: the editor, or a `CsvEditor`'s `raw_editor`; the CSV table only gets a hint. The bar closes on tab activation and when focus moves to another widget inside `#main-tabs` (e.g. CSV view toggle).
+- `ui/modals/goto_line_modal.py` `GotoLineModal(max_line, noun=)` dismisses with `(line, column | None)` (1-based) or None; text → `cursor_location`, CSV table → `cursor_coordinate` row.
+- Bottom layout (easy to regress, B22): `#workspace` (`height: 1fr`), then `FindBar` and `#status-bar` in the normal flow, then the docked `Footer`. Never `dock: bottom` the status bar: docked widgets on the same edge overlap and the Footer hides it.
 
 ## Status bar
 - `ui/status.py` builds the text as pure functions (`text_status`, `csv_grid_status`, `status_for(content)`); `VgNotebookApp._refresh_status()` writes it. The app refreshes on `TextArea.SelectionChanged`, `DataTable.CellHighlighted`, `CsvGrid.HeaderHighlighted` and `DescendantFocus` (only when the sender is in the active tab), on tab activation, `TabbedContent.Cleared` and `DocumentStateChanged`. Widgets don't know about the bar.

@@ -34,3 +34,27 @@ class SaveAsCommandProvider(command.Provider):
 
     def _save_as(self) -> None:
         self.app.call_later(self.app.run_action, "save_as")
+
+
+class EditorCommandProvider(command.Provider):
+    """Command provider for find, replace and go to line."""
+
+    COMMANDS = (
+        ("find", "find", "Find in the current file"),
+        ("replace", "replace", "Find and replace in the current file"),
+        ("go to line", "go_to_line", "Go to a line (or a CSV row)"),
+    )
+
+    async def search(self, query: str) -> command.Hits:
+        matcher = self.matcher(query)
+        for name, action, help_text in self.COMMANDS:
+            if (match := matcher.match(name)) > 0:
+                yield command.Hit(
+                    match,
+                    matcher.highlight(name),
+                    lambda action=action: self._run(action),
+                    help=help_text,
+                )
+
+    def _run(self, action: str) -> None:
+        self.app.call_later(self.app.run_action, action)

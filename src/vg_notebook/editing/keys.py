@@ -23,6 +23,9 @@ class KeyEnum(StrEnum):
     BACKSPACE = "backspace"
     DELETE = "delete"
     F2 = "f2"
+    F3 = "f3"
+    SHIFT_F3 = "shift+f3"
+    SHIFT_ENTER = "shift+enter"
     HOME = "home"
     RIGHT = "right"
     LEFT = "left"
@@ -38,6 +41,9 @@ class KeyEnum(StrEnum):
     SHIFT_PAGE_DOWN = "shift+pagedown"
 
     CTRL_Q = "ctrl+q"
+    CTRL_F = "ctrl+f"
+    CTRL_R = "ctrl+r"
+    CTRL_G = "ctrl+g"
     CTRL_S = "ctrl+s"
     CTRL_SHIFT_S = "ctrl+shift+s"
     CTRL_W = "ctrl+w"
@@ -74,6 +80,8 @@ class KeyEnum(StrEnum):
 
     ALT_TAB = "alt+tab"
     ALT_ENTER = "alt+enter"
+    ALT_C = "alt+c"
+    ALT_A = "alt+a"
     ALT_LEFT = "alt+left"
     ALT_RIGHT = "alt+right"
     ALT_BACKSPACE = "alt+backspace"

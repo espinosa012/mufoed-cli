@@ -82,6 +82,11 @@ La barra conoce un `TextArea`, no la app. Funciona en una `App` vacía y lo prue
   - **Texto:** `cursor_location = (N-1, min(M-1, len(línea)))`, más `scroll_cursor_visible()`. Sin `M`, la columna es 0.
   - **Tabla CSV:** `cursor_coordinate = (N-1, columna actual)`. El máximo es el número de filas y la columna se ignora.
 
+### D5. Barras abajo sin acoplar (B22)
+`#status-bar` deja de estar acoplada con `dock: bottom` y `FindBar` no se acopla. El contenedor principal pasa a ser `Horizontal#workspace` con `height: 1fr`. Debajo quedan, en el flujo vertical de la pantalla, la barra de búsqueda (si está abierta) y la barra de estado. Al final va el `Footer`, que sigue acoplado y por eso reserva su propia fila.
+
+Un test renderiza la pantalla y comprueba las regiones y el texto de las últimas filas.
+
 ## Risks / Trade-offs
 
 - **`Ctrl+F` deja de borrar una palabra.** Quedan `Ctrl+Supr` y `Alt+Supr`. Se documenta.

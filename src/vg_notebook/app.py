@@ -9,6 +9,7 @@ from textual import command, events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
+from textual.coordinate import Coordinate
 from textual.css.query import NoMatches
 from textual.screen import ModalScreen
 from textual.widget import Widget
@@ -34,17 +35,23 @@ from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid
 from vg_notebook.managers.config_manager import ConfigManager
 from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
-from vg_notebook.ui.commands import SaveAsCommandProvider, SettingsCommandProvider
+from vg_notebook.ui.commands import (
+    EditorCommandProvider,
+    SaveAsCommandProvider,
+    SettingsCommandProvider,
+)
 from vg_notebook.ui.modals import (
     ConfirmModal,
     DeleteConfirmModal,
     FilenamePromptModal,
+    GotoLineModal,
     InfoModal,
     SaveDiscardCancelModal,
     SettingsModal,
 )
+from vg_notebook.ui.modals.goto_line_modal import GotoResult
 from vg_notebook.ui.status import status_for
-from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane
+from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane, FindBar
 
 CSV_EXTENSIONS = frozenset({".csv", ".tsv"})
 """File extensions opened with the CSV editor."""
@@ -83,8 +90,12 @@ class VgNotebookApp(App):
     #save-actions {
         height: auto;
     }
+    /* Not docked: two widgets docked to the bottom overlap, and the Footer
+       (docked) would hide the status bar. They stack above the Footer. */
+    #workspace {
+        height: 1fr;
+    }
     #status-bar {
-        dock: bottom;
         height: 1;
         padding: 0 1;
         color: $text;
@@ -117,6 +128,18 @@ class VgNotebookApp(App):
             show=True,
             key_display="Ctrl+,",
         ),
+        Binding(KeyEnum.CTRL_F, "find", "Find", show=False, priority=True, key_display="Ctrl+F"),
+        Binding(
+            KeyEnum.CTRL_R, "replace", "Replace", show=False, priority=True, key_display="Ctrl+R"
+        ),
+        Binding(
+            KeyEnum.CTRL_G,
+            "go_to_line",
+            "Go to Line",
+            show=False,
+            priority=True,
+            key_display="Ctrl+G",
+        ),
         Binding(
             KeyEnum.CTRL_PAGEDOWN, "next_tab", "Next Tab", show=True, key_display="Ctrl+PgDown"
         ),
@@ -148,7 +171,7 @@ class VgNotebookApp(App):
             )
         )
 
-    COMMANDS = {SettingsCommandProvider, SaveAsCommandProvider}
+    COMMANDS = {SettingsCommandProvider, SaveAsCommandProvider, EditorCommandProvider}
 
     _APP_SHORTCUT_ACTIONS: frozenset[str] = frozenset()  # filled in after the class body
 
@@ -178,11 +201,12 @@ class VgNotebookApp(App):
 
     def compose(self) -> ComposeResult:
         yield Header(icon=">")
-        with Horizontal():
+        with Horizontal(id="workspace"):
             yield AsciiDirectoryTree(
                 self._root_dir, id="sidebar", width=self.config_manager.sidebar_width
             )
             yield TabbedContent(id="main-tabs")
+        yield FindBar(id="find-bar")
         yield Static("", id="status-bar")
         yield Footer()
 
@@ -429,6 +453,7 @@ class VgNotebookApp(App):
         """Handle tab activation."""
         if isinstance(event.pane, EditorTabPane):
             content = event.pane.editor
+            self._close_find_bar()
             self._refresh_status()
             if content is not None:
                 content.focus()
@@ -679,8 +704,98 @@ class VgNotebookApp(App):
 
     def on_descendant_focus(self, event: events.DescendantFocus) -> None:
         """A view got the focus (e.g. after toggling a CSV between table and text)."""
+        bar = self._find_bar()
+        if bar is not None and bar.is_open and event.widget is not bar.target:
+            if self._is_in_main_tabs(event.widget):
+                bar.close()
         if self._is_in_active_tab(event.widget):
             self._refresh_status()
+
+    # ==================== Find / Replace / Go to Line ====================
+
+    def _find_bar(self) -> FindBar | None:
+        try:
+            return self.query_one("#find-bar", FindBar)
+        except NoMatches:
+            return None
+
+    def _close_find_bar(self) -> None:
+        bar = self._find_bar()
+        if bar is not None and bar.is_open:
+            bar.close()
+
+    def _is_in_main_tabs(self, widget: Widget) -> bool:
+        try:
+            tabs = self.query_one("#main-tabs", TabbedContent)
+        except NoMatches:
+            return False
+        return tabs in widget.ancestors_with_self
+
+    def _search_target(self) -> TextArea | None:
+        """The text to search in the active tab (None, with a hint, for a CSV table)."""
+        content = self.tab_manager.get_current_content()
+        if isinstance(content, EditorTextArea):
+            return content
+        if isinstance(content, CsvEditor):
+            if content.current_view == "raw":
+                return content.raw_editor
+            self.notify("Switch to the text view (Ctrl+,) to search", severity="warning")
+        return None
+
+    def _open_find_bar(self, *, replace: bool) -> None:
+        target = self._search_target()
+        bar = self._find_bar()
+        if target is None or bar is None:
+            return
+        if replace and target.read_only:
+            self.notify("This file is read-only", severity="warning")
+            return
+        bar.open(target, replace=replace)
+
+    def action_find(self) -> None:
+        """Open the find bar (Ctrl+F)."""
+        self._open_find_bar(replace=False)
+
+    def action_replace(self) -> None:
+        """Open the find bar with the replace field (Ctrl+R)."""
+        self._open_find_bar(replace=True)
+
+    def action_go_to_line(self) -> None:
+        """Ask for a line (or a CSV row) and move the cursor there (Ctrl+G)."""
+        content = self.tab_manager.get_current_content()
+        if isinstance(content, CsvEditor) and content.current_view == "grid":
+            grid = content.grid
+            if grid is None or grid.row_count == 0:
+                return
+
+            def to_row(result: GotoResult | None) -> None:
+                if result is not None and grid.is_attached:
+                    grid.cursor_coordinate = Coordinate(result[0] - 1, grid.cursor_column)
+                    grid.focus()
+
+            self.push_screen(GotoLineModal(grid.row_count, noun="row"), to_row)
+            return
+        target = (
+            content.raw_editor
+            if isinstance(content, CsvEditor)
+            else content
+            if isinstance(content, EditorTextArea)
+            else None
+        )
+        if target is None:
+            return
+        text_area = target
+
+        def to_line(result: GotoResult | None) -> None:
+            if result is None or not text_area.is_attached:
+                return
+            row = result[0] - 1
+            column = (result[1] or 1) - 1
+            text_area.cursor_location = (row, min(column, len(text_area.document.get_line(row))))
+            text_area.scroll_cursor_visible()
+            text_area.focus()
+
+        self.push_screen(GotoLineModal(text_area.document.line_count), to_line)
 
     # ==================== CSV Delimiter Config ====================
 

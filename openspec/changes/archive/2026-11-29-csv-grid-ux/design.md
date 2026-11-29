@@ -10,7 +10,7 @@
   - cada pulsación sobre la cabecera (`_show_value(-1, …)`);
   - insertar o deshacer filas.
 
-  Con 10 000 filas cuesta unos 0,17 s, y pierde el cursor y el desplazamiento (B19).
+  Con 10 000 filas cuesta unos 0,17 s, y pierde el cursor y el desplazamiento (B21).
 - `Column` de `DataTable` es un dataclass público con `label` y `width`. Una prueba con Textual 8.2.6 en una tabla de 10 000 filas mostró que:
   - mutar `label` / `width` y llamar a `refresh()` o a `refresh_column()` no recalcula el ancho;
   - un `update_cell(...)` posterior sobre cualquier celda sí lo recalcula y vuelve a pintar la cabecera, en unos 0,05 s.

@@ -8,7 +8,7 @@ La tabla y la vista de texto del CSV tienen fallos de teclado y de respuesta. To
 - **B12 — Alt+Shift+←/→ no seleccionan en la vista de texto.** Mueven el cursor por palabras, pero sin seleccionar.
 - **B14 — La edición de una celda no se ve.** Mientras se escribe, la celda muestra el valor sin ningún cursor ni estilo que la distinga.
 - **B18 — Editar la cabecera con el teclado no funciona.** `Home` / `Ctrl+↑` activan un modo cabecera invisible: el cursor sigue en la fila 1. Al escribir `X` y pulsar `Enter`, la cabecera queda igual y la fila 1 pasa a valer `X`.
-- **B19 (nuevo) — Cambiar el ancho de una columna pierde la posición.** Con el cursor en la fila 41, `Ctrl+Shift+→` reconstruye la tabla y devuelve el cursor a la celda (1, 1) y el desplazamiento arriba. Pasa también al arrastrar el borde con el ratón y al editar la cabecera.
+- **B21 (nuevo) — Cambiar el ancho de una columna pierde la posición.** Con el cursor en la fila 41, `Ctrl+Shift+→` reconstruye la tabla y devuelve el cursor a la celda (1, 1) y el desplazamiento arriba. Pasa también al arrastrar el borde con el ratón y al editar la cabecera.
 - **§6 — Rendimiento.** Cada cambio de ancho o pulsación sobre la cabecera reconstruye la tabla entera: con 10 000 filas cuesta unos 0,2 s, así que un arrastre de 10 columnas de ratón tarda unos 2 s.
 - **La vista de texto no se comporta como el editor de texto:**
   - `Tab` saca el foco a la barra lateral.
@@ -31,7 +31,7 @@ Es el último change de la fase 3 de la hoja de ruta (`notes/analisis-2026-11-27
   - `Ctrl+Z` deshace los cambios de cabecera.
   - La barra de estado muestra `Rows: <n> | Header | <vista previa de la cabecera>`.
 - **Backspace (B11):** sin estar editando, Backspace hace lo mismo que `Supr`: vacía la celda y `Ctrl+Z` la recupera. Lo eligió el usuario.
-- **Anchos y cabecera sin reconstruir la tabla (B19, §6):** cambiar el ancho (teclado o ratón) y editar la cabecera actualizan solo esa columna. El cursor y el desplazamiento se conservan.
+- **Anchos y cabecera sin reconstruir la tabla (B21, §6):** cambiar el ancho (teclado o ratón) y editar la cabecera actualizan solo esa columna. El cursor y el desplazamiento se conservan.
 - Mover el cursor por la tabla deja de notificar "cambio de datos".
 - **Teclado de la vista de texto (B12):** el mismo que el del editor de texto:
   - Escape, `Shift+RePág/AvPág`, palabras con `Ctrl` y `Alt` (mover, seleccionar, borrar);

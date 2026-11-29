@@ -22,6 +22,7 @@ El editor no puede buscar, reemplazar ni saltar a una línea: es lo que más se 
   - Un valor fuera de rango o mal escrito muestra un error sin cerrar el diálogo.
 - Buscar y reemplazar funcionan en el editor de texto y en la vista de texto del CSV. En la tabla CSV, `Ctrl+F` / `Ctrl+R` avisan de que hay que pasar a la vista de texto (`Ctrl+,`).
 - La barra se cierra al cambiar de pestaña o de vista.
+- **B22 (nuevo): la barra de estado no se veía.** Estaba acoplada abajo, igual que el pie de atajos, y en Textual dos widgets acoplados al mismo borde se solapan. El pie la tapaba, también después de `editor-keyboard-ux`, cuyos tests solo leían su contenido. Lo encontré al colocar la barra de búsqueda. Ahora la barra de búsqueda y la de estado están en el flujo normal, encima del pie, y un test comprueba en pantalla que se ven.
 
 ### Decisiones tomadas sin preguntar
 
@@ -45,7 +46,7 @@ El usuario pidió no preguntar más. Elegí lo recomendable en cada caso:
 
 ### Modified Capabilities
 
-_Ninguna._
+- `status-bar`: se añade "Barra de estado visible".
 
 ## Impact
 

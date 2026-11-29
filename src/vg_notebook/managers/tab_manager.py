@@ -35,7 +35,11 @@ class TabManager:
         Returns:
             Current EditorTabPane or None if no tabs exist
         """
-        tabs = self.app.query_one("#main-tabs", TabbedContent)
+        try:
+            tabs = self.app.query_one("#main-tabs", TabbedContent)
+        except NoMatches:
+            # Not composed yet, or already torn down (focus events can arrive then).
+            return None
         active = tabs.active
         if not active:
             return None

@@ -62,6 +62,9 @@ resolved against the repository, and `config.json` is stored there.
 | `Ctrl+P` | Command palette (includes **settings**) |
 | `Ctrl+PgDown` / `Ctrl+PgUp` | Next / previous tab (wraps around) |
 | `Ctrl+1` … `Ctrl+9` | Go to tab by position |
+| `Ctrl+F` / palette → **find** | Find in the current file (text editor or CSV raw view): a bar opens above the status bar |
+| `Ctrl+R` / palette → **replace** | Find and replace (`Ctrl+H` is not used: terminals send it as Backspace) |
+| `Ctrl+G` / palette → **go to line** | Go to `line` or `line:column`; in the CSV table, go to a data row |
 | `Delete` (in the sidebar; `fn+Delete` / ⌦ on a Mac keyboard) | Move the selected file or folder to the system trash, after confirmation (open files with unsaved changes are named; their tabs are closed). If the trash is unavailable you are asked whether to delete permanently. Symlinks are removed, never their target |
 
 While a dialog is open (save prompt, confirmations, settings), app shortcuts are disabled: press `Esc` first. In the filename prompt, `Tab` completes folder names relative to the explorer root (absolute and `~` paths work too); press it again to cycle.
@@ -99,6 +102,21 @@ While a dialog is open (save prompt, confirmations, settings), app shortcuts are
 | `Ctrl+Shift+Left/Right` | Narrow / widen the column (also drag the column border with the mouse); the cursor and the scroll stay where they are |
 
 The raw text view has the same keyboard as the text editor (word movement and selection, `Shift+PgUp/PgDown`, `Esc`, `Ctrl+D`, system clipboard), without auto-pairs. There, `Tab` inserts a real tab character and never moves the focus (use `Alt+Tab`).
+
+### Find bar
+
+| Keys | Action |
+|---|---|
+| Type | Select the first match from the cursor (case-insensitive) |
+| `Enter` / `F3` | Next match (wraps around) |
+| `Shift+Enter` / `Shift+F3` | Previous match (`Shift+Enter` only in terminals with the kitty keyboard protocol) |
+| `Alt+C` | Toggle case sensitivity (`Aa` is shown) |
+| `Tab` / `Shift+Tab` | Switch between the find and replace fields |
+| `Enter` in the replace field | Replace the current match and go to the next one |
+| `Alt+A` | Replace all (one `Ctrl+Z` undoes it) |
+| `Esc` | Close the bar and go back to the text |
+
+The search is literal text (no regular expressions). `Ctrl+F` no longer deletes the word to the right: use `Ctrl+Delete` / `Alt+Delete`.
 
 ### Status bar
 

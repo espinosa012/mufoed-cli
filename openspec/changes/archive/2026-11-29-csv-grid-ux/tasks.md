@@ -3,7 +3,7 @@
 ## 1. Línea base
 
 - [x] 1.1 Ejecutar la puerta completa y los recorridos existentes, y guardar como referencia la salida de los guiones de sondeo:
-  - `probe_csv.py`: B11, B12, B14, B18, B19 y la vista de texto;
+  - `probe_csv.py`: B11, B12, B14, B18, B21 y la vista de texto;
   - `probe_perf.py`: coste de `_load_data` y de la cabecera con 10 000 filas.
 - [x] 1.2 Repetir con la versión instalada de Textual la prueba de `_reflow` (D2): mutar `Column.width` / `label` más `update_cell` cambia el ancho y la etiqueta renderizados
 - [x] 1.3 Añadir tests que fallan hoy, con teclas reales:
@@ -51,11 +51,11 @@
   - estado de cabecera;
   - `_reflow` y anchos sin `_load_data`;
   - `HeaderHighlighted`.
-- [x] 7.3 `notes/analisis-2026-11-27.md`: marcar B11, B12, B14, B18 y los puntos de §6 de la tabla como resueltos, y añadir B19
+- [x] 7.3 `notes/analisis-2026-11-27.md`: marcar B11, B12, B14, B18 y los puntos de §6 de la tabla como resueltos, y añadir B21
 
 ## 8. Verificación
 
 - [x] 8.1 Puerta completa en verde (ruff, formato, pyright con 0 errores, pytest), comprobando los códigos de salida, y `openspec validate csv-grid-ux --strict`
-- [x] 8.2 Repetir los guiones de sondeo y comparar: B11, B12, B14, B18, B19 y vista de texto corregidos; widen y cabecera sin `_load_data`
+- [x] 8.2 Repetir los guiones de sondeo y comparar: B11, B12, B14, B18, B21 y vista de texto corregidos; widen y cabecera sin `_load_data`
 - [x] 8.3 Recorridos guionizados existentes sin regresiones
 - [x] 8.4 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
