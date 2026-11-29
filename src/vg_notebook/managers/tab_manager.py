@@ -10,6 +10,7 @@ from textual.widgets import TabbedContent
 
 from vg_notebook.documents import EditableDocument
 from vg_notebook.editor import EditorTextArea
+from vg_notebook.editors.csv_editor import CsvEditor
 from vg_notebook.ui.widgets import EditorTabPane
 
 if TYPE_CHECKING:
@@ -233,6 +234,25 @@ class TabManager:
             content.focus()
 
         return pane_id, _add_and_focus
+
+    def open_paths(self) -> list[Path]:
+        """Paths of the files open in tabs."""
+        return list(self._open_files)
+
+    async def replace_editor(
+        self, old: EditorTextArea | CsvEditor, new: EditorTextArea | CsvEditor
+    ) -> EditorTabPane | None:
+        """Show ``new`` instead of ``old`` in ``old``'s tab (same tab, same tracked path)."""
+        pane = next((p for p in self.panes() if p.editor is old), None)
+        if pane is None:
+            return None
+        if pane.preview is not None:
+            await pane.preview.remove()
+            pane.preview = None
+        pane.editor = new
+        await old.remove()
+        await pane.mount(new)
+        return pane
 
     def panes(self) -> list[EditorTabPane]:
         """The tab panes, in tab order."""

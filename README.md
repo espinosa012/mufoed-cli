@@ -137,6 +137,10 @@ The bar above the shortcut footer follows the active tab:
 - CSV raw text view: `Ln 1, Col 1 | CSV`.
 - No open tabs: empty.
 
+### Files changed on disk
+
+Every 2 seconds vg-notebook checks whether open files were changed by another program. A tab without unsaved changes is reloaded (the cursor stays where it was); a tab with unsaved changes asks whether to reload and lose them. If a file is deleted on disk you are told once and the tab stays open: saving recreates it.
+
 ## File types
 
 | File | Behavior |

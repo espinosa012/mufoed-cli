@@ -57,6 +57,9 @@ from vg_notebook.ui.modals.goto_line_modal import GotoResult
 from vg_notebook.ui.status import preview_status, status_for
 from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane, FindBar, MarkdownPreview
 
+DISK_CHECK_SECONDS = 2.0
+"""How often open files are checked for changes made outside the app."""
+
 CSV_EXTENSIONS = frozenset({".csv", ".tsv"})
 """File extensions opened with the CSV editor."""
 
@@ -201,6 +204,8 @@ class VgNotebookApp(App):
         self._sidebar_visible = True
         self._root_dir = Path.cwd()
         self._startup_file: Path | None = None
+        # Disk signature of each open file when the app last read or wrote it.
+        self._disk_signatures: dict[Path, tuple[int, int] | None] = {}
 
         # Handle start path
         if start_path is not None:
@@ -227,6 +232,7 @@ class VgNotebookApp(App):
             self.call_later(self._open_startup_file)
         elif self.config_manager.session_for(self._root_dir) is not None:
             self.run_worker(self._restore_session(), group="session")
+        self.set_interval(DISK_CHECK_SECONDS, self.check_disk_changes)
         self._refresh_status()
 
     # ==================== Command Palette ====================
@@ -326,6 +332,7 @@ class VgNotebookApp(App):
         if editor is None:
             return
         self.tab_manager.add_tab(editor, file_path.name, file_path)
+        self._remember_disk(file_path)
         self.config_manager.add_recent_file(file_path)
         self._refresh_status()
 
@@ -435,6 +442,7 @@ class VgNotebookApp(App):
             previous_path = content.file_path
 
             FileManager.save_document(content, file_path)
+            self._remember_disk(file_path)
 
             if previous_path != file_path:
                 self.tab_manager.register_saved_path(content, file_path)
@@ -561,6 +569,10 @@ class VgNotebookApp(App):
                 self.notify(f"Cannot move {source.name}: {error}", severity="error")
                 return
             self.tab_manager.move_open_paths(source, target)
+            for path in list(self._disk_signatures):
+                if path == source or source in path.parents:
+                    del self._disk_signatures[path]
+                    self._remember_disk(target / path.relative_to(source))
             self._refresh_sidebar()
             self.notify(f"Moved to {self._explorer_relative(target)}")
 
@@ -769,6 +781,69 @@ class VgNotebookApp(App):
         self._save_session(session)
         self.exit()
 
+    # ==================== Changes on disk ====================
+
+    def _remember_disk(self, path: Path) -> None:
+        self._disk_signatures[path.resolve()] = FileManager.disk_signature(path)
+
+    def check_disk_changes(self) -> None:
+        """Reload, or ask about, open files changed on disk by something else."""
+        if isinstance(self.screen, ModalScreen):
+            return
+        open_paths = set(self.tab_manager.open_paths())
+        for path in list(self._disk_signatures):
+            if path not in open_paths:
+                del self._disk_signatures[path]
+        for path in sorted(open_paths):
+            if path not in self._disk_signatures:
+                continue
+            known = self._disk_signatures[path]
+            current = FileManager.disk_signature(path)
+            if current == known:
+                continue
+            self._disk_signatures[path] = current
+            if current is None:
+                self.notify(f"{path.name} was deleted on disk", severity="warning")
+                continue
+            editor = self.tab_manager.editor_for_path(path)
+            if editor is None:
+                continue
+            if not editor.dirty:
+                self.run_worker(self._reload_tab(path, notify=True))
+                continue
+
+            def answer(reload: bool | None, path: Path = path) -> None:
+                if reload:
+                    self.run_worker(self._reload_tab(path, notify=False))
+
+            self.push_screen(
+                ConfirmModal(f"{path.name} changed on disk. Reload and lose your changes?"),
+                answer,
+            )
+            return  # One question at a time; the next check sees the others.
+
+    async def _reload_tab(self, path: Path, *, notify: bool) -> None:
+        """Replace the editor of ``path``'s tab with a fresh one read from disk."""
+        old = self.tab_manager.editor_for_path(path)
+        if not isinstance(old, EditorTextArea | CsvEditor):
+            return
+        cursor = old.cursor_location if isinstance(old, EditorTextArea) else None
+        was_active = self.tab_manager.get_current_content() is old
+        new = self._build_editor(path)
+        if new is None:
+            return
+        await self.tab_manager.replace_editor(old, new)
+        self.tab_manager.update_tab_label(new)
+        self._disk_signatures[path] = FileManager.disk_signature(path)
+        if isinstance(new, EditorTextArea) and cursor is not None:
+            row = min(cursor[0], new.document.line_count - 1)
+            new.cursor_location = (row, min(cursor[1], len(new.document.get_line(row))))
+        if was_active:
+            new.focus()
+        self._refresh_status()
+        if notify:
+            self.notify(f"Reloaded {path.name} (changed on disk)")
+
     # ==================== Session ====================
 
     def _session_snapshot(self) -> tuple[list[SessionFile], int]:
@@ -805,6 +880,7 @@ class VgNotebookApp(App):
             if editor is None:
                 continue
             await self.tab_manager.add_tab_async(editor, path.name, path)
+            self._remember_disk(path)
             opened.append(path)
             if index == session["active"]:
                 active_path = path

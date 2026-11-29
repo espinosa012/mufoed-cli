@@ -28,6 +28,15 @@ class FileManager:
     """Manages file reading, writing, and format conversion."""
 
     @staticmethod
+    def disk_signature(path: Path) -> tuple[int, int] | None:
+        """``(mtime_ns, size)`` of ``path``, or None if it does not exist or cannot be read."""
+        try:
+            stat = path.stat()
+        except OSError:
+            return None
+        return stat.st_mtime_ns, stat.st_size
+
+    @staticmethod
     def create_file(path: Path) -> None:
         """Create an empty file, with any missing parent folders.
 
