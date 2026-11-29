@@ -34,7 +34,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Every widget must work in a bare `App` (see `tests/test_documents.py`).
 
 ## Testing
-- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps), `test_modal_screens.py`, `test_scoped_themes.py` (theme scopes, layers, invalid values, `dracula`), `test_editor_keyboard_ux.py` (Escape, Shift+PgUp/PgDn, status bar, language labels), `test_csv_grid_ux.py` (header editing, visible edit, Backspace, widths in place, raw view keyboard), `test_find_replace.py` (search engine, `FindBar` in a bare app, go-to-line, app flows, bottom layout), `test_quick_open.py` (file listing, Ctrl+O palette), `test_sidebar_filter.py` (type-to-filter, restore), `test_markdown_preview.py` (Ctrl+, preview).
+- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps), `test_modal_screens.py`, `test_scoped_themes.py` (theme scopes, layers, invalid values, `dracula`), `test_editor_keyboard_ux.py` (Escape, Shift+PgUp/PgDn, status bar, language labels), `test_csv_grid_ux.py` (header editing, visible edit, Backspace, widths in place, raw view keyboard), `test_find_replace.py` (search engine, `FindBar` in a bare app, go-to-line, app flows, bottom layout), `test_quick_open.py` (file listing, Ctrl+O palette), `test_sidebar_filter.py` (type-to-filter, restore), `test_markdown_preview.py` (Ctrl+, preview), `test_session.py` (session per root, recent files).
 - `tests/conftest.py` has an autouse fixture that chdirs into `tmp_path`: tests must never read or write files in the repository (notably `config.json`).
 - Apps created with `app = VgNotebookApp()` + `async with app.run_test() as pilot:`. Use `await pilot.pause()` to let async events settle. `asyncio_mode = "auto"` is configured.
 - `test_editor.py` uses `_EditorHarnessApp(App)` helper for isolated editor tests.
@@ -53,6 +53,11 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - `Shift+PgUp/PgDn` select by pages: `action_cursor_page_up/down(select=False)` copy Textual's logic with `move_cursor(..., select=select)`.
 - The shared text keyboard (bindings, `pyperclip` clipboard, duplicate, pages, Escape, close tab) lives in `editing/text_keys.py` `KeyboardTextArea`; `EditorTextArea` (adds language, assistants, pairs, document) and `CsvRawEditor` (`tab_behavior="indent"`, `indent_type="tabs"`: Tab inserts `\t`) both inherit it. `text_keys.py` must not import app widgets (a test checks it).
 - `Tab` in EditorTextArea: 4-space indent (not widget focus change). In CsvGrid: `Tab`/`Shift+Tab` commit and move right/left (no wrap-around).
+
+## Session and recent files
+- `config.json` `sessions[<root>] = {"files": [{"path", "cursor": [row, col] | null}], "active"}` and `recent_files` (max 20), validated on load (`ConfigManager.session_for` / `set_session` / `recent_files` / `add_recent_file`).
+- `action_quit` takes `_session_snapshot()` *before* `_quit_flow` closes tabs and writes it right before `exit()` (never on cancel). `on_mount` without a startup file runs `_restore_session()`, which opens tabs one by one with `TabManager.add_tab_async` (deterministic order; cursor set after mount) using `_build_editor` (shared with `_open_file_in_tab`).
+- Recents are recorded in `_open_file_in_tab` and on save-as; palette "open recent" → `recent_files_provider(paths, root)`.
 
 ## Markdown preview
 - `VgNotebookApp.action_toggle_view` (Ctrl+,; `toggle_csv_view` kept as an alias): `CsvEditor` → its own toggle; markdown `EditorTextArea` → mounts `ui/widgets/markdown_preview.py` `MarkdownPreview(text)` in the pane and hides the editor (`display = False`), or removes it. The editor stays the pane's document, so save/close/dirty are unchanged.
@@ -121,6 +126,6 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Backward compat via `vg_notebook/theme/theme_manager.py` shim; new code imports from `vg_notebook.theme`.
 
 ## Config
-- `ConfigManager` persists to `config.json` in the current working directory (untracked). CSV delimiter via `csv_delimiter` property; getter returns stored delimiter, setter writes to disk.
+- `ConfigManager` persists to `config.json` in the current working directory (untracked): CSV delimiter and column widths, sidebar width, `sessions`, `recent_files`. CSV delimiter via `csv_delimiter` property; getter returns stored delimiter, setter writes to disk.
 - `FileManager` static methods: `list_project_files`, `read_text_file`, `write_text_file`, `read_csv`, `save_document`, `trash`, `delete_permanently`, `extract_pdf_text`.
 - Public API on `CsvGrid`: `get_row_values(row_index)` returns list of strings for a row.

@@ -4,8 +4,46 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TypedDict
 
 from vg_notebook.managers.atomic_write import atomic_write_text
+
+RECENT_FILES_LIMIT = 20
+
+
+class SessionFile(TypedDict):
+    """One tab of a saved session; ``cursor`` is ``[row, column]`` for text files."""
+
+    path: str
+    cursor: list[int] | None
+
+
+class Session(TypedDict):
+    """The tabs open in a root folder when the app quit."""
+
+    files: list[SessionFile]
+    active: int
+
+
+def _valid_session(raw: object) -> Session | None:
+    """``raw`` as a session, dropping malformed tabs; None if it is not one."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("files"), list):
+        return None
+    files: list[SessionFile] = []
+    for entry in raw["files"]:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            continue
+        cursor = entry.get("cursor")
+        valid: list[int] | None = None
+        if isinstance(cursor, list) and len(cursor) == 2:
+            numbers = [n for n in cursor if isinstance(n, int) and not isinstance(n, bool)]
+            if len(numbers) == 2 and min(numbers) >= 0:
+                valid = numbers
+        files.append({"path": entry["path"], "cursor": valid})
+    active = raw.get("active")
+    if not isinstance(active, int) or isinstance(active, bool) or not 0 <= active < len(files):
+        active = 0
+    return {"files": files, "active": active}
 
 
 class ConfigManager:
@@ -56,9 +94,37 @@ class ConfigManager:
         self._config["sidebar_width"] = max(12, min(value, 60))
         self._save_config()
 
+    def session_for(self, root: Path) -> Session | None:
+        """The session saved for ``root``, if any."""
+        return self._config["sessions"].get(str(root))
+
+    def set_session(self, root: Path, files: list[SessionFile], active: int) -> None:
+        """Remember the tabs of ``root`` (``active`` is an index into ``files``)."""
+        session = _valid_session({"files": files, "active": active})
+        if session is not None:
+            self._config["sessions"][str(root)] = session
+            self._save_config()
+
+    @property
+    def recent_files(self) -> list[str]:
+        """Recently opened files, most recent first."""
+        return list(self._config["recent_files"])
+
+    def add_recent_file(self, path: Path) -> None:
+        """Move ``path`` to the front of the recent files (at most ``RECENT_FILES_LIMIT``)."""
+        entry = str(path)
+        recent = [p for p in self._config["recent_files"] if p != entry]
+        self._config["recent_files"] = [entry, *recent][:RECENT_FILES_LIMIT]
+        self._save_config()
+
     def _load_config(self) -> dict:
         """Load configuration from disk."""
-        default = {"csv": {"delimiter": ",", "column_widths": {}}, "sidebar_width": 24}
+        default = {
+            "csv": {"delimiter": ",", "column_widths": {}},
+            "sidebar_width": 24,
+            "sessions": {},
+            "recent_files": [],
+        }
         if not self._config_path.exists():
             return default
         try:
@@ -80,6 +146,16 @@ class ConfigManager:
                     for k, v in stored_widths.items()
                     if isinstance(v, list) and all(isinstance(w, int) for w in v)
                 }
+        sessions = raw.get("sessions")
+        if isinstance(sessions, dict):
+            result["sessions"] = {
+                root: session
+                for root, value in sessions.items()
+                if isinstance(root, str) and (session := _valid_session(value)) is not None
+            }
+        recent = raw.get("recent_files")
+        if isinstance(recent, list):
+            result["recent_files"] = [p for p in recent if isinstance(p, str)][:RECENT_FILES_LIMIT]
         stored_sidebar = raw.get("sidebar_width")
         if isinstance(stored_sidebar, int):
             result["sidebar_width"] = max(12, min(stored_sidebar, 60))

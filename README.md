@@ -63,6 +63,7 @@ resolved against the repository, and `config.json` is stored there.
 | `Ctrl+PgDown` / `Ctrl+PgUp` | Next / previous tab (wraps around) |
 | `Ctrl+1` … `Ctrl+9` | Go to tab by position |
 | `Ctrl+O` / palette → **open file** | Quick open: fuzzy-find a file under the explorer root by its path (hidden folders, `__pycache__` and `node_modules` are skipped; hidden files such as `.env` are listed) |
+| palette → **open recent** | Reopen one of the last 20 files you used |
 | `Ctrl+F` / palette → **find** | Find in the current file (text editor or CSV raw view): a bar opens above the status bar |
 | `Ctrl+R` / palette → **replace** | Find and replace (`Ctrl+H` is not used: terminals send it as Backspace) |
 | `Ctrl+G` / palette → **go to line** | Go to `line` or `line:column`; in the CSV table, go to a data row |
@@ -155,6 +156,8 @@ by git.
   for a tab. Files that are already open keep their own delimiter.
 - `sidebar_width`: sidebar width (12–60), saved when you resize it with the mouse
 - `csv.column_widths`: column widths per CSV file
+- `sessions`: per root folder, the files open when you quit with `Ctrl+Q` (order, active tab, text cursor). Starting without a file argument reopens them (files that no longer exist are skipped); starting with a file opens only that file. Untitled tabs are not saved.
+- `recent_files`: the last 20 files opened or saved under a new name; command palette → **open recent**
 
 ## Theme
 

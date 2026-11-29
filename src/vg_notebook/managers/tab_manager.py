@@ -170,7 +170,7 @@ class TabManager:
         return False
 
     def add_tab(self, content, label: str, file_path: Path | None = None) -> str:
-        """Add a new tab with the given content.
+        """Add a new tab with the given content (mounted, shown and focused in a worker).
 
         Args:
             content: Editor or viewer widget
@@ -180,6 +180,17 @@ class TabManager:
         Returns:
             The pane ID of the new tab
         """
+        pane_id, mount = self._prepare_tab(content, label, file_path)
+        self.app.run_worker(mount())
+        return pane_id
+
+    async def add_tab_async(self, content, label: str, file_path: Path | None = None) -> str:
+        """Like :meth:`add_tab`, but returns once the tab is mounted, shown and focused."""
+        pane_id, mount = self._prepare_tab(content, label, file_path)
+        await mount()
+        return pane_id
+
+    def _prepare_tab(self, content, label: str, file_path: Path | None):
         tabs = self.app.query_one("#main-tabs", TabbedContent)
         pane_id = f"tab-{self._tab_counter}"
         self._tab_counter += 1
@@ -190,14 +201,21 @@ class TabManager:
         if file_path is not None:
             self._open_files[file_path] = pane_id
 
-        async def _add_and_focus():
+        async def _add_and_focus() -> None:
             await tabs.add_pane(pane)
             await pane.mount(content)
             tabs.show_tab(pane_id)
             content.focus()
 
-        self.app.run_worker(_add_and_focus())
-        return pane_id
+        return pane_id, _add_and_focus
+
+    def panes(self) -> list[EditorTabPane]:
+        """The tab panes, in tab order."""
+        try:
+            tabs = self.app.query_one("#main-tabs", TabbedContent)
+        except NoMatches:
+            return []
+        return list(tabs.query(EditorTabPane))
 
     def remove_current_tab(self) -> None:
         """Remove the currently active tab."""

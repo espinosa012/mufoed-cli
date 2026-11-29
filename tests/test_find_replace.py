@@ -315,6 +315,7 @@ class TestAppFlows:
             "replace",
             "go to line",
             "open file",
+            "open recent",
         ]
         assert EditorCommandProvider in VgNotebookApp.COMMANDS
 

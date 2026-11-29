@@ -53,6 +53,7 @@ class EditorCommandProvider(command.Provider):
         ("replace", "replace", "Find and replace in the current file"),
         ("go to line", "go_to_line", "Go to a line (or a CSV row)"),
         ("open file", "quick_open", "Open a file of the project by its path"),
+        ("open recent", "open_recent", "Open a recently used file"),
     )
 
     async def search(self, query: str) -> command.Hits:
@@ -109,3 +110,47 @@ class FileOpenProvider(command.Provider):
 def file_open_provider(root: Path) -> type[FileOpenProvider]:
     """A quick open provider bound to ``root`` (Textual instantiates providers by class)."""
     return type("BoundFileOpenProvider", (FileOpenProvider,), {"root": Path(root)})
+
+
+def display_path(path: Path, root: Path) -> str:
+    """``path`` relative to ``root`` when inside it, else with ``~`` for the home folder."""
+    if path.is_relative_to(root):
+        return path.relative_to(root).as_posix()
+    home = Path.home()
+    if path.is_relative_to(home):
+        return "~/" + path.relative_to(home).as_posix()
+    return path.as_posix()
+
+
+class RecentFilesProvider(command.Provider):
+    """Recently used files, most recent first (see ``recent_files_provider``)."""
+
+    paths: tuple[Path, ...] = ()
+    root: Path = Path(".")
+
+    def _open(self, path: Path) -> None:
+        self.app.post_message(OpenFileRequested(path))
+
+    async def discover(self) -> command.Hits:
+        for path in self.paths:
+            yield command.DiscoveryHit(
+                display_path(path, self.root), lambda path=path: self._open(path)
+            )
+
+    async def search(self, query: str) -> command.Hits:
+        matcher = self.matcher(query)
+        for path in self.paths:
+            shown = display_path(path, self.root)
+            if (score := matcher.match(shown)) > 0:
+                yield command.Hit(
+                    score, matcher.highlight(shown), lambda path=path: self._open(path)
+                )
+
+
+def recent_files_provider(paths: list[Path], root: Path) -> type[RecentFilesProvider]:
+    """A provider listing ``paths`` (already filtered and ordered)."""
+    return type(
+        "BoundRecentFilesProvider",
+        (RecentFilesProvider,),
+        {"paths": tuple(paths), "root": Path(root)},
+    )

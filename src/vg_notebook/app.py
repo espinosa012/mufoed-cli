@@ -32,7 +32,7 @@ from vg_notebook.documents import (
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid
-from vg_notebook.managers.config_manager import ConfigManager
+from vg_notebook.managers.config_manager import ConfigManager, SessionFile
 from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
 from vg_notebook.ui.commands import (
@@ -41,6 +41,7 @@ from vg_notebook.ui.commands import (
     SaveAsCommandProvider,
     SettingsCommandProvider,
     file_open_provider,
+    recent_files_provider,
 )
 from vg_notebook.ui.modals import (
     ConfirmModal,
@@ -223,6 +224,8 @@ class VgNotebookApp(App):
     def on_mount(self) -> None:
         if self._startup_file is not None:
             self.call_later(self._open_startup_file)
+        elif self.config_manager.session_for(self._root_dir) is not None:
+            self.run_worker(self._restore_session(), group="session")
         self._refresh_status()
 
     # ==================== Command Palette ====================
@@ -260,6 +263,19 @@ class VgNotebookApp(App):
         self.push_screen(
             command.CommandPalette(
                 providers=[file_open_provider(self._root_dir)], placeholder="Open file…"
+            )
+        )
+
+    def action_open_recent(self) -> None:
+        """Pick one of the recently used files that still exist (palette "open recent")."""
+        paths = [Path(p) for p in self.config_manager.recent_files if Path(p).is_file()]
+        if not paths:
+            self.notify("No recent files")
+            return
+        self.push_screen(
+            command.CommandPalette(
+                providers=[recent_files_provider(paths, self._root_dir)],
+                placeholder="Open recent…",
             )
         )
 
@@ -305,6 +321,15 @@ class VgNotebookApp(App):
                 self._refresh_status()
             return
 
+        editor = self._build_editor(file_path)
+        if editor is None:
+            return
+        self.tab_manager.add_tab(editor, file_path.name, file_path)
+        self.config_manager.add_recent_file(file_path)
+        self._refresh_status()
+
+    def _build_editor(self, file_path: Path) -> EditorTextArea | CsvEditor | None:
+        """Read ``file_path`` into an editor (None, after telling the user, if it fails)."""
         # Read file content
         ext = file_path.suffix.lower()
         lang = None
@@ -326,14 +351,12 @@ class VgNotebookApp(App):
                 editor = self._create_text_editor(file_path, text, lang, read_only)
         except (OSError, UnicodeDecodeError):
             self.notify(f"Cannot read {file_path}", severity="error")
-            return
+            return None
         except RuntimeError as error:
             self.push_screen(InfoModal(str(error)))
-            return
+            return None
 
-        # Add to tabs
-        self.tab_manager.add_tab(editor, file_path.name, file_path)
-        self._refresh_status()
+        return editor
 
     def _start_flow(self, flow) -> None:
         """Run a multi-step dialog flow (only one at a time)."""
@@ -414,6 +437,7 @@ class VgNotebookApp(App):
 
             if previous_path != file_path:
                 self.tab_manager.register_saved_path(content, file_path)
+                self.config_manager.add_recent_file(file_path)
 
             # Refresh sidebar if we saved a file under the root directory
             if was_new_file and file_path.is_relative_to(self._root_dir):
@@ -588,10 +612,13 @@ class VgNotebookApp(App):
 
     def action_quit(self) -> None:
         """Quit the application, asking about every file with unsaved changes."""
+        # Taken before the quit flow closes the tabs it asks about.
+        session = self._session_snapshot()
         dirty_editors = self.tab_manager.get_all_dirty_editors()
         if dirty_editors:
-            self._start_flow(self._quit_flow(dirty_editors))
+            self._start_flow(self._quit_flow(dirty_editors, session))
         else:
+            self._save_session(session)
             self.exit()
 
     async def _resolve_unsaved(self, editor: EditableDocument) -> bool:
@@ -611,7 +638,9 @@ class VgNotebookApp(App):
         if await self._resolve_unsaved(editor):
             self.tab_manager.remove_tab_for_editor(editor)
 
-    async def _quit_flow(self, dirty_editors: list[EditableDocument]) -> None:
+    async def _quit_flow(
+        self, dirty_editors: list[EditableDocument], session: tuple[list[SessionFile], int]
+    ) -> None:
         for editor in dirty_editors:
             if not editor.dirty:
                 continue
@@ -619,7 +648,58 @@ class VgNotebookApp(App):
                 return
             # The asked-about editor, which is not necessarily the active tab (B3).
             self.tab_manager.remove_tab_for_editor(editor)
+        self._save_session(session)
         self.exit()
+
+    # ==================== Session ====================
+
+    def _session_snapshot(self) -> tuple[list[SessionFile], int]:
+        """The named tabs in order (with text cursors) and the index of the active one."""
+        files: list[SessionFile] = []
+        active = 0
+        current = self.tab_manager.get_current_tab_pane()
+        for pane in self.tab_manager.panes():
+            editor = pane.editor
+            if editor is None or editor.file_path is None:
+                continue
+            if pane is current:
+                active = len(files)
+            cursor = list(editor.cursor_location) if isinstance(editor, EditorTextArea) else None
+            files.append({"path": str(Path(editor.file_path).resolve()), "cursor": cursor})
+        return files, active
+
+    def _save_session(self, session: tuple[list[SessionFile], int]) -> None:
+        files, active = session
+        self.config_manager.set_session(self._root_dir, files, active)
+
+    async def _restore_session(self) -> None:
+        """Reopen the tabs saved for the root folder, in order, with their cursors."""
+        session = self.config_manager.session_for(self._root_dir)
+        if session is None:
+            return
+        opened: list[Path] = []
+        active_path: Path | None = None
+        for index, entry in enumerate(session["files"]):
+            path = Path(entry["path"])
+            if not path.is_file() or self.tab_manager.is_file_open(path):
+                continue
+            editor = self._build_editor(path)
+            if editor is None:
+                continue
+            await self.tab_manager.add_tab_async(editor, path.name, path)
+            opened.append(path)
+            if index == session["active"]:
+                active_path = path
+            cursor = entry["cursor"]
+            if isinstance(editor, EditorTextArea) and cursor is not None:
+                row = min(cursor[0], editor.document.line_count - 1)
+                column = min(cursor[1], len(editor.document.get_line(row)))
+                editor.cursor_location = (row, column)
+                editor.scroll_cursor_visible()
+        target = active_path or (opened[-1] if opened else None)
+        if target is not None:
+            self.tab_manager.focus_open_file(target)
+        self._refresh_status()
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         """App shortcuts do nothing while a dialog is open (they are hidden too)."""
