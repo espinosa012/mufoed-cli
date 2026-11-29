@@ -56,3 +56,10 @@ La barra de estado SHALL ocupar su propia fila, justo encima del pie de atajos, 
 #### Scenario: Con barra de búsqueda
 - **WHEN** el usuario pulsa `Ctrl+F`
 - **THEN** la barra de búsqueda aparece encima de la barra de estado, y las dos y el pie de atajos son visibles a la vez
+
+### Requirement: Estado de la vista previa
+Con la vista previa de un Markdown visible, la barra de estado SHALL mostrar `Preview | Markdown`.
+
+#### Scenario: Pasar a la vista previa
+- **WHEN** el usuario pulsa `Ctrl+,` en `notas.md`
+- **THEN** la barra de estado muestra `Preview | Markdown`, y al volver al texto muestra otra vez la línea y la columna
