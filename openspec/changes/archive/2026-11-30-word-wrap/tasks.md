@@ -25,4 +25,4 @@
 
 - [x] 4.1 Puerta completa en verde, comprobando los códigos de salida, y `openspec validate word-wrap --strict`
 - [x] 4.2 Recorridos guionizados sin regresiones
-- [ ] 4.3 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
+- [x] 4.3 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
