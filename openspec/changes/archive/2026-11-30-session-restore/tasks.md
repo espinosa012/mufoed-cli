@@ -38,4 +38,4 @@
 
 - [x] 7.1 Puerta completa en verde, comprobando los códigos de salida, y `openspec validate session-restore --strict`
 - [x] 7.2 Recorridos guionizados sin regresiones
-- [ ] 7.3 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
+- [x] 7.3 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
