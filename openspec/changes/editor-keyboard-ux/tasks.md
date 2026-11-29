@@ -41,4 +41,4 @@
 - [x] 6.1 Puerta completa en verde (comprobando los códigos de salida) y `openspec validate editor-keyboard-ux --strict`
 - [x] 6.2 Repetir el guion de sondeo y comparar: Escape, Shift+RePág/AvPág y barra de estado corregidos
 - [x] 6.3 Recorridos guionizados existentes sin regresiones
-- [ ] 6.4 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
+- [x] 6.4 Clon limpio: `uv sync --locked`, puerta completa y pre-commit
