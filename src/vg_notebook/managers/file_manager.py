@@ -27,18 +27,22 @@ class FileManager:
     """Manages file reading, writing, and format conversion."""
 
     @staticmethod
-    def list_project_files(root: Path, *, limit: int = PROJECT_FILES_LIMIT) -> list[Path]:
+    def list_project_files(
+        root: Path, *, limit: int = PROJECT_FILES_LIMIT, include_dirs: bool = False
+    ) -> list[Path]:
         """Files under ``root`` for quick open, sorted by relative path (case-insensitive).
 
         Hidden folders, ``__pycache__`` and ``node_modules`` are skipped (hidden files are
-        kept, e.g. ``.env``); folder symlinks are not followed; at most ``limit`` files.
+        kept, e.g. ``.env``); folder symlinks are not followed; at most ``limit`` entries.
+        With ``include_dirs`` the (non-pruned) folders are listed too, except ``root``.
         """
         found: list[Path] = []
         for directory, folders, files in os.walk(root, followlinks=False):
             folders[:] = sorted(
                 name for name in folders if not name.startswith(".") and name not in SKIPPED_DIRS
             )
-            for name in files:
+            names = [*folders, *files] if include_dirs else files
+            for name in names:
                 found.append(Path(directory) / name)
                 if len(found) >= limit:
                     break

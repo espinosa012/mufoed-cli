@@ -66,6 +66,7 @@ resolved against the repository, and `config.json` is stored there.
 | `Ctrl+F` / palette → **find** | Find in the current file (text editor or CSV raw view): a bar opens above the status bar |
 | `Ctrl+R` / palette → **replace** | Find and replace (`Ctrl+H` is not used: terminals send it as Backspace) |
 | `Ctrl+G` / palette → **go to line** | Go to `line` or `line:column`; in the CSV table, go to a data row |
+| Type (in the sidebar) | Filter the explorer: only entries whose name contains the text (and their folders) are shown, matches in yellow; the text is shown on the sidebar's top border. `Backspace` edits it, `Esc` restores the tree as it was. Space toggles folders unless a filter is active |
 | `Delete` (in the sidebar; `fn+Delete` / ⌦ on a Mac keyboard) | Move the selected file or folder to the system trash, after confirmation (open files with unsaved changes are named; their tabs are closed). If the trash is unavailable you are asked whether to delete permanently. Symlinks are removed, never their target |
 
 While a dialog is open (save prompt, confirmations, settings), app shortcuts are disabled: press `Esc` first. In the filename prompt, `Tab` completes folder names relative to the explorer root (absolute and `~` paths work too); press it again to cycle.

@@ -53,7 +53,7 @@ Expone `filter_text` (solo lectura) y `is_filtering`.
 
 La clase `-filtering` muestra un borde superior (`border-top: solid $accent`) donde va el título.
 
-Los hermanos se ordenan como en `DirectoryTree`: primero las carpetas y luego por nombre en minúsculas. Basta con recorrer las coincidencias ya ordenadas e insertar en ese orden, ya que `list_project_files` ordena por ruta relativa.
+Los hermanos se ordenan como en `DirectoryTree`: primero las carpetas y luego por nombre en minúsculas. Por eso primero se construye la estructura (un árbol de rutas en memoria) y después se insertan los nodos de cada nivel en ese orden.
 
 ### D4. Restaurar
 `_clear_filter()` hace lo siguiente:
