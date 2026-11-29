@@ -18,11 +18,15 @@ Con un editor de texto activo, la barra de estado SHALL mostrar `Ln <línea>, Co
 - **THEN** la barra de estado muestra `Ln 1, Col 5 | Plain text | 4 selected`
 
 ### Requirement: Estado de la tabla CSV
-Con un CSV en vista de tabla, la barra de estado SHALL mostrar `Rows: <filas> | Row: <fila>` (fila del cursor contada desde 1) seguido de una vista previa de la fila, como hasta ahora.
+Con un CSV en vista de tabla, la barra de estado SHALL mostrar `Rows: <filas> | Row: <fila>` (fila del cursor contada desde 1) seguido de una vista previa de la fila, como hasta ahora. Con la cabecera seleccionada SHALL mostrar `Rows: <filas> | Header` seguido de una vista previa de la cabecera.
 
 #### Scenario: Mover el cursor por la tabla
 - **WHEN** el cursor de la tabla de un CSV de 50 filas baja de la fila 1 a la 4
 - **THEN** la barra de estado muestra `Rows: 50 | Row: 4` y la vista previa de la fila 4
+
+#### Scenario: Cabecera seleccionada
+- **WHEN** el usuario pulsa `Home` en la tabla de un CSV de 2 filas con cabecera `h1,h2`
+- **THEN** la barra de estado muestra `Rows: 2 | Header | h1 | h2`
 
 ### Requirement: Estado de la vista de texto CSV
 Con un CSV en vista de texto, la barra de estado SHALL mostrar lo mismo que para un fichero de texto, con `CSV` como lenguaje.
