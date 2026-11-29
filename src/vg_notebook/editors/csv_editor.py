@@ -18,12 +18,19 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Container
 from textual.coordinate import Coordinate
+from textual.message import Message
 from textual.widgets import DataTable, TextArea
 
-from vg_notebook.documents import CloseRequested, ColumnWidthsChanged, DocumentStateChanged
+from vg_notebook.documents import ColumnWidthsChanged, DocumentStateChanged
 from vg_notebook.editing.keys import KeyEnum
+from vg_notebook.editing.text_keys import KeyboardTextArea
 from vg_notebook.editors.csv_document import CsvDocument
 from vg_notebook.theme import load_csv_theme
+
+CARET = "▏"
+"""Shown after the text of the cell (or header) being edited."""
+EDITING_STYLE = "underline bold"
+HEADER_SELECTED_STYLE = "reverse bold"
 
 
 class UndoEntry(NamedTuple):
@@ -89,6 +96,7 @@ class CsvGrid(DataTable):
         self._resizing_col: int | None = None
         self._resize_start_x: int = 0
         self._resize_start_width: int = 0
+        self._header_column: int | None = None
         self._load_data()
 
     @property
@@ -118,26 +126,18 @@ class CsvGrid(DataTable):
         self._document.set_cell(row + 1, col, value)
 
     def _load_data(self) -> None:
-        """(Re)build the table from the document."""
+        """(Re)build the table from the document (only needed when rows are inserted)."""
         self.clear(columns=True)
         width = self._document.width
         if width == 0:
             return
 
-        header = self._document.header
-        header = header + [""] * (width - len(header))
-        for col_idx, label in enumerate(header):
-            column_width = (
-                self._column_widths[col_idx]
-                if col_idx < len(self._column_widths)
-                else self.DEFAULT_COLUMN_WIDTH
-            )
-            self.add_column(label, width=column_width)
-
         if len(self._column_widths) < width:
             self._column_widths.extend(
                 [self.DEFAULT_COLUMN_WIDTH] * (width - len(self._column_widths))
             )
+        for col_idx in range(width):
+            self.add_column(self._label_text(col_idx), width=self._column_widths[col_idx])
 
         for row_idx, row in enumerate(self._document.data_rows, start=1):
             padded = row + [""] * (width - len(row))
@@ -147,28 +147,74 @@ class CsvGrid(DataTable):
         if self.row_count > 0:
             self.cursor_coordinate = Coordinate(0, 0)
 
-    def _styled_cell(self, value: str, column_index: int) -> Text:
-        """Style a cell with column color."""
+    # --------------------------------------------------------------- painting
+
+    def _styled_cell(self, value: str, column_index: int, *, editing: bool = False) -> Text:
+        """Style a cell with its column colour; a cell being edited shows a caret."""
         color = ""
         if self._column_colors:
             color = self._column_colors[column_index % len(self._column_colors)]
+        if editing:
+            return Text(value + CARET, style=f"{color} {EDITING_STYLE}".strip())
         return Text(str(value), style=color or "")
 
+    def _label_text(self, col: int) -> Text:
+        """Header label of a column: plain, selected or being edited."""
+        value = self._cell_plain(-1, col)
+        if self._editing_cell == Coordinate(-1, col):
+            return Text(value + CARET, style=EDITING_STYLE)
+        if self._header_column == col:
+            return Text(value, style=HEADER_SELECTED_STYLE)
+        return Text(value)
+
+    def _render_column_label(self, col: int) -> None:
+        """Repaint one header label without rebuilding the table."""
+        if not 0 <= col < len(self.ordered_columns):
+            return
+        self.ordered_columns[col].label = self._label_text(col)
+        self._reflow()
+
+    def _reflow(self) -> None:
+        """Make the table re-measure its columns and repaint the header.
+
+        Mutating ``Column.width`` / ``label`` is not enough on its own: updating one
+        cell (with its own value and ``update_width``) clears the render caches and
+        recomputes the virtual size on the next idle.
+        """
+        if self.row_count and self.ordered_columns:
+            origin = Coordinate(0, 0)
+            key = self.coordinate_to_cell_key(origin)
+            super().update_cell(
+                key.row_key, key.column_key, self.get_cell_at(origin), update_width=True
+            )
+        else:
+            self.refresh(layout=True)
+
+    def _refresh_cell_display(self, row: int, col: int) -> None:
+        """Reflect a document value in the table (``row == -1`` is the header)."""
+        if row == -1:
+            self._render_column_label(col)
+            return
+        row_key = self._row_locations.get_key(row)
+        if row_key is None or col >= len(self.ordered_columns):
+            return
+        col_key = self.ordered_columns[col].key
+        editing = self._editing_cell == Coordinate(row, col)
+        styled = self._styled_cell(self._cell_plain(row, col), col, editing=editing)
+        self.update_cell(row_key, col_key, styled)
+
+    def _show_value(self, row: int, col: int) -> None:
+        """Repaint a cell after its value or edit state changed."""
+        self._refresh_cell_display(row, col)
+        if row == -1:
+            # Header labels are repainted without update_cell: notify by hand.
+            self._notify_data_changed()
+
     def _row_values_at(self, row_index: int) -> list[str]:
-        """Get displayed values for a row."""
+        """Get the document values of a row."""
         if row_index < 0 or row_index >= len(self.rows):
             return []
-        row_key = self._row_locations.get_key(row_index)
-        if row_key is None:
-            return []
-        values: list[str] = []
-        for column in self.ordered_columns:
-            cell = self.get_cell(row_key, column.key)
-            if isinstance(cell, Text):
-                values.append(cell.plain)
-            else:
-                values.append(str(cell))
-        return values
+        return [self._cell_plain(row_index, col) for col in range(len(self.ordered_columns))]
 
     def get_row_values(self, row_index: int) -> list[str]:
         """Get values of a specific row."""
@@ -184,12 +230,59 @@ class CsvGrid(DataTable):
         if self._data_change_callback is not None:
             self._data_change_callback()
 
-    def on_mount(self) -> None:
-        self._notify_data_changed()
+    # ----------------------------------------------------------------- header
 
-    def watch_cursor_coordinate(self, old: Coordinate, new: Coordinate) -> None:
-        super().watch_cursor_coordinate(old, new)
-        self._notify_data_changed()
+    class HeaderHighlighted(Message):
+        """The selected header cell changed (``column`` is None when leaving the header)."""
+
+        def __init__(self, grid: CsvGrid, column: int | None) -> None:
+            super().__init__()
+            self.grid = grid
+            self.column = column
+
+        @property
+        def control(self) -> CsvGrid:
+            return self.grid
+
+    @property
+    def header_column(self) -> int | None:
+        """Column whose header cell is selected, or None while in the data rows."""
+        return self._header_column
+
+    def _set_header_column(self, col: int | None) -> None:
+        """Select a header cell (or leave the header with None)."""
+        if col == self._header_column:
+            return
+        previous = self._header_column
+        self._header_column = col
+        self.show_cursor = col is None
+        for changed in (previous, col):
+            if changed is not None:
+                self._render_column_label(changed)
+        self.post_message(self.HeaderHighlighted(self, col))
+
+    def _leave_header(self) -> None:
+        """Go back to the first data row, in the same column."""
+        col = self._header_column
+        if col is None:
+            return
+        self._set_header_column(None)
+        if self.rows:
+            self.cursor_coordinate = Coordinate(0, col)
+
+    def _move_header(self, delta: int) -> None:
+        """Select the header cell ``delta`` columns away (within bounds)."""
+        if self._header_column is None:
+            return
+        last = len(self.ordered_columns) - 1
+        self._set_header_column(max(0, min(last, self._header_column + delta)))
+
+    def _target(self) -> tuple[int, int]:
+        """The cell keys act on: the selected header cell, or the cursor."""
+        if self._header_column is not None:
+            return -1, self._header_column
+        row, col = self.cursor_coordinate
+        return row, col
 
     # ---------------------------------------------------------------- actions
 
@@ -210,20 +303,18 @@ class CsvGrid(DataTable):
         self._commit_and_move(KeyEnum.SHIFT_TAB)
 
     def action_move_to_header(self) -> None:
-        """Move cursor to header row for editing."""
+        """Select the header cell of the current column (Home / Ctrl+Up)."""
         if self._editing_cell is not None:
             self._commit_edit()
-        # Move to first data row first (DataTable requires valid cursor)
-        self.cursor_coordinate = Coordinate(0, 0)
-        # Then set header editing mode
-        self._editing_cell = Coordinate(-1, 0)
-        self._edit_original = self._cell_plain(-1, 0)
-        self._edit_buffer = self._edit_original
+        if self._header_column is not None or not self.ordered_columns:
+            return
+        self._set_header_column(self.cursor_column if self.rows else 0)
 
     def action_insert_row_below(self) -> None:
         """Insert a new empty row below the cursor (or the first row if there is none)."""
         if self._editing_cell is not None:
             self._commit_edit()
+        self._leave_header()
         if self._document.width == 0:
             return
         if self.rows:
@@ -238,20 +329,21 @@ class CsvGrid(DataTable):
         self.cursor_coordinate = Coordinate(insert_at, cursor_col)
         self._notify_data_changed()
 
+    def _current_column(self) -> int:
+        return self._header_column if self._header_column is not None else self.cursor_column
+
     def action_widen_column(self) -> None:
         """Widen the current column by 2 characters."""
-        _, col = self.cursor_coordinate
+        col = self._current_column()
         if 0 <= col < len(self._column_widths):
-            self._column_widths[col] = min(self._column_widths[col] + 2, 80)
-            self._load_data()
+            self._set_column_width(col, min(self._column_widths[col] + 2, 80))
             self._save_widths_callback()
 
     def action_narrow_column(self) -> None:
         """Narrow the current column by 2 characters."""
-        _, col = self.cursor_coordinate
+        col = self._current_column()
         if 0 <= col < len(self._column_widths):
-            self._column_widths[col] = max(self._column_widths[col] - 2, 3)
-            self._load_data()
+            self._set_column_width(col, max(self._column_widths[col] - 2, 3))
             self._save_widths_callback()
 
     # ---------------------------------------------------------------- editing
@@ -269,30 +361,19 @@ class CsvGrid(DataTable):
         self._start_edit()
 
     def _start_edit(self, initial: str | None = None) -> None:
-        """Begin cell editing."""
-        # Check if we're already in header edit mode (set by action_move_to_header)
-        if self._editing_cell is not None and self._editing_cell.row == -1:
-            row, col = self._editing_cell
-        else:
-            row, col = self.cursor_coordinate
-            if row < -1 or row >= len(self.rows):
-                return
+        """Begin editing the target cell (header cell or cursor cell)."""
+        row, col = self._target()
+        if row != -1 and not 0 <= row < len(self.rows):
+            return
         original = self._cell_plain(row, col)
         self._editing_cell = Coordinate(row, col)
         self._edit_original = original
         if initial is None:
             self._edit_buffer = original
+            self._refresh_cell_display(row, col)
         else:
             self._edit_buffer = initial
             self._apply_edit_buffer()
-
-    def _show_value(self, row: int, col: int) -> None:
-        """Reflect a document value in the table (header edits rebuild the columns)."""
-        if row == -1:
-            self._load_data()
-            self._notify_data_changed()
-        else:
-            self._refresh_cell_display(row, col)
 
     def _apply_edit_buffer(self) -> None:
         """Apply current buffer to cell."""
@@ -308,20 +389,27 @@ class CsvGrid(DataTable):
             return
         row, col = self._editing_cell
         previous = self._edit_original
-        self._set_cell_value(row, col, self._edit_buffer)
-        if row == -1:
-            self._show_value(row, col)
-        self._push_undo(row, col, previous)
         self._editing_cell = None
+        self._set_cell_value(row, col, self._edit_buffer)
+        self._show_value(row, col)
+        self._push_undo(row, col, previous)
 
     def _cancel_edit(self) -> None:
         """Cancel current edit."""
         if self._editing_cell is None:
             return
         row, col = self._editing_cell
+        self._editing_cell = None
         self._set_cell_value(row, col, self._edit_original)
         self._show_value(row, col)
-        self._editing_cell = None
+
+    def _clear_target(self) -> None:
+        """Empty the target cell, undoably (Backspace / Delete outside an edit)."""
+        row, col = self._target()
+        previous = self._cell_plain(row, col)
+        self._set_cell_value(row, col, "")
+        self._show_value(row, col)
+        self._push_undo(row, col, previous)
 
     def _push_undo(self, row: int, col: int, previous: str) -> None:
         """Push undo entry if the value actually changed."""
@@ -337,15 +425,6 @@ class CsvGrid(DataTable):
         self._set_cell_value(row, col, new_value)
         self._show_value(row, col)
         target_stack.append(UndoEntry("cell", row, col, old))
-
-    def _refresh_cell_display(self, row: int, col: int) -> None:
-        """Update the DataTable cell to reflect the document value."""
-        row_key = self._row_locations.get_key(row)
-        if row_key is None or col >= len(self.ordered_columns):
-            return
-        col_key = self.ordered_columns[col].key
-        styled = self._styled_cell(self._cell_plain(row, col), col)
-        self.update_cell(row_key, col_key, styled)
 
     def action_undo(self) -> None:
         """Undo last edit."""
@@ -379,133 +458,119 @@ class CsvGrid(DataTable):
         self._notify_data_changed()
 
     def action_copy(self) -> None:
-        """Copy current cell value to clipboard."""
-        row, col = self.cursor_coordinate
+        """Copy the target cell value to the clipboard."""
+        row, col = self._target()
         try:
             pyperclip.copy(self._cell_plain(row, col))
         except PyperclipException:
             pass
 
     def action_cut(self) -> None:
-        """Cut current cell value to clipboard."""
-        row, col = self.cursor_coordinate
-        try:
-            pyperclip.copy(self._cell_plain(row, col))
-        except PyperclipException:
-            pass
-        self._start_edit()
-        self._edit_buffer = ""
-        self._apply_edit_buffer()
+        """Copy the target cell value to the clipboard and empty the cell (undoable)."""
+        if self._editing_cell is not None:
+            self._commit_edit()
+        self.action_copy()
+        self._clear_target()
 
     def action_paste(self) -> None:
-        """Paste clipboard content into current cell."""
-        row, col = self.cursor_coordinate
+        """Replace the target cell value with the clipboard (undoable)."""
         try:
             text = pyperclip.paste()
         except PyperclipException:
             return
-        original = self._cell_plain(row, col)
-        self._start_edit()
-        self._edit_buffer = text
+        if self._editing_cell is not None:
+            self._commit_edit()
+        row, col = self._target()
+        if row != -1 and not 0 <= row < len(self.rows):
+            return
+        previous = self._cell_plain(row, col)
+        self._set_cell_value(row, col, text)
+        self._show_value(row, col)
+        self._push_undo(row, col, previous)
+
+    # ------------------------------------------------------------------- keys
+
+    @staticmethod
+    def _consume(event: events.Key) -> None:
+        event.stop()
+        event.prevent_default()
+
+    def _on_header_key(self, event: events.Key) -> None:
+        """Keys while a header cell is selected (see design D1)."""
+        key = event.key
+        editing = self._editing_cell is not None
+        if key == KeyEnum.ESCAPE:
+            self._consume(event)
+            if editing:
+                self._cancel_edit()
+            else:
+                self._leave_header()
+        elif key in (KeyEnum.ENTER, KeyEnum.DOWN):
+            self._consume(event)
+            self._commit_edit()
+            self._leave_header()
+        elif key in (KeyEnum.TAB, KeyEnum.SHIFT_TAB):
+            self._consume(event)
+            self._commit_edit()
+            self._move_header(-1 if key == KeyEnum.SHIFT_TAB else 1)
+            self._start_edit()
+        elif key in (KeyEnum.LEFT, KeyEnum.RIGHT):
+            self._consume(event)
+            self._commit_edit()
+            self._move_header(-1 if key == KeyEnum.LEFT else 1)
+        elif key in (KeyEnum.UP, KeyEnum.HOME, KeyEnum.CTRL_UP):
+            self._consume(event)
+        elif key == KeyEnum.F2:
+            self._consume(event)
+            if not editing:
+                self._start_edit()
+        elif key in (KeyEnum.BACKSPACE, KeyEnum.DELETE):
+            self._consume(event)
+            self._edit_key(key) if editing else self._clear_target()
+        elif event.character is not None and len(event.character) == 1 and event.is_printable:
+            self._consume(event)
+            self._type_character(event.character)
+
+    def _edit_key(self, key: str) -> None:
+        """Backspace / Delete inside an edit."""
+        self._edit_buffer = self._edit_buffer[:-1] if key == KeyEnum.BACKSPACE else ""
         self._apply_edit_buffer()
-        self._push_undo(row, col, original)
-        self._editing_cell = None
+
+    def _type_character(self, character: str) -> None:
+        """A printable key: append while editing the target, otherwise start a new edit."""
+        target = Coordinate(*self._target())
+        if self._editing_cell is not None and self._editing_cell == target:
+            self._edit_buffer += character
+            self._apply_edit_buffer()
+            return
+        self._commit_edit()
+        self._start_edit(initial=character)
 
     def on_key(self, event: events.Key) -> None:
-        """Handle key events for cell editing."""
+        """Handle key events for cell and header editing."""
+        if self._header_column is not None:
+            self._on_header_key(event)
+            return
         if not self.rows:
             return
 
-        if self._editing_cell is not None:
-            if event.key == KeyEnum.ESCAPE:
-                event.stop()
-                event.prevent_default()
-                self._cancel_edit()
-                return
-            if event.key == KeyEnum.ENTER:
-                event.stop()
-                event.prevent_default()
-                self._commit_and_move(KeyEnum.ENTER)
-                return
-            if event.key == KeyEnum.TAB or event.key == KeyEnum.SHIFT_TAB:
-                event.stop()
-                event.prevent_default()
-                self._commit_and_move(event.key)
-                return
-            if event.key == KeyEnum.BACKSPACE:
-                event.stop()
-                event.prevent_default()
-                self._edit_buffer = self._edit_buffer[:-1]
-                self._apply_edit_buffer()
-                return
-            if event.key == KeyEnum.DELETE:
-                event.stop()
-                event.prevent_default()
-                self._edit_buffer = ""
-                self._apply_edit_buffer()
-                return
-            if event.key == KeyEnum.ALT_ENTER:
-                event.stop()
-                event.prevent_default()
-                self._commit_edit()
-                self.action_insert_row_below()
-                return
-            if event.character is not None and len(event.character) == 1:
-                event.stop()
-                event.prevent_default()
-                if self.cursor_coordinate != self._editing_cell:
-                    self._commit_edit()
-                    self._start_edit(initial=event.character)
-                else:
-                    self._edit_buffer += event.character
-                    self._apply_edit_buffer()
-                return
-
-        if not self._editing_cell:
-            if event.key == KeyEnum.ENTER:
-                event.stop()
-                event.prevent_default()
-                self._commit_and_move(KeyEnum.ENTER)
-                return
-
-            if event.key == KeyEnum.TAB or event.key == KeyEnum.SHIFT_TAB:
-                event.stop()
-                event.prevent_default()
-                self._commit_and_move(event.key)
-                return
-
-            if event.key == KeyEnum.BACKSPACE:
-                event.stop()
-                event.prevent_default()
-                row, col = self.cursor_coordinate
-                if row >= 0:
-                    self._set_cell_value(row, col, "")
-                    self._refresh_cell_display(row, col)
-                return
-
-            if event.key == KeyEnum.DELETE:
-                event.stop()
-                event.prevent_default()
-                row, col = self.cursor_coordinate
-                previous = self._cell_plain(row, col)
-                self._set_cell_value(row, col, "")
-                self._push_undo(row, col, previous)
-                self._refresh_cell_display(row, col)
-                return
-
-            if event.key == KeyEnum.ALT_ENTER:
-                event.stop()
-                event.prevent_default()
-                self.action_insert_row_below()
-                return
-
-            if event.character is not None and len(event.character) == 1:
-                event.stop()
-                event.prevent_default()
-                if self._editing_cell is not None and self.cursor_coordinate != self._editing_cell:
-                    self._commit_edit()
-                self._start_edit(initial=event.character)
-                return
+        key = event.key
+        editing = self._editing_cell is not None
+        if editing and key == KeyEnum.ESCAPE:
+            self._consume(event)
+            self._cancel_edit()
+        elif key in (KeyEnum.ENTER, KeyEnum.TAB, KeyEnum.SHIFT_TAB):
+            self._consume(event)
+            self._commit_and_move(key)
+        elif key in (KeyEnum.BACKSPACE, KeyEnum.DELETE):
+            self._consume(event)
+            self._edit_key(key) if editing else self._clear_target()
+        elif key == KeyEnum.ALT_ENTER:
+            self._consume(event)
+            self.action_insert_row_below()
+        elif event.character is not None and len(event.character) == 1 and event.is_printable:
+            self._consume(event)
+            self._type_character(event.character)
 
     # ---------------------------------------------------------- column widths
 
@@ -516,7 +581,19 @@ class CsvGrid(DataTable):
     @column_widths.setter
     def column_widths(self, widths: list[int]) -> None:
         self._column_widths = list(widths)
-        self._load_data()
+        missing = len(self.ordered_columns) - len(self._column_widths)
+        if missing > 0:
+            self._column_widths.extend([self.DEFAULT_COLUMN_WIDTH] * missing)
+        for col, column in enumerate(self.ordered_columns):
+            column.width = self._column_widths[col]
+        self._reflow()
+
+    def _set_column_width(self, col: int, width: int) -> None:
+        """Change one column's width in place (keeps the cursor and the scroll)."""
+        self._column_widths[col] = width
+        if col < len(self.ordered_columns):
+            self.ordered_columns[col].width = width
+            self._reflow()
 
     def _column_boundaries(self) -> list[tuple[int, int, int]]:
         """Return [(left, right, col_index), ...] for each column."""
@@ -555,27 +632,21 @@ class CsvGrid(DataTable):
         dx = event.x - self._resize_start_x
         new_width = max(3, self._resize_start_width + dx)
         if new_width != self._column_widths[self._resizing_col]:
-            self._column_widths[self._resizing_col] = new_width
-            self._load_data()
+            self._set_column_width(self._resizing_col, new_width)
 
     def _save_widths_callback(self) -> None:
         if self._save_widths is not None:
             self._save_widths()
 
 
-class CsvRawEditor(TextArea):
-    """Raw CSV text view."""
+class CsvRawEditor(KeyboardTextArea):
+    """Raw CSV text view: the text editor's keyboard, without assistants or auto-pairs.
 
-    BINDINGS = TextArea.BINDINGS + [
-        Binding(KeyEnum.ALT_LEFT, "cursor_word_left", show=False),
-        Binding(KeyEnum.ALT_RIGHT, "cursor_word_right", show=False),
-        Binding(KeyEnum.ALT_SHIFT_LEFT, "cursor_word_left", show=False),
-        Binding(KeyEnum.ALT_SHIFT_RIGHT, "cursor_word_right", show=False),
-        Binding(KeyEnum.ALT_BACKSPACE, "delete_word_left", show=False, priority=True),
-        Binding(KeyEnum.ALT_DELETE, "delete_word_right", show=False, priority=True),
-        Binding(KeyEnum.CTRL_A, "select_all", show=False, priority=True),
-        Binding(KeyEnum.SUPER_A, "select_all", show=False, priority=True),
-        Binding(KeyEnum.CTRL_W, "request_close_tab", show=False, priority=True),
+    ``Tab`` inserts a real tab character (useful for TSV) and never moves the focus.
+    """
+
+    BINDINGS = [
+        *KeyboardTextArea.BINDINGS,
         Binding(KeyEnum.SUPER_W, "request_close_tab", show=False, priority=True),
     ]
 
@@ -598,6 +669,8 @@ class CsvRawEditor(TextArea):
         self._delimiter = delimiter
         self._column_colors = column_colors or []
         self.cursor_blink = False
+        self.tab_behavior = "indent"
+        self.indent_type = "tabs"
 
     @property
     def delimiter(self) -> str:
@@ -612,10 +685,6 @@ class CsvRawEditor(TextArea):
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
         """Handle text changes."""
         self._notify_data_changed()
-
-    def action_request_close_tab(self) -> None:
-        """Request parent app to close this tab."""
-        self.post_message(CloseRequested())
 
 
 class CsvEditor(Container):

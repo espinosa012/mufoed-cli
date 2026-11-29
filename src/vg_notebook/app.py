@@ -30,7 +30,7 @@ from vg_notebook.documents import (
 )
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editor import EditorTextArea
-from vg_notebook.editors.csv_editor import CsvEditor
+from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid
 from vg_notebook.managers.config_manager import ConfigManager
 from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
@@ -670,6 +670,11 @@ class VgNotebookApp(App):
     def on_data_table_cell_highlighted(self, message: DataTable.CellHighlighted) -> None:
         """The cursor of a CSV table moved."""
         if self._is_in_active_tab(message.data_table):
+            self._refresh_status()
+
+    def on_csv_grid_header_highlighted(self, message: CsvGrid.HeaderHighlighted) -> None:
+        """A CSV table selected a header cell, or left the header."""
+        if self._is_in_active_tab(message.grid):
             self._refresh_status()
 
     def on_descendant_focus(self, event: events.DescendantFocus) -> None:

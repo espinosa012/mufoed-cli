@@ -22,9 +22,12 @@ def text_status(line: int, column: int, language_label: str, selected: int) -> s
     return status
 
 
-def csv_grid_status(rows: int, row: int, values: list[str]) -> Text:
-    """``Rows: 50 | Row: 4 | <preview>`` for the CSV table (``row`` counts from 1)."""
-    status = Text(f"Rows: {rows} | Row: {row}")
+def csv_grid_status(rows: int, row: int, values: list[str], *, header: bool = False) -> Text:
+    """``Rows: 50 | Row: 4 | <preview>`` for the CSV table (``row`` counts from 1).
+
+    With ``header`` (a header cell is selected): ``Rows: 50 | Header | <preview>``.
+    """
+    status = Text(f"Rows: {rows} | Header" if header else f"Rows: {rows} | Row: {row}")
     preview = " | ".join(str(value) for value in values[:PREVIEW_VALUES])
     if len(preview) > PREVIEW_CHARS:
         preview = preview[:PREVIEW_CHARS] + "..."
@@ -48,9 +51,11 @@ def status_for(content: object) -> str | Text:
             raw = content.raw_editor
             return _text_area_status(raw, CSV_LABEL) if raw is not None else ""
         data = content.data
+        grid = content.grid
+        if grid is not None and grid.header_column is not None:
+            return csv_grid_status(len(data), 0, content.header, header=True)
         if not data:
             return csv_grid_status(0, 0, [])
-        grid = content.grid
         row = grid.cursor_row if grid is not None else 0
         values = data[row] if row < len(data) else []
         return csv_grid_status(len(data), row + 1, values)

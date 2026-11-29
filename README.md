@@ -87,14 +87,18 @@ While a dialog is open (save prompt, confirmations, settings), app shortcuts are
 | Keys | Action |
 |---|---|
 | `Ctrl+,` | Toggle table / raw text view |
-| Type a character | Start editing the cell, replacing its value |
+| Type a character | Start editing the cell, replacing its value (the cell shows what you type followed by `▏`) |
 | `F2` | Edit the cell keeping its value |
 | `Enter` / `Tab` / `Shift+Tab` | Commit and move down / right / left |
 | `Esc` | Cancel the current edit |
-| `Ctrl+Z` / `Ctrl+Y` | Undo / redo cell edits and row insertions |
+| `Backspace` / `Delete` (not editing) | Empty the cell (`Ctrl+Z` restores it) |
+| `Home` / `Ctrl+Up` | Select the header cell of the column (highlighted). There, `Left`/`Right` change column, typing or `F2` rename it, `Enter` confirms and goes back to row 1, `Esc` or `Down` go back without changes |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo cell and header edits and row insertions |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste the cell value |
 | `Alt+Enter` | Insert an empty row below |
-| `Ctrl+Shift+Left/Right` | Narrow / widen the column (also drag the column border with the mouse) |
+| `Ctrl+Shift+Left/Right` | Narrow / widen the column (also drag the column border with the mouse); the cursor and the scroll stay where they are |
+
+The raw text view has the same keyboard as the text editor (word movement and selection, `Shift+PgUp/PgDown`, `Esc`, `Ctrl+D`, system clipboard), without auto-pairs. There, `Tab` inserts a real tab character and never moves the focus (use `Alt+Tab`).
 
 ### Status bar
 

@@ -8,7 +8,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - `src/vg_notebook/editors/csv_document.py`: `CsvDocument` — pure-Python CSV model (no Textual): the document **text** is the source of truth and is what gets saved; rows are parsed from it with the `csv` module. Also `parse`/`serialize`/`detect_delimiter`/`detect_newline`.
 - `src/vg_notebook/editors/csv_editor.py`: `CsvEditor(Container)` — grid + raw views over one `CsvDocument`, `CsvGrid(DataTable)`, `CsvRawEditor(TextArea)`
 - `src/vg_notebook/managers/`: `ConfigManager`, `FileManager`, `TabManager`, `atomic_write.atomic_write_text` (the **only** way files and `config.json` are written: temp file + `os.replace`, keeps permissions, writes through symlinks)
-- `src/vg_notebook/editing/`: key constants (`keys.py`), **language registry** (`languages.py`), language detection facade, text utils (`TextUtils.typed_char` is the only key→character extractor), assistants under `assistants/`
+- `src/vg_notebook/editing/`: key constants (`keys.py`), shared text keyboard (`text_keys.py` `KeyboardTextArea`), **language registry** (`languages.py`), language detection facade, text utils (`TextUtils.typed_char` is the only key→character extractor), assistants under `assistants/`
 - `src/vg_notebook/theme/`: `theme.json` (packaged default theme), parser, loader, builder, defaults, aliases — plus `theme_manager.py` backward-compat shim
 - `src/vg_notebook/ui/`: modals (`ui/modals/`), widgets (`ui/widgets/`), command palette providers, `status.py` (status bar text)
 - Packaging: setuptools with `packages.find where = ["src"]`; `theme/theme.json` is package data.
@@ -34,7 +34,7 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - Every widget must work in a bare `App` (see `tests/test_documents.py`).
 
 ## Testing
-- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps), `test_modal_screens.py`, `test_scoped_themes.py` (theme scopes, layers, invalid values, `dracula`), `test_editor_keyboard_ux.py` (Escape, Shift+PgUp/PgDn, status bar, language labels).
+- Test files: `test_main.py`, `test_editor.py`, `test_csv_editor.py`, `test_theme_manager.py`, `test_package.py` (every module imports, theme is packaged), `test_csv_document.py` (model + hypothesis round-trip properties), `test_csv_integrity.py` (csv-data-integrity spec scenarios), `test_isolation.py`, `test_atomic_write.py`, `test_safe_file_operations.py`, `test_documents.py` (contract + messages in bare apps), `test_modal_screens.py`, `test_scoped_themes.py` (theme scopes, layers, invalid values, `dracula`), `test_editor_keyboard_ux.py` (Escape, Shift+PgUp/PgDn, status bar, language labels), `test_csv_grid_ux.py` (header editing, visible edit, Backspace, widths in place, raw view keyboard).
 - `tests/conftest.py` has an autouse fixture that chdirs into `tmp_path`: tests must never read or write files in the repository (notably `config.json`).
 - Apps created with `app = VgNotebookApp()` + `async with app.run_test() as pilot:`. Use `await pilot.pause()` to let async events settle. `asyncio_mode = "auto"` is configured.
 - `test_editor.py` uses `_EditorHarnessApp(App)` helper for isolated editor tests.
@@ -50,15 +50,18 @@ All code lives in the `vg_notebook` package under `src/` (absolute imports: `fro
 - App-level (Ctrl on all OSes): `Ctrl+Q/S/W/B/N`, `Ctrl+P` (command palette), `Ctrl+,` (CSV toggle), `Ctrl+PgDown/PgUp` (next/prev tab), `Ctrl+1..9` (select tab).
 - Editor-level (in `EditorTextArea.BINDINGS`): `Ctrl+D` (duplicate), `Ctrl+A/Z/Y`, `Super+C/X/V` (macOS clipboard), `Ctrl/Alt+Backspace/Delete` (word delete), `Ctrl/Alt+Left/Right` (word nav), `Ctrl/Alt+Shift+Left/Right` (word select).
 - Toggle focus: `Alt+Tab` (not `Ctrl+T`). `Escape` in `EditorTextArea` only clears the selection (intercepted in `_on_key` before the assistants, also read-only): it never moves the focus, unlike Textual's indent mode.
-- `Shift+PgUp/PgDn` select by pages: `EditorTextArea.action_cursor_page_up/down(select=False)` copy Textual's logic with `move_cursor(..., select=select)`.
+- `Shift+PgUp/PgDn` select by pages: `action_cursor_page_up/down(select=False)` copy Textual's logic with `move_cursor(..., select=select)`.
+- The shared text keyboard (bindings, `pyperclip` clipboard, duplicate, pages, Escape, close tab) lives in `editing/text_keys.py` `KeyboardTextArea`; `EditorTextArea` (adds language, assistants, pairs, document) and `CsvRawEditor` (`tab_behavior="indent"`, `indent_type="tabs"`: Tab inserts `\t`) both inherit it. `text_keys.py` must not import app widgets (a test checks it).
 - `Tab` in EditorTextArea: 4-space indent (not widget focus change). In CsvGrid: `Tab`/`Shift+Tab` commit and move right/left (no wrap-around).
 
 ## Status bar
-- `ui/status.py` builds the text as pure functions (`text_status`, `csv_grid_status`, `status_for(content)`); `VgNotebookApp._refresh_status()` writes it. The app refreshes on `TextArea.SelectionChanged`, `DataTable.CellHighlighted` and `DescendantFocus` (only when the sender is in the active tab), on tab activation, `TabbedContent.Cleared` and `DocumentStateChanged`. Widgets don't know about the bar.
+- `ui/status.py` builds the text as pure functions (`text_status`, `csv_grid_status`, `status_for(content)`); `VgNotebookApp._refresh_status()` writes it. The app refreshes on `TextArea.SelectionChanged`, `DataTable.CellHighlighted`, `CsvGrid.HeaderHighlighted` and `DescendantFocus` (only when the sender is in the active tab), on tab activation, `TabbedContent.Cleared` and `DocumentStateChanged`. Widgets don't know about the bar.
 - `CsvEditor.current_view` / `grid` / `raw_editor` are the public read-only views (the app never reads `_grid` / `_current_view`).
 
 ## File-type flows
 - `.csv`, `.tsv` → `CsvEditor` (grid + raw toggle via `Ctrl+,`), built from `FileManager.read_csv` (reads with `newline=""`). Delimiter detected per file (Sniffer validated against the header → header counting → `config.json` `csv.delimiter` as default; `.tsv` = tab) and fixed while the file is open; the settings modal only changes the default (accepts `\t`).
+- `CsvGrid` header: `header_column` (None in the data rows) is the selected header cell; `Home`/`Ctrl+Up` select it, `show_cursor` is off meanwhile, `on_key` handles it first (`_on_header_key`) and `CsvGrid.HeaderHighlighted` is posted on every change. Edits use `_editing_cell == (-1, col)`; keys act on `_target()` (header cell or cursor).
+- `CsvGrid` repaints in place: `_refresh_cell_display` (cells, `▏` + `EDITING_STYLE` while editing), `_render_column_label` (header) and `_set_column_width` mutate `Column.label` / `width` and call `_reflow()` (updates cell (0,0) with its own value and `update_width=True`). Only row insertion / its undo call `_load_data()` (which resets the cursor). Moving the cursor never notifies data changes.
 - CSV invariants (easy to regress): unchanged files save byte-for-byte; grid edits re-serialize but restore the saved text when rows match again; ragged rows keep their length; the raw view text is kept verbatim until the grid edits it. No pandas.
 - `.pdf` → `EditorTextArea` read-only after `pdfplumber` `extract_text(layout=True)`. Encrypted PDF → info modal error.
 - `.md` → `EditorTextArea`, forced to markdown language.

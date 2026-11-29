@@ -339,9 +339,9 @@ class TestCsvGridHeaderEditing:
             await pilot.press(KeyEnum.HOME)
             await pilot.pause()
 
-            # Cursor should move to header (row -1 conceptually, but we track via coordinate)
-            # The action_move_to_header sets cursor to (0, 0) but with row=-1 state
-            assert grid._editing_cell == Coordinate(-1, 0) or grid.cursor_column == 0
+            # The header cell of the current column is selected, not edited yet.
+            assert grid.header_column == 0
+            assert grid._editing_cell is None
 
     @pytest.mark.asyncio
     async def test_header_cell_editing(self):
@@ -363,19 +363,13 @@ class TestCsvGridHeaderEditing:
             await pilot.press(KeyEnum.HOME)
             await pilot.pause()
 
-            # Now _editing_cell should be set to (-1, 0) for header editing
-            # _start_edit should use this existing _editing_cell
-            grid._start_edit()
+            await pilot.press(*"NEW_HEADER")
             await pilot.pause()
 
             assert grid._editing_cell == Coordinate(-1, 0)
-
-            # Type new header value
-            grid._edit_buffer = "NEW_HEADER"
-            grid._apply_edit_buffer()
-            await pilot.pause()
-
             assert grid._cell_plain(-1, 0) == "NEW_HEADER"
+            # The first data row is untouched (B18).
+            assert grid._cell_plain(0, 0) == "a"
 
     @pytest.mark.asyncio
     async def test_header_undo(self):
@@ -397,11 +391,7 @@ class TestCsvGridHeaderEditing:
             await pilot.press(KeyEnum.HOME)
             await pilot.pause()
 
-            # Start edit on header
-            grid._start_edit()
-            grid._edit_buffer = "NEW_HEADER"
-            grid._apply_edit_buffer()
-            grid._commit_edit()
+            await pilot.press(*"NEW_HEADER", KeyEnum.ENTER)
             await pilot.pause()
 
             assert grid._cell_plain(-1, 0) == "NEW_HEADER"
