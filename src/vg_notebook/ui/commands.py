@@ -54,6 +54,9 @@ class EditorCommandProvider(command.Provider):
         ("go to line", "go_to_line", "Go to a line (or a CSV row)"),
         ("open file", "quick_open", "Open a file of the project by its path"),
         ("open recent", "open_recent", "Open a recently used file"),
+        ("new file in explorer", "explorer_new_file", "Create a file in the explorer's folder"),
+        ("new folder", "explorer_new_folder", "Create a folder in the explorer's folder"),
+        ("rename or move", "explorer_rename", "Rename or move the explorer's entry"),
     )
 
     async def search(self, query: str) -> command.Hits:

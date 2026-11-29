@@ -37,6 +37,9 @@ class AsciiDirectoryTree(DirectoryTree):
     BINDINGS = [
         *DirectoryTree.BINDINGS,
         Binding(KeyEnum.DELETE, "request_delete_path", show=False, priority=True),
+        Binding(KeyEnum.F2, "request_rename", show=False, priority=True),
+        Binding(KeyEnum.F4, "request_new_file", show=False, priority=True),
+        Binding(KeyEnum.F7, "request_new_folder", show=False, priority=True),
     ]
 
     MIN_WIDTH = 12
@@ -44,6 +47,21 @@ class AsciiDirectoryTree(DirectoryTree):
 
     class DeleteRequested(Message):
         """The user asked to delete the entry under the cursor."""
+
+        def __init__(self, path: Path) -> None:
+            self.path = path
+            super().__init__()
+
+    class CreateRequested(Message):
+        """The user asked to create a file (or a folder) in ``folder``."""
+
+        def __init__(self, folder: Path, *, is_dir: bool) -> None:
+            self.folder = folder
+            self.is_dir = is_dir
+            super().__init__()
+
+    class RenameRequested(Message):
+        """The user asked to rename or move the entry under the cursor."""
 
         def __init__(self, path: Path) -> None:
             self.path = path
@@ -71,6 +89,31 @@ class AsciiDirectoryTree(DirectoryTree):
         if self._initial_width is not None:
             self.styles.width = self._initial_width
             self.styles.min_width = self.MIN_WIDTH
+
+    def selected_path(self) -> Path | None:
+        """Path of the entry under the cursor (None without one)."""
+        node = self.cursor_node
+        if node is None or node.data is None:
+            return None
+        return Path(node.data.path)
+
+    def selected_folder(self) -> Path:
+        """The folder under the cursor, the folder of the file under it, or the root."""
+        path = self.selected_path()
+        if path is None:
+            return self._root_path()
+        return path if path.is_dir() else path.parent
+
+    def action_request_new_file(self) -> None:
+        self.post_message(self.CreateRequested(self.selected_folder(), is_dir=False))
+
+    def action_request_new_folder(self) -> None:
+        self.post_message(self.CreateRequested(self.selected_folder(), is_dir=True))
+
+    def action_request_rename(self) -> None:
+        path = self.selected_path()
+        if path is not None:
+            self.post_message(self.RenameRequested(path))
 
     def action_request_delete_path(self) -> None:
         """Ask the host to delete the entry under the cursor."""

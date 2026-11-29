@@ -9,6 +9,7 @@ from textual.css.query import NoMatches
 from textual.widgets import TabbedContent
 
 from vg_notebook.documents import EditableDocument
+from vg_notebook.editor import EditorTextArea
 from vg_notebook.ui.widgets import EditorTabPane
 
 if TYPE_CHECKING:
@@ -105,6 +106,30 @@ class TabManager:
             if pane_id == pane.id:
                 del self._open_files[path]
         self._open_files[file_path.resolve()] = pane.id
+
+    def move_open_paths(self, source: Path, target: Path) -> int:
+        """Point the tabs of ``source`` (or of files inside it) at their new path.
+
+        Unsaved changes are kept; a text editor's language follows the new extension.
+
+        Returns:
+            How many tabs were updated.
+        """
+        base = source.absolute() if source.is_symlink() else source.resolve()
+        moved = 0
+        for path in self.open_paths_under(source):
+            new_path = target / path.relative_to(base)
+            pane_id = self._open_files.pop(path)
+            self._open_files[new_path] = pane_id
+            editor = self.editor_for_path(new_path)
+            if editor is None:
+                continue
+            editor.file_path = new_path
+            if isinstance(editor, EditorTextArea):
+                editor.set_language_for_path(new_path)
+            self.update_tab_label(editor)
+            moved += 1
+        return moved
 
     def open_paths_under(self, target: Path) -> list[Path]:
         """Open file paths equal to ``target`` or inside it.

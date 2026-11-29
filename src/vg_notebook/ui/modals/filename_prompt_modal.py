@@ -43,22 +43,32 @@ class FilenamePromptModal(ModalScreen[str | None]):
     }
     """
 
-    def __init__(self, *, root: Path, initial: str = "", placeholder: str = "") -> None:
+    def __init__(
+        self,
+        *,
+        root: Path,
+        initial: str = "",
+        placeholder: str = "",
+        title: str = "Save As",
+        hint: str = "Enter: Save | Tab: complete folder | Esc: Cancel",
+    ) -> None:
         super().__init__()
         self.root = root
         self.initial = initial
         self.placeholder = placeholder
+        self.title_text = title
+        self.hint = hint
 
     def compose(self) -> ComposeResult:
         with Vertical(id="filename-modal"):
-            yield Static("Save As", classes="modal-title")
+            yield Static(self.title_text, classes="modal-title")
             yield PathCompleterInput(
                 root=self.root,
                 value=self.initial,
                 placeholder=self.placeholder,
                 id="filename-input",
             )
-            yield Static("Enter: Save | Tab: complete folder | Esc: Cancel", classes="hint-text")
+            yield Static(self.hint, classes="hint-text")
 
     def on_mount(self) -> None:
         self.query_one("#filename-input", PathCompleterInput).focus()

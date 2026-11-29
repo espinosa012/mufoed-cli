@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import shutil
 from pathlib import Path
@@ -25,6 +26,45 @@ SKIPPED_DIRS = frozenset({"__pycache__", "node_modules"})
 
 class FileManager:
     """Manages file reading, writing, and format conversion."""
+
+    @staticmethod
+    def create_file(path: Path) -> None:
+        """Create an empty file, with any missing parent folders.
+
+        Raises:
+            FileExistsError: If ``path`` already exists
+            OSError: If it cannot be created
+        """
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch(exist_ok=False)
+
+    @staticmethod
+    def create_folder(path: Path) -> None:
+        """Create a folder, with any missing parent folders.
+
+        Raises:
+            FileExistsError: If ``path`` already exists
+            OSError: If it cannot be created
+        """
+        path.mkdir(parents=True, exist_ok=False)
+
+    @staticmethod
+    def move(source: Path, target: Path) -> None:
+        """Rename or move ``source`` to ``target`` (creating ``target``'s parent folders).
+
+        Raises:
+            FileExistsError: If ``target`` already exists
+            OSError: If it cannot be moved
+        """
+        if target.exists() or target.is_symlink():
+            raise FileExistsError(errno.EEXIST, "already exists", str(target))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            source.rename(target)
+        except OSError as error:
+            if error.errno != errno.EXDEV:
+                raise
+            shutil.move(str(source), str(target))
 
     @staticmethod
     def list_project_files(

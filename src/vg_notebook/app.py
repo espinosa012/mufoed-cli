@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -468,6 +469,111 @@ class VgNotebookApp(App):
         if path.suffix == "":
             path = path.with_suffix(".md")
         return path
+
+    # ==================== Explorer Operations ====================
+
+    def _explorer_relative(self, path: Path) -> str:
+        """``path`` as typed in the explorer dialogs (relative to the root when inside it)."""
+        if path == self._root_dir:
+            return ""
+        if path.is_relative_to(self._root_dir):
+            return path.relative_to(self._root_dir).as_posix()
+        return str(path)
+
+    def _explorer_path(self, raw: str) -> Path | None:
+        """A dialog answer as an absolute path (relative to the root); None if blank."""
+        cleaned = raw.strip()
+        if not cleaned:
+            return None
+        return Path(os.path.normpath(self._root_dir / Path(cleaned).expanduser()))
+
+    def on_ascii_directory_tree_create_requested(
+        self, message: AsciiDirectoryTree.CreateRequested
+    ) -> None:
+        self._prompt_create(message.folder, is_dir=message.is_dir)
+
+    def on_ascii_directory_tree_rename_requested(
+        self, message: AsciiDirectoryTree.RenameRequested
+    ) -> None:
+        self._prompt_move(message.path)
+
+    def action_explorer_new_file(self) -> None:
+        self._prompt_create(self._sidebar.selected_folder(), is_dir=False)
+
+    def action_explorer_new_folder(self) -> None:
+        self._prompt_create(self._sidebar.selected_folder(), is_dir=True)
+
+    def action_explorer_rename(self) -> None:
+        path = self._sidebar.selected_path()
+        if path is None:
+            self.notify("Select a file or folder in the explorer first", severity="warning")
+            return
+        self._prompt_move(path)
+
+    def _prompt_create(self, folder: Path, *, is_dir: bool) -> None:
+        prefix = self._explorer_relative(folder)
+        initial = f"{prefix}/" if prefix else ""
+
+        def create(raw: str | None) -> None:
+            path = self._explorer_path(raw) if raw is not None else None
+            if path is None:
+                return
+            if path.exists() or path.is_symlink():
+                self.notify(f"{self._explorer_relative(path)} already exists", severity="error")
+                return
+            try:
+                if is_dir:
+                    FileManager.create_folder(path)
+                else:
+                    FileManager.create_file(path)
+            except OSError as error:
+                self.notify(f"Cannot create {path.name}: {error}", severity="error")
+                return
+            self._refresh_sidebar()
+            if not is_dir:
+                self._open_file_in_tab(path)
+
+        title = "New Folder" if is_dir else "New File"
+        hint = "Enter: Create | Tab: complete folder | Esc: Cancel"
+        self.push_screen(
+            FilenamePromptModal(root=self._root_dir, initial=initial, title=title, hint=hint),
+            create,
+        )
+
+    def _prompt_move(self, source: Path) -> None:
+        if source == self._root_dir:
+            self.notify("The explorer root cannot be renamed", severity="warning")
+            return
+
+        def move(raw: str | None) -> None:
+            target = self._explorer_path(raw) if raw is not None else None
+            if target is None or target == source:
+                return
+            if target.exists() or target.is_symlink():
+                self.notify(f"{self._explorer_relative(target)} already exists", severity="error")
+                return
+            if source.is_dir() and not source.is_symlink() and source in target.parents:
+                self.notify("A folder cannot be moved inside itself", severity="error")
+                return
+            try:
+                FileManager.move(source, target)
+            except OSError as error:
+                self.notify(f"Cannot move {source.name}: {error}", severity="error")
+                return
+            self.tab_manager.move_open_paths(source, target)
+            self._refresh_sidebar()
+            self.notify(f"Moved to {self._explorer_relative(target)}")
+
+        hint = "Enter: Move | Tab: complete folder | Esc: Cancel"
+        self.push_screen(
+            FilenamePromptModal(
+                root=self._root_dir,
+                initial=self._explorer_relative(source),
+                title="Rename / Move",
+                hint=hint,
+            ),
+            move,
+        )
 
     # ==================== Tab Management ====================
 
