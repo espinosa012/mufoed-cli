@@ -1,0 +1,43 @@
+# Spec Delta
+
+## Purpose
+
+Define qué muestra la barra de estado para cada tipo de pestaña (texto, tabla CSV, vista de texto CSV) y cuándo se actualiza.
+
+## ADDED Requirements
+
+### Requirement: Estado de un fichero de texto
+Con un editor de texto activo, la barra de estado SHALL mostrar `Ln <línea>, Col <columna> | <lenguaje>`, con línea y columna del cursor contadas desde 1 y el nombre visible del lenguaje (`Plain text` si no se reconoce). Con selección SHALL añadir `| <n> selected`, donde `n` es el número de caracteres seleccionados.
+
+#### Scenario: Cursor en un Markdown
+- **WHEN** el cursor está en la línea 12, columna 5, de `notas.md`
+- **THEN** la barra de estado muestra `Ln 12, Col 5 | Markdown`
+
+#### Scenario: Con selección
+- **WHEN** hay 4 caracteres seleccionados en `a.txt` y el cursor está en la línea 1, columna 5
+- **THEN** la barra de estado muestra `Ln 1, Col 5 | Plain text | 4 selected`
+
+### Requirement: Estado de la tabla CSV
+Con un CSV en vista de tabla, la barra de estado SHALL mostrar `Rows: <filas> | Row: <fila>` (fila del cursor contada desde 1) seguido de una vista previa de la fila, como hasta ahora.
+
+#### Scenario: Mover el cursor por la tabla
+- **WHEN** el cursor de la tabla de un CSV de 50 filas baja de la fila 1 a la 4
+- **THEN** la barra de estado muestra `Rows: 50 | Row: 4` y la vista previa de la fila 4
+
+### Requirement: Estado de la vista de texto CSV
+Con un CSV en vista de texto, la barra de estado SHALL mostrar lo mismo que para un fichero de texto, con `CSV` como lenguaje.
+
+#### Scenario: Alternar a la vista de texto
+- **WHEN** el usuario pasa un CSV a la vista de texto con el cursor al principio
+- **THEN** la barra de estado muestra `Ln 1, Col 1 | CSV`
+
+### Requirement: Actualización de la barra de estado
+La barra de estado SHALL reflejar siempre la pestaña activa: se actualiza al mover el cursor o cambiar la selección, al cambiar de pestaña o de vista, al editar y al cambiar el lenguaje tras guardar con otro nombre. Sin pestañas abiertas SHALL quedar vacía.
+
+#### Scenario: Cambio de pestaña
+- **WHEN** el usuario pasa de un CSV en vista de tabla a `notas.md`
+- **THEN** la barra de estado muestra la línea, la columna y `Markdown`
+
+#### Scenario: Cerrar la última pestaña
+- **WHEN** el usuario cierra la única pestaña abierta
+- **THEN** la barra de estado queda vacía
