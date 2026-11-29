@@ -91,7 +91,7 @@ While a dialog is open (save prompt, confirmations, settings), app shortcuts are
 
 | Keys | Action |
 |---|---|
-| `Ctrl+,` | Toggle table / raw text view |
+| `Ctrl+,` | Toggle table / raw text view (in a Markdown tab: text / rendered preview) |
 | Type a character | Start editing the cell, replacing its value (the cell shows what you type followed by `▏`) |
 | `F2` | Edit the cell keeping its value |
 | `Enter` / `Tab` / `Shift+Tab` | Commit and move down / right / left |
@@ -104,6 +104,10 @@ While a dialog is open (save prompt, confirmations, settings), app shortcuts are
 | `Ctrl+Shift+Left/Right` | Narrow / widen the column (also drag the column border with the mouse); the cursor and the scroll stay where they are |
 
 The raw text view has the same keyboard as the text editor (word movement and selection, `Shift+PgUp/PgDown`, `Esc`, `Ctrl+D`, system clipboard), without auto-pairs. There, `Tab` inserts a real tab character and never moves the focus (use `Alt+Tab`).
+
+### Markdown preview
+
+`Ctrl+,` in a Markdown tab toggles between the text and a read-only rendered preview of the current (even unsaved) text; going back keeps the cursor where it was. Saving and closing work from the preview; find, replace and go to line ask you to go back to the text first. Links in the preview never open.
 
 ### Find bar
 

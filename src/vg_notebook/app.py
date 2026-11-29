@@ -52,8 +52,8 @@ from vg_notebook.ui.modals import (
     SettingsModal,
 )
 from vg_notebook.ui.modals.goto_line_modal import GotoResult
-from vg_notebook.ui.status import status_for
-from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane, FindBar
+from vg_notebook.ui.status import preview_status, status_for
+from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane, FindBar, MarkdownPreview
 
 CSV_EXTENSIONS = frozenset({".csv", ".tsv"})
 """File extensions opened with the CSV editor."""
@@ -125,8 +125,8 @@ class VgNotebookApp(App):
         Binding(KeyEnum.CTRL_Y, "redo", "Redo", show=True, key_display="Ctrl+Y"),
         Binding(
             KeyEnum.CTRL_COMMA,
-            "toggle_csv_view",
-            "Toggle CSV View",
+            "toggle_view",
+            "Toggle View",
             show=True,
             key_display="Ctrl+,",
         ),
@@ -478,7 +478,7 @@ class VgNotebookApp(App):
             self._close_find_bar()
             self._refresh_status()
             if content is not None:
-                content.focus()
+                event.pane.focus_content()
 
     def on_tabbed_content_cleared(self, event: TabbedContent.Cleared) -> None:
         """Handle all tabs being cleared."""
@@ -500,19 +500,45 @@ class VgNotebookApp(App):
 
     # Tab selection actions (Ctrl+1 through Ctrl+9) — generated below
 
-    # ==================== CSV View Toggle ====================
+    # ==================== View Toggle (CSV table/text, Markdown text/preview) ====================
 
-    def action_toggle_csv_view(self) -> None:
-        """Toggle between CSV grid view and raw text view.
-
-        For CsvEditor, this is handled internally via Ctrl+, binding.
-        """
+    def action_toggle_view(self) -> None:
+        """Ctrl+,: CSV table <-> text, Markdown text <-> rendered preview."""
         pane = self.tab_manager.get_current_tab_pane()
         if pane is None or pane.editor is None:
             return
+        editor = pane.editor
+        if isinstance(editor, CsvEditor):
+            editor.action_toggle_view()
+        elif isinstance(editor, EditorTextArea) and editor.language == "markdown":
+            self._toggle_markdown_preview(pane, editor)
 
-        if isinstance(pane.editor, CsvEditor):
-            pane.editor.action_toggle_view()
+    def action_toggle_csv_view(self) -> None:
+        """Former name of :meth:`action_toggle_view` (kept for compatibility)."""
+        self.action_toggle_view()
+
+    def _toggle_markdown_preview(self, pane: EditorTabPane, editor: EditorTextArea) -> None:
+        if pane.preview is not None:
+            pane.preview.remove()
+            pane.preview = None
+            editor.display = True
+            editor.focus()
+        else:
+            preview = MarkdownPreview(editor.text)
+            pane.preview = preview
+            editor.display = False
+            pane.mount(preview)
+            # Focusable once mounted.
+            self.call_after_refresh(pane.focus_content)
+        self._refresh_status()
+
+    def _active_tab_previewing(self, what: str) -> bool:
+        """True (with a hint) when the active tab shows its Markdown preview."""
+        pane = self.tab_manager.get_current_tab_pane()
+        if pane is not None and pane.previewing:
+            self.notify(f"Switch to the text view (Ctrl+,) to {what}", severity="warning")
+            return True
+        return False
 
     # ==================== Editor Actions ====================
 
@@ -702,6 +728,10 @@ class VgNotebookApp(App):
             status = self.query_one("#status-bar", Static)
         except NoMatches:
             return
+        pane = self.tab_manager.get_current_tab_pane()
+        if pane is not None and pane.previewing:
+            status.update(preview_status("Markdown"))
+            return
         status.update(status_for(self.tab_manager.get_current_content()))
 
     def _is_in_active_tab(self, widget: Widget) -> bool:
@@ -755,6 +785,8 @@ class VgNotebookApp(App):
 
     def _search_target(self) -> TextArea | None:
         """The text to search in the active tab (None, with a hint, for a CSV table)."""
+        if self._active_tab_previewing("search"):
+            return None
         content = self.tab_manager.get_current_content()
         if isinstance(content, EditorTextArea):
             return content
@@ -784,6 +816,8 @@ class VgNotebookApp(App):
 
     def action_go_to_line(self) -> None:
         """Ask for a line (or a CSV row) and move the cursor there (Ctrl+G)."""
+        if self._active_tab_previewing("go to a line"):
+            return
         content = self.tab_manager.get_current_content()
         if isinstance(content, CsvEditor) and content.current_view == "grid":
             grid = content.grid

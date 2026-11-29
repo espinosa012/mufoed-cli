@@ -165,7 +165,7 @@ class TabManager:
         tabs.show_tab(pane_id)
 
         if isinstance(editor_pane, EditorTabPane) and editor_pane.editor is not None:
-            editor_pane.editor.focus()
+            editor_pane.focus_content()
             return True
         return False
 
@@ -279,7 +279,7 @@ class TabManager:
             tabs.show_tab(pane_ids[index])
             pane = tabs.get_pane(pane_ids[index])
             if isinstance(pane, EditorTabPane) and pane.editor is not None:
-                pane.editor.focus()
+                pane.focus_content()
 
     def select_next_tab(self) -> None:
         """Select the next tab (cycles to first if at end)."""
@@ -301,7 +301,7 @@ class TabManager:
         tabs.show_tab(pane_ids[next_index])
         pane = tabs.get_pane(pane_ids[next_index])
         if isinstance(pane, EditorTabPane) and pane.editor is not None:
-            pane.editor.focus()
+            pane.focus_content()
 
     def select_previous_tab(self) -> None:
         """Select the previous tab (cycles to last if at beginning)."""
@@ -323,7 +323,7 @@ class TabManager:
         tabs.show_tab(pane_ids[prev_index])
         pane = tabs.get_pane(pane_ids[prev_index])
         if isinstance(pane, EditorTabPane) and pane.editor is not None:
-            pane.editor.focus()
+            pane.focus_content()
 
     def get_next_untitled_name(self) -> str:
         """Get the next untitled file name.

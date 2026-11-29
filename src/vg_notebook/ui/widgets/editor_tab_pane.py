@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 from textual.widgets import TabPane
 
+from .markdown_preview import MarkdownPreview
+
 if TYPE_CHECKING:
     from vg_notebook.editor import EditorTextArea
     from vg_notebook.editors.csv_editor import CsvEditor
@@ -17,6 +19,20 @@ class EditorTabPane(TabPane):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._vg_editor: EditorTextArea | CsvEditor | None = None
+        self.preview: MarkdownPreview | None = None
+        """The rendered Markdown shown instead of the (hidden) editor, if any."""
+
+    @property
+    def previewing(self) -> bool:
+        """Whether the tab shows its Markdown preview."""
+        return self.preview is not None
+
+    def focus_content(self) -> None:
+        """Focus what the tab shows: its preview, or its editor."""
+        if self.preview is not None:
+            self.preview.focus()
+        elif self._vg_editor is not None:
+            self._vg_editor.focus()
 
     @property
     def editor(self) -> EditorTextArea | CsvEditor | None:

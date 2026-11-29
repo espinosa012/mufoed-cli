@@ -23,7 +23,7 @@ El editor es un "cuaderno" centrado en Markdown, pero no hay forma de ver el doc
 Por indicación del usuario, decidí yo:
 
 - **Reutilizar `Ctrl+,`** en lugar de añadir un atajo nuevo.
-- **Usar `MarkdownViewer` de Textual sin índice y con `open_links=False`.** Pulsar un enlace no abre el navegador ni navega a otros ficheros.
+- **Usar el `Markdown` de Textual con `open_links=False`, dentro de un contenedor desplazable propio**, en lugar de `MarkdownViewer`, que navega al pulsar un enlace aunque se le diga que no. Pulsar un enlace no abre el navegador ni navega a otros ficheros.
 - **Alternar en la misma pestaña, sin pantalla dividida.**
 
 ### Fuera de alcance
@@ -45,7 +45,8 @@ Por indicación del usuario, decidí yo:
 ## Impact
 
 - **Código**:
-  - `src/vg_notebook/ui/widgets/editor_tab_pane.py`: la vista previa de la pestaña;
+  - `src/vg_notebook/ui/widgets/markdown_preview.py` (nuevo) y `editor_tab_pane.py`: la vista previa de la pestaña;
+  - `src/vg_notebook/managers/tab_manager.py`: enfoca lo que muestra la pestaña;
   - `src/vg_notebook/app.py`: `action_toggle_view` y avisos en buscar e ir a línea;
   - `src/vg_notebook/ui/status.py`.
 - **Tests**: un fichero nuevo, `tests/test_markdown_preview.py`.

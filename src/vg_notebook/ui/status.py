@@ -22,6 +22,11 @@ def text_status(line: int, column: int, language_label: str, selected: int) -> s
     return status
 
 
+def preview_status(language_label: str) -> str:
+    """``Preview | Markdown`` while a tab shows its rendered preview."""
+    return f"Preview | {language_label}"
+
+
 def csv_grid_status(rows: int, row: int, values: list[str], *, header: bool = False) -> Text:
     """``Rows: 50 | Row: 4 | <preview>`` for the CSV table (``row`` counts from 1).
 
