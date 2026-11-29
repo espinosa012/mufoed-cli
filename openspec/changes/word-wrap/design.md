@@ -18,7 +18,7 @@ Vale `True` en `markdown` y en `PLAIN_TEXT`. `EditorTextArea.__init__` fija `sel
 - `Binding("alt+z", "toggle_word_wrap", priority=True)`;
 - `action_toggle_word_wrap()`, que invierte `soft_wrap` y avisa.
 
-`CsvRawEditor` lo hereda y mantiene `soft_wrap = False` por defecto. `TextArea` arranca con `soft_wrap=True`, así que `CsvRawEditor` lo fija a `False` explícitamente.
+`CsvRawEditor` lo hereda. Como `TextArea` arranca con `soft_wrap=True` (por eso hoy todo se ajusta), `CsvRawEditor` lo fija a `False` explícitamente.
 
 ### D3. App y paleta
 - `VgNotebookApp.action_toggle_word_wrap` aplica la acción al `TextArea` visible de la pestaña activa: el editor, o la vista de texto del CSV. En la tabla CSV o en la vista previa de Markdown no hace nada.
@@ -26,7 +26,7 @@ Vale `True` en `markdown` y en `PLAIN_TEXT`. `EditorTextArea.__init__` fija `sel
 
 ## Risks / Trade-offs
 
-- **Cambia lo que se ve por defecto en Markdown y texto plano**, que hoy no se ajustan. Es lo que pide el análisis para prosa, y `Alt+Z` lo deshace.
+- **Cambia lo que se ve por defecto en el código y en la vista de texto del CSV**, que hoy se ajustan. `Alt+Z` vuelve a activarlo.
 
 ## Migration Plan
 

@@ -669,6 +669,7 @@ class CsvRawEditor(KeyboardTextArea):
         self._delimiter = delimiter
         self._column_colors = column_colors or []
         self.cursor_blink = False
+        self.soft_wrap = False
         self.tab_behavior = "indent"
         self.indent_type = "tabs"
 

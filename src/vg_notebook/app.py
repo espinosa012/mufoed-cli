@@ -643,6 +643,18 @@ class VgNotebookApp(App):
         elif isinstance(editor, EditorTextArea) and editor.language == "markdown":
             self._toggle_markdown_preview(pane, editor)
 
+    def action_toggle_word_wrap(self) -> None:
+        """Palette "toggle word wrap": acts on the visible text of the active tab."""
+        pane = self.tab_manager.get_current_tab_pane()
+        if pane is None or pane.previewing:
+            return
+        editor = pane.editor
+        if isinstance(editor, CsvEditor):
+            if editor.raw_editor is not None:
+                editor.raw_editor.action_toggle_word_wrap()
+        elif isinstance(editor, EditorTextArea):
+            editor.action_toggle_word_wrap()
+
     def action_toggle_csv_view(self) -> None:
         """Former name of :meth:`action_toggle_view` (kept for compatibility)."""
         self.action_toggle_view()

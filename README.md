@@ -86,6 +86,7 @@ While a dialog is open (save prompt, confirmations, settings), app shortcuts are
 | `Shift+Arrows` | Extend the selection |
 | `Shift+PgUp` / `Shift+PgDown` | Extend the selection one page up / down. Some terminals (Terminal.app by default) keep these keys for their own scrollback and never send them to the app |
 | `Esc` | Clear the selection (the cursor stays where it was). It never moves the focus: use `Alt+Tab` |
+| `Alt+Z` / palette → **toggle word wrap** | Wrap long lines, or stop wrapping them (display only). Markdown and plain text wrap by default; code and the CSV raw view do not |
 | `Ctrl+Left/Right`, `Alt+Left/Right` | Move by word |
 | `Ctrl+Shift+Left/Right`, `Alt+Shift+Left/Right` | Select by word |
 | `Ctrl+Backspace/Delete`, `Alt+Backspace/Delete` | Delete word left / right |

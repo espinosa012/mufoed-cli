@@ -70,6 +70,8 @@ class EditorTextArea(KeyboardTextArea):
         self._assistants: list[EditingAssistant] = []
         self._pairs_assistant = PairsAssistant(self)
         self._apply_language(language)
+        # Prose wraps by default; the user's Alt+Z choice survives later language changes.
+        self.soft_wrap = support_for_language(self.language).soft_wrap
 
     def _on_mount(self, event: events.Mount) -> None:
         """Initialize text after mount."""

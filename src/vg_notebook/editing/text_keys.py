@@ -52,6 +52,7 @@ class KeyboardTextArea(TextArea):
         Binding(KeyEnum.ALT_RIGHT, "cursor_word_right", show=False, priority=True),
         Binding(KeyEnum.ALT_SHIFT_LEFT, "cursor_word_left(True)", show=False, priority=True),
         Binding(KeyEnum.ALT_SHIFT_RIGHT, "cursor_word_right(True)", show=False, priority=True),
+        Binding(KeyEnum.ALT_Z, "toggle_word_wrap", show=False, priority=True),
     ]
 
     # ==================== Clipboard Actions ====================
@@ -150,6 +151,13 @@ class KeyboardTextArea(TextArea):
         target = self.navigator.get_location_at_y_offset(cursor_location, height)
         self.scroll_relative(y=height, animate=False)
         self.move_cursor(target, select=select)
+
+    # ==================== Word Wrap ====================
+
+    def action_toggle_word_wrap(self) -> None:
+        """Wrap long lines visually, or stop wrapping them (the text never changes)."""
+        self.soft_wrap = not self.soft_wrap
+        self.app.notify("Word wrap on" if self.soft_wrap else "Word wrap off")
 
     # ==================== Escape ====================
 

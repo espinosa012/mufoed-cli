@@ -111,6 +111,8 @@ class LanguageSupport:
     pairs: frozenset[str] = CODE_PAIRS
     theme_scope: str | None = None
     """Theme section applied on top of ``common`` (None: ``common`` only)."""
+    soft_wrap: bool = False
+    """Whether new editors wrap long lines (prose: Markdown, plain text)."""
 
     def matches(self, path: Path) -> bool:
         if self.filename_rule is not None and self.filename_rule(path.name):
@@ -147,6 +149,7 @@ REGISTRY: tuple[LanguageSupport, ...] = (
         assistants=(MarkdownAssistant,),
         pairs=PROSE_PAIRS,
         theme_scope="markdown",
+        soft_wrap=True,
     ),
     LanguageSupport(
         name="json",
@@ -166,7 +169,7 @@ REGISTRY: tuple[LanguageSupport, ...] = (
     _builtin("sql", "SQL", ".sql"),
 )
 
-PLAIN_TEXT = LanguageSupport(name="", label="Plain text", pairs=PROSE_PAIRS)
+PLAIN_TEXT = LanguageSupport(name="", label="Plain text", pairs=PROSE_PAIRS, soft_wrap=True)
 """Support for files without a recognised language."""
 
 _BY_NAME = {support.name: support for support in REGISTRY}

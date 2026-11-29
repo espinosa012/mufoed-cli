@@ -57,6 +57,7 @@ class EditorCommandProvider(command.Provider):
         ("new file in explorer", "explorer_new_file", "Create a file in the explorer's folder"),
         ("new folder", "explorer_new_folder", "Create a folder in the explorer's folder"),
         ("rename or move", "explorer_rename", "Rename or move the explorer's entry"),
+        ("toggle word wrap", "toggle_word_wrap", "Wrap long lines, or stop wrapping them"),
     )
 
     async def search(self, query: str) -> command.Hits:
