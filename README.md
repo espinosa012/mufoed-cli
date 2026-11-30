@@ -67,6 +67,7 @@ resolved against the repository, and `config.json` is stored there.
 | `Ctrl+F` / palette → **find** | Find in the current file (text editor or CSV raw view): a bar opens above the status bar |
 | `Ctrl+R` / palette → **replace** | Find and replace (`Ctrl+H` is not used: terminals send it as Backspace) |
 | `Ctrl+G` / palette → **go to line** | Go to `line` or `line:column`; in the CSV table, go to a data row |
+| `Ctrl+Left` / `Ctrl+Right` (in the sidebar) | Narrow / widen the sidebar by 2 columns (12–60), saved like a mouse resize |
 | `F4` / `F7` (in the sidebar) | New file / new folder in the selected folder (missing folders are created; a new file is opened). Also palette → **new file in explorer**, **new folder** |
 | `F2` (in the sidebar) | Rename or move the selected file or folder (type a new path relative to the explorer root). Open tabs follow it and keep unsaved changes. Also palette → **rename or move** |
 | Type (in the sidebar) | Filter the explorer: only entries whose name contains the text (and their folders) are shown, matches in yellow; the text is shown on the sidebar's top border. `Backspace` edits it, `Esc` restores the tree as it was. Space toggles folders unless a filter is active |

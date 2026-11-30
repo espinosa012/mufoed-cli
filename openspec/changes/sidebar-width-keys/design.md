@@ -10,7 +10,7 @@
 ### D1. Bindings en el árbol
 - `ctrl+right` → `widen_sidebar`, `ctrl+left` → `narrow_sidebar`.
 - Las dos acciones llaman a `_resize_by(±2)`: ajustan el ancho a los límites, fijan `styles.width` y publican `WidthChanged`, que ya guarda la app.
-- El ancho actual es `self.size.width` si ya tiene tamaño; si no, el inicial.
+- El ancho actual es `self.outer_size.width` (con el borde, igual que `styles.width`) si ya tiene tamaño; si no, el inicial. El código del ratón pasa a usar también `outer_size`: con `size` se perdía una columna en cada arrastre.
 
 ## Risks / Trade-offs
 

@@ -8,6 +8,7 @@ El ancho del explorador solo se puede cambiar arrastrando su borde con el ratón
 
 - Con el foco en el explorador, `Ctrl+→` lo ensancha 2 columnas y `Ctrl+←` lo estrecha 2, dentro de los límites de siempre (12–60).
 - El ancho se guarda en `config.json` igual que al arrastrar con el ratón, y se restaura al arrancar.
+- **Arreglo encontrado al implementar:** el redimensionado con el ratón medía el ancho sin el borde (`size` en lugar de `outer_size`). Cada arrastre empezaba una columna más estrecho y guardaba una menos de la que se veía. Ahora se usa el ancho exterior en los dos casos.
 
 ### Decisiones tomadas sin preguntar
 

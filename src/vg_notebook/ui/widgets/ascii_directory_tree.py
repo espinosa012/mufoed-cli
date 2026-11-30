@@ -40,7 +40,11 @@ class AsciiDirectoryTree(DirectoryTree):
         Binding(KeyEnum.F2, "request_rename", show=False, priority=True),
         Binding(KeyEnum.F4, "request_new_file", show=False, priority=True),
         Binding(KeyEnum.F7, "request_new_folder", show=False, priority=True),
+        Binding(KeyEnum.CTRL_RIGHT, "widen_sidebar", show=False, priority=True),
+        Binding(KeyEnum.CTRL_LEFT, "narrow_sidebar", show=False, priority=True),
     ]
+
+    WIDTH_STEP = 2
 
     MIN_WIDTH = 12
     MAX_WIDTH = 60
@@ -122,14 +126,29 @@ class AsciiDirectoryTree(DirectoryTree):
         if target is not None:
             self.post_message(self.DeleteRequested(Path(target)))
 
+    def action_widen_sidebar(self) -> None:
+        self._resize_by(self.WIDTH_STEP)
+
+    def action_narrow_sidebar(self) -> None:
+        self._resize_by(-self.WIDTH_STEP)
+
+    def _resize_by(self, delta: int) -> None:
+        """Change the width by ``delta`` columns (within the limits) and report it."""
+        current = self.outer_size.width or self._initial_width or self.MIN_WIDTH
+        width = max(self.MIN_WIDTH, min(current + delta, self.MAX_WIDTH))
+        if width == current:
+            return
+        self.styles.width = width
+        self.post_message(self.WidthChanged(width))
+
     def on_mouse_down(self, event: events.MouseDown) -> None:
         if self._resizing:
             return
-        right_edge = self.size.width - 1
+        right_edge = self.outer_size.width - 1
         if right_edge - 3 <= event.x <= right_edge + 1:
             self._resizing = True
             self._resize_start_x = event.x
-            self._resize_start_width = self.size.width
+            self._resize_start_width = self.outer_size.width
             self.capture_mouse()
             event.stop()
 
@@ -137,7 +156,7 @@ class AsciiDirectoryTree(DirectoryTree):
         if self._resizing:
             self.release_mouse()
             self._resizing = False
-            self.post_message(self.WidthChanged(self.size.width))
+            self.post_message(self.WidthChanged(self.outer_size.width))
             event.stop()
 
     def on_mouse_move(self, event: events.MouseMove) -> None:
@@ -145,7 +164,7 @@ class AsciiDirectoryTree(DirectoryTree):
             return
         dx = event.x - self._resize_start_x
         new_width = max(self.MIN_WIDTH, min(self._resize_start_width + dx, self.MAX_WIDTH))
-        if new_width != self.size.width:
+        if new_width != self.outer_size.width:
             self.styles.width = new_width
 
     # ------------------------------------------------------------------ filter
