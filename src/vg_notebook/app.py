@@ -28,6 +28,7 @@ from textual.widgets import (
     TabbedContent,
     TextArea,
 )
+from textual.worker import get_current_worker
 
 from vg_notebook.documents import (
     CloseRequested,
@@ -92,6 +93,9 @@ DISK_CHECK_SECONDS = 2.0
 
 CSV_EXTENSIONS = frozenset({".csv", ".tsv"})
 """File extensions opened with the CSV editor."""
+
+LARGE_FILE_BYTES = 2 * 1024 * 1024
+"""Text and CSV files above this size ask before opening (building the editor takes seconds)."""
 
 
 class VgNotebookApp(App):
@@ -258,6 +262,8 @@ class VgNotebookApp(App):
         self._startup_file: Path | None = None
         # Disk signature of each open file when the app last read or wrote it.
         self._disk_signatures: dict[Path, tuple[int, int] | None] = {}
+        # Paths waiting for the large-file question or a PDF extraction
+        self._opening: set[Path] = set()
         self._reported_clashes: set[frozenset[tuple[str, str]]] = set()
         self._git_repo: Path | None = None
         self._git_branch: git.BranchInfo | None = None
@@ -449,7 +455,10 @@ class VgNotebookApp(App):
         return editor
 
     def _open_file_in_tab(self, file_path: Path) -> None:
-        """Open a file in a new or existing tab.
+        """Open a file the user asked for, in a new or existing tab.
+
+        PDFs are extracted in a thread; text and CSV files above ``LARGE_FILE_BYTES``
+        ask first. A path whose question or extraction is pending is ignored.
 
         Args:
             file_path: Path to the file to open
@@ -461,14 +470,84 @@ class VgNotebookApp(App):
             if self.tab_manager.focus_open_file(file_path):
                 self._refresh_status()
             return
-
-        editor = self._build_editor(file_path)
-        if editor is None:
+        if file_path in self._opening:
             return
+        if file_path.suffix.lower() == ".pdf":
+            self._open_pdf_in_background(file_path)
+            return
+        size = FileManager.file_size(file_path)
+        if size is not None and size > LARGE_FILE_BYTES:
+            self._confirm_large_file(file_path, size)
+            return
+        self._open_now(file_path)
+
+    def _open_now(self, file_path: Path) -> None:
+        """Read ``file_path`` and open it in a new tab (it is not open yet)."""
+        editor = self._build_editor(file_path)
+        if editor is not None:
+            self._add_opened_tab(file_path, editor)
+
+    def _add_opened_tab(self, file_path: Path, editor: EditorTextArea | CsvEditor) -> None:
+        """Show a freshly built editor for ``file_path`` in a new tab."""
         self.tab_manager.add_tab(editor, file_path.name, file_path)
         self._remember_disk(file_path)
         self.config_manager.add_recent_file(file_path)
         self._refresh_status()
+
+    def _confirm_large_file(self, file_path: Path, size: int) -> None:
+        """Ask before opening a file big enough to take seconds to show."""
+        self._opening.add(file_path)
+
+        def answered(yes: bool | None) -> None:
+            self._opening.discard(file_path)
+            if yes and not self.tab_manager.is_file_open(file_path):
+                self._open_now(file_path)
+
+        megabytes = size / (1024 * 1024)
+        self.push_screen(
+            ConfirmModal(
+                f"{file_path.name} is {megabytes:.1f} MB and may take a few seconds to open. "
+                "Open it?"
+            ),
+            answered,
+        )
+
+    def _open_pdf_in_background(self, file_path: Path) -> None:
+        """Extract a PDF's text in a thread, then open it read-only."""
+        self._opening.add(file_path)
+        self.notify(f"Reading {file_path.name}…")
+
+        def work() -> None:
+            worker = get_current_worker()
+            text: str | None = None
+            error: Exception | None = None
+            try:
+                # In a separate process: pdfplumber in a thread would hold the GIL
+                text = FileManager.extract_pdf_text_isolated(file_path)
+            except (OSError, RuntimeError) as exc:
+                error = exc
+            # The app may be closing (it waits for this thread): calling back would deadlock
+            if worker.is_cancelled:
+                return
+            try:
+                self.call_from_thread(self._finish_pdf, file_path, text, error)
+            except RuntimeError:
+                pass  # The app closed while the PDF was being read
+
+        self.run_worker(work, thread=True, group="pdf", exit_on_error=False)
+
+    def _finish_pdf(self, file_path: Path, text: str | None, error: Exception | None) -> None:
+        """Open the extracted PDF text, or report why it could not be read."""
+        self._opening.discard(file_path)
+        if isinstance(error, RuntimeError):
+            self.push_screen(InfoModal(str(error)))
+            return
+        if error is not None or text is None:
+            self.notify(f"Cannot read {file_path}", severity="error")
+            return
+        if self.tab_manager.is_file_open(file_path):
+            return
+        self._add_opened_tab(file_path, self._create_text_editor(file_path, text, None, True))
 
     def _build_editor(self, file_path: Path) -> EditorTextArea | CsvEditor | None:
         """Read ``file_path`` into an editor (None, after telling the user, if it fails)."""

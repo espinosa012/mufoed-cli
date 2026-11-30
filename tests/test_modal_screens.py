@@ -8,7 +8,7 @@ import pytest
 from textual.app import App, ComposeResult
 from textual.widgets import TabbedContent
 
-from conftest import answer_filename, settle
+from conftest import answer_filename, settle, wait_workers
 from vg_notebook.app import VgNotebookApp
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.ui.modals import (
@@ -200,6 +200,7 @@ class TestFlujos:
 
 async def _open(app, pilot, path: Path) -> None:
     app._open_file_in_tab(path)
+    await wait_workers(pilot, "pdf")  # PDFs are extracted in a thread worker
     await settle(pilot)
 
 

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import errno
+import json
 import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import send2trash
@@ -17,6 +20,42 @@ except ImportError:  # pragma: no cover
 from vg_notebook.documents import EditableDocument
 from vg_notebook.editors.csv_document import CsvDocument
 from vg_notebook.managers.atomic_write import atomic_write_text
+
+PDF_READER_MODULE = "vg_notebook.managers.pdf_reader"
+"""Module run as a separate process to extract a PDF's text."""
+
+
+def extract_pdf_text_in_process(file_path: Path) -> str:
+    """:meth:`FileManager.extract_pdf_text` run in a separate Python process.
+
+    ``pdfplumber`` is pure Python: in a thread it holds the GIL and stalls the UI. The
+    child is ``python -I -m vg_notebook.managers.pdf_reader <path>`` with its own pipes
+    (``-I``: a stray module in the working directory is never imported).
+
+    Raises:
+        RuntimeError: The PDF cannot be read, or the reader process failed
+    """
+    try:
+        result = subprocess.run(
+            [sys.executable, "-I", "-m", PDF_READER_MODULE, str(file_path)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=False,
+        )
+    except OSError as error:
+        raise RuntimeError(f"Cannot open PDF '{file_path.name}': {error}") from error
+    try:
+        payload = json.loads(result.stdout)
+    except ValueError:
+        payload = None
+    if isinstance(payload, dict) and isinstance(payload.get("text"), str):
+        return payload["text"]
+    if isinstance(payload, dict) and isinstance(payload.get("error"), str):
+        raise RuntimeError(payload["error"])
+    detail = result.stderr.decode(errors="replace").strip().splitlines()
+    reason = detail[-1] if detail else f"exit code {result.returncode}"
+    raise RuntimeError(f"Cannot open PDF '{file_path.name}': the PDF reader failed ({reason}).")
+
 
 PROJECT_FILES_LIMIT = 20_000
 """Most files listed by quick open."""
@@ -35,6 +74,14 @@ class FileManager:
         except OSError:
             return None
         return stat.st_mtime_ns, stat.st_size
+
+    @staticmethod
+    def file_size(path: Path) -> int | None:
+        """Size of ``path`` in bytes, or None if it cannot be read."""
+        try:
+            return path.stat().st_size
+        except OSError:
+            return None
 
     @staticmethod
     def create_file(path: Path) -> None:
@@ -161,6 +208,11 @@ class FileManager:
             raise
         except Exception as error:
             raise RuntimeError(f"Cannot open PDF '{file_path.name}': {error}") from error
+
+    @staticmethod
+    def extract_pdf_text_isolated(file_path: Path) -> str:
+        """:meth:`extract_pdf_text` in a separate process (see ``extract_pdf_text_in_process``)."""
+        return extract_pdf_text_in_process(file_path)
 
     @staticmethod
     def _is_pdf_encrypted(pdf) -> bool:

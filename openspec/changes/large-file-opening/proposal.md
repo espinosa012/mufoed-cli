@@ -11,12 +11,12 @@ Abrir ciertos ficheros congela la interfaz durante segundos, sin aviso y sin que
 | CSV de 9 MB (200 000 filas) | 9,8 s |
 
 §4.9 del análisis (`notes/analisis-2026-11-27.md`) atribuía el problema a la lectura del disco, pero las mediciones lo desmienten: leer 20 MB cuesta 6 ms. El tiempo se va en dos sitios:
-- **La extracción del PDF**, una función pura que sí puede ir a un hilo.
+- **La extracción del PDF**, una función pura que se puede sacar del hilo de la interfaz.
 - **La construcción del widget**: `TextArea` cuesta unos 0,3 s por MB incluso sin resaltado, y la tabla del CSV rellena todas las filas. Esto ocurre en el hilo de la interfaz y no se puede mover.
 
 ## What Changes
 
-- **PDF en segundo plano.** El texto de un PDF se extrae en un hilo:
+- **PDF en segundo plano.** El texto de un PDF se extrae en un proceso aparte, lanzado desde un worker:
   - aparece el aviso `Reading <nombre>…` y la interfaz sigue respondiendo;
   - al terminar, se abre la pestaña de solo lectura como hasta ahora;
   - un PDF cifrado o ilegible sigue mostrando el diálogo informativo;
@@ -54,7 +54,8 @@ _Ninguna._
 ## Impact
 
 - **Código**:
-  - `app.py`: `_open_file_in_tab` confirma los ficheros grandes y lleva los PDF a un worker en hilo; nuevo `_opening` (rutas pendientes); `LARGE_FILE_BYTES`;
-  - `managers/file_manager.py`: `file_size(path)`.
+  - `app.py`: `_open_file_in_tab` confirma los ficheros grandes y lleva los PDF a un worker en hilo, que lanza el proceso lector; nuevo `_opening` (rutas pendientes); `LARGE_FILE_BYTES`;
+  - `managers/file_manager.py`: `file_size(path)`, `extract_pdf_text_in_process` y `FileManager.extract_pdf_text_isolated`;
+  - `managers/pdf_reader.py` (nuevo): el lector que se ejecuta como proceso aparte.
 - **Tests**: `tests/test_large_files.py` (nuevo); los tests que abren PDF esperan a que termine el worker (`test_main.py`, `test_modal_screens.py`).
 - **Documentación**: README, AGENTS.md y §4.9 del análisis.

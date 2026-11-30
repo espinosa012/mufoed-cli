@@ -6,6 +6,7 @@ import pytest
 from textual.app import App
 from textual.widgets import Button, Static, TabbedContent
 
+from conftest import wait_workers
 from vg_notebook.app import VgNotebookApp
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editor import EditorTextArea
@@ -340,8 +341,10 @@ class TestAppInit:
         app = VgNotebookApp(start_path=tmp_path)
         async with app.run_test() as pilot:
             app._open_file_in_tab(file_path)
+            # The PDF text is extracted in a thread worker, then the tab mounts
+            await wait_workers(pilot, "pdf")
             await pilot.pause()
-            await pilot.pause()  # Extra pause for async tab mounting
+            await pilot.pause()
 
             tabs = app.query_one("#main-tabs", TabbedContent)
             pane = tabs.active_pane

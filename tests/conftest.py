@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,30 @@ async def settle(pilot, times: int = 2) -> None:
     """Let queued messages, workers and screen changes run."""
     for _ in range(times):
         await pilot.pause()
+
+
+@pytest.fixture(autouse=True)
+def _pdf_in_this_process(monkeypatch):
+    """Read PDFs in the test process, so tests can fake ``pdfplumber`` / ``extract_pdf_text``.
+
+    ``tests/test_large_files.py`` checks the real reader process with
+    ``file_manager.extract_pdf_text_in_process``.
+    """
+    from vg_notebook.managers.file_manager import FileManager
+
+    monkeypatch.setattr(
+        FileManager,
+        "extract_pdf_text_isolated",
+        staticmethod(lambda path: FileManager.extract_pdf_text(path)),
+    )
+
+
+async def wait_workers(pilot, group: str, *, timeout: float = 10.0) -> None:
+    """Wait until the app's workers of ``group`` finish (never all workers: the explorer's
+    ``DirectoryTree`` keeps a loader worker running for the app's whole life)."""
+    workers = [w for w in pilot.app.workers if w.group == group]
+    await asyncio.wait_for(asyncio.gather(*(w.wait() for w in workers)), timeout)
+    await settle(pilot)
 
 
 async def modal_result(modal, *keys: str, click: str | None = None):

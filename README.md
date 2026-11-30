@@ -170,8 +170,10 @@ Every 5 seconds the text of each tab with unsaved changes (untitled tabs too, re
 | `.json` | `{`/`[` expand into indented blocks, key quotes insert `: `, `Enter` adds a trailing comma |
 | `.env`, `.env.*`, `*.env` | Env highlighting; `Space`/`Enter` after a bare key inserts `=` |
 | `.csv`, `.tsv` | Table view and raw view. The delimiter (`,` `;` `\|` or tab) is detected per file (`.tsv` is always tab) and kept when saving; quoted values, multi-line cells, ragged rows, line endings and the final newline are preserved, and saving an unchanged file leaves it byte-for-byte identical. Column colors come from the theme; column widths are remembered per file |
-| `.pdf` | Read-only extracted text with `--- Page N ---` markers; encrypted PDFs show an error dialog |
+| `.pdf` | Read-only extracted text with `--- Page N ---` markers; encrypted PDFs show an error dialog. The text is extracted in the background (`Reading doc.pdf…`): you can keep working and the tab opens when it is ready |
 | Others | Highlighting by extension (`.py`, `.toml`, `.yaml`, `.html`, `.css`, `.js`, `.ts`, `.sh`, `.sql`) or plain text |
+
+Text and CSV files larger than 2 MB ask before opening (`big.md is 5.0 MB and may take a few seconds to open. Open it?`): showing them takes about a second per 3 MB of text, and a large CSV table longer. Restoring the session, reloading a file changed on disk and recovering backups never ask.
 
 ## Configuration
 
