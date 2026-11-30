@@ -9,6 +9,7 @@ from typing import TypedDict
 from vg_notebook.managers.atomic_write import atomic_write_text
 
 RECENT_FILES_LIMIT = 20
+AUTOSAVE_MIN_SECONDS = 2
 
 
 class SessionFile(TypedDict):
@@ -106,6 +107,11 @@ class ConfigManager:
             self._save_config()
 
     @property
+    def autosave_seconds(self) -> int:
+        """Autosave interval in seconds (0: off; positive values are at least 2)."""
+        return self._config["autosave_seconds"]
+
+    @property
     def keybindings(self) -> dict[str, str]:
         """``keybindings``: binding id -> key (or comma-separated keys), as written."""
         return dict(self._config["keybindings"])
@@ -130,6 +136,7 @@ class ConfigManager:
             "sessions": {},
             "recent_files": [],
             "keybindings": {},
+            "autosave_seconds": 0,
         }
         if not self._config_path.exists():
             return default
@@ -162,6 +169,9 @@ class ConfigManager:
         recent = raw.get("recent_files")
         if isinstance(recent, list):
             result["recent_files"] = [p for p in recent if isinstance(p, str)][:RECENT_FILES_LIMIT]
+        autosave = raw.get("autosave_seconds")
+        if isinstance(autosave, int) and not isinstance(autosave, bool) and autosave > 0:
+            result["autosave_seconds"] = max(AUTOSAVE_MIN_SECONDS, autosave)
         keybindings = raw.get("keybindings")
         if isinstance(keybindings, dict):
             result["keybindings"] = {

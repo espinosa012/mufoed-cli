@@ -243,6 +243,8 @@ class VgNotebookApp(App):
         elif self.config_manager.session_for(self._root_dir) is not None:
             self.run_worker(self._restore_session(), group="session")
         self.set_interval(DISK_CHECK_SECONDS, self.check_disk_changes)
+        if self.config_manager.autosave_seconds > 0:
+            self.set_interval(self.config_manager.autosave_seconds, self.autosave)
         self._apply_keymap()
         self._refresh_status()
 
@@ -437,7 +439,9 @@ class VgNotebookApp(App):
                 return False
         return self._save_content(editor, file_path)
 
-    def _save_content(self, content: EditableDocument, file_path: Path) -> bool:
+    def _save_content(
+        self, content: EditableDocument, file_path: Path, *, quiet: bool = False
+    ) -> bool:
         """Save content to disk.
 
         Args:
@@ -463,7 +467,8 @@ class VgNotebookApp(App):
             if was_new_file and file_path.is_relative_to(self._root_dir):
                 self._refresh_sidebar()
 
-            self.notify(f"Saved {file_path.name}")
+            if not quiet:
+                self.notify(f"Saved {file_path.name}")
             return True
         except OSError as e:
             self.notify(f"Save failed: {e}", severity="error")
@@ -904,6 +909,20 @@ class VgNotebookApp(App):
                 answer,
             )
             return  # One question at a time; the next check sees the others.
+
+    def autosave(self) -> None:
+        """Quietly save named, dirty, writable tabs whose file did not change on disk."""
+        if isinstance(self.screen, ModalScreen):
+            return
+        for document in self.tab_manager.documents():
+            path = document.file_path
+            if path is None or not document.dirty or document.is_read_only:
+                continue
+            resolved = path.resolve()
+            known = self._disk_signatures.get(resolved)
+            if known is not None and FileManager.disk_signature(resolved) != known:
+                continue  # Changed outside the app: check_disk_changes asks about it.
+            self._save_content(document, path, quiet=True)
 
     async def _reload_tab(self, path: Path, *, notify: bool) -> None:
         """Replace the editor of ``path``'s tab with a fresh one read from disk."""

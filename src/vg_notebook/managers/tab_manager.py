@@ -235,6 +235,10 @@ class TabManager:
 
         return pane_id, _add_and_focus
 
+    def documents(self) -> list[EditorTextArea | CsvEditor]:
+        """The document of every tab, in tab order."""
+        return [pane.editor for pane in self.panes() if pane.editor is not None]
+
     def open_paths(self) -> list[Path]:
         """Paths of the files open in tabs."""
         return list(self._open_files)
