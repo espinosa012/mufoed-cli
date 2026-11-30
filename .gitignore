@@ -32,3 +32,4 @@ config.json
 # IDEs
 .idea/
 .vscode/
+.vg-notebook-backups/

@@ -156,6 +156,10 @@ Git operations, also from the command palette, act on the repository of the expl
 
 Every 2 seconds vg-notebook checks whether open files were changed by another program. A tab without unsaved changes is reloaded (the cursor stays where it was); a tab with unsaved changes asks whether to reload and lose them. If a file is deleted on disk you are told once and the tab stays open: saving recreates it.
 
+### Backups and recovery
+
+Every 5 seconds the text of each tab with unsaved changes (untitled tabs too, read-only ones not) is copied to `.vg-notebook-backups/` in the working directory, next to `config.json`. The original file is never written. A tab's backup goes away when it is saved or closed, and a normal quit (`Ctrl+Q`) removes them all, so backups only remain after a crash, a closed terminal or a killed process. On the next start the app offers to recover them: each document opens with the recovered text as an unsaved change (in text, undo goes back to the version on disk); answering No discards them. Backups of another instance that is still running are never offered.
+
 ## File types
 
 | File | Behavior |

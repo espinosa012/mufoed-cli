@@ -39,6 +39,7 @@ from vg_notebook.editor import EditorTextArea
 from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
 from vg_notebook.managers import git
 from vg_notebook.managers.atomic_write import atomic_write_text
+from vg_notebook.managers.backup_manager import Backup, BackupManager
 from vg_notebook.managers.config_manager import ConfigManager, SessionFile
 from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
@@ -72,6 +73,9 @@ KEY_PATTERN = re.compile(r"[a-z0-9_]+(\+[a-z0-9_]+)*")
 
 GIT_REFRESH_SECONDS = 5.0
 """How often the explorer's git marks are recomputed."""
+
+BACKUP_SECONDS = 5.0
+"""How often unsaved text is copied to the backup folder."""
 
 SPLIT_REFRESH_SECONDS = 0.3
 """Pause after the last edit before the split preview renders again."""
@@ -248,6 +252,10 @@ class VgNotebookApp(App):
         self._disk_signatures: dict[Path, tuple[int, int] | None] = {}
         self._reported_clashes: set[frozenset[tuple[str, str]]] = set()
         self._git_repo: Path | None = None
+        self.backups = BackupManager()
+        self._backed_up: dict[str, int] = {}
+        """Backup key -> hash of the text last written for it."""
+        self._backup_error_shown = False
 
         # Handle start path
         if start_path is not None:
@@ -272,8 +280,11 @@ class VgNotebookApp(App):
     def on_mount(self) -> None:
         if self._startup_file is not None:
             self.call_later(self._open_startup_file)
-        elif self.config_manager.session_for(self._root_dir) is not None:
-            self.run_worker(self._restore_session(), group="session")
+        session_worker = None
+        if self._startup_file is None and self.config_manager.session_for(self._root_dir):
+            session_worker = self.run_worker(self._restore_session(), group="session")
+        self.set_interval(BACKUP_SECONDS, self.backup_unsaved)
+        self.run_worker(self._recover_backups(session_worker), group="recovery")
         self.set_interval(DISK_CHECK_SECONDS, self.check_disk_changes)
         if self.config_manager.autosave_seconds > 0:
             self.set_interval(self.config_manager.autosave_seconds, self.autosave)
@@ -343,14 +354,18 @@ class VgNotebookApp(App):
         """Handle file selection from directory tree."""
         self._open_file_in_tab(event.path)
 
-    def _create_csv_editor(self, file_path: Path) -> CsvEditor:
+    def _create_csv_editor(self, file_path: Path, text: str | None = None) -> CsvEditor:
         """Read a CSV/TSV file into a CsvEditor (delimiter detected per file).
+
+        With ``text``, the editor shows it as an unsaved change of the file (recovery).
 
         Raises:
             OSError: If the file cannot be read
             UnicodeDecodeError: If the file is not valid UTF-8
         """
         document = FileManager.read_csv(file_path, self.config_manager.csv_delimiter)
+        if text is not None:
+            document.set_text(text)
         stored_widths = self.config_manager.column_widths.get(str(file_path.resolve()))
         return CsvEditor(document=document, file_path=file_path, column_widths=stored_widths)
 
@@ -870,7 +885,7 @@ class VgNotebookApp(App):
             self._start_flow(self._quit_flow(dirty_editors, session))
         else:
             self._save_session(session)
-            self.exit()
+            self._exit_cleanly()
 
     async def _resolve_unsaved(self, editor: EditableDocument) -> bool:
         """Ask what to do with ``editor``'s changes. True means "go on" (saved or discarded)."""
@@ -900,6 +915,14 @@ class VgNotebookApp(App):
             # The asked-about editor, which is not necessarily the active tab (B3).
             self.tab_manager.remove_tab_for_editor(editor)
         self._save_session(session)
+        self._exit_cleanly()
+
+    def _exit_cleanly(self) -> None:
+        """A normal quit: nothing is left to recover."""
+        try:
+            self.backups.clear()
+        except OSError:
+            pass
         self.exit()
 
     # ==================== Configurable shortcuts ====================
@@ -1169,6 +1192,85 @@ class VgNotebookApp(App):
         await self._reload_tab(path, notify=False)
         self.notify(f"Restored {path.name} from {version.short}")
         self.refresh_git_status()
+
+    # ==================== Backups ====================
+
+    def backup_unsaved(self) -> None:
+        """Copy the text of unsaved, writable tabs to the backup folder (only when it changed)."""
+        live: dict[str, EditableDocument] = {}
+        for document in self.tab_manager.documents():
+            if document.dirty and not document.is_read_only:
+                live[f"{id(document):x}"] = document
+        try:
+            for key in [key for key in self._backed_up if key not in live]:
+                self.backups.remove(key)
+                del self._backed_up[key]
+            for key, document in live.items():
+                text = document.text_to_save()
+                if self._backed_up.get(key) == hash(text):
+                    continue
+                self.backups.write(key, document.file_path, document.display_name, text)
+                self._backed_up[key] = hash(text)
+        except OSError as error:
+            if not self._backup_error_shown:
+                self._backup_error_shown = True
+                self.notify(f"Cannot write backups: {error}", severity="warning")
+
+    async def _recover_backups(self, session_worker=None) -> None:
+        """Offer the backups left by an instance that did not quit normally."""
+        if session_worker is not None:
+            await session_worker.wait()
+        orphans = await asyncio.to_thread(self.backups.orphans)
+        if not orphans:
+            return
+        recover = await self.push_screen_wait(
+            ConfirmModal(
+                f"Recover {len(orphans)} unsaved document(s) from a session that did not "
+                "end properly? No discards them."
+            )
+        )
+        if recover:
+            for backup in orphans:
+                await self._recover(backup)
+            self._refresh_status()
+            self.notify(f"Recovered {len(orphans)} document(s): save them to keep them")
+        self.backups.discard(orphans)
+
+    async def _recover(self, backup: Backup) -> None:
+        """Open ``backup``'s text as an unsaved change of its file (or of an untitled tab)."""
+        path = backup.path.resolve() if backup.path is not None else None
+        pending: str | None = backup.text
+        editor: EditorTextArea | CsvEditor | None = None
+        if path is not None and path.is_file():
+            if path.suffix.lower() in CSV_EXTENSIONS:
+                try:
+                    editor = self._create_csv_editor(path, backup.text)
+                    pending = None
+                except (OSError, UnicodeDecodeError):
+                    editor = None
+            else:
+                editor = self._build_editor(path)
+            if editor is None or editor.is_read_only:
+                return
+            old = self.tab_manager.editor_for_path(path)
+            if isinstance(old, EditorTextArea | CsvEditor):
+                await self.tab_manager.replace_editor(old, editor)
+                self.tab_manager.update_tab_label(editor)
+            else:
+                await self.tab_manager.add_tab_async(editor, path.name, path)
+            self._remember_disk(path)
+        else:
+            language = "markdown" if path is not None and path.suffix.lower() == ".md" else None
+            if path is None:
+                name = self.tab_manager.get_next_untitled_name()
+                editor = EditorTextArea("", file_path=None, language=language, untitled_name=name)
+                await self.tab_manager.add_tab_async(editor, name)
+            else:
+                editor = EditorTextArea("", file_path=path, language=language)
+                await self.tab_manager.add_tab_async(editor, path.name, path)
+        if pending is not None and isinstance(editor, EditorTextArea):
+            editor.replace(pending, (0, 0), editor.document.end)
+            editor.cursor_location = (0, 0)
 
     # ==================== Changes on disk ====================
 
