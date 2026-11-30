@@ -10,6 +10,7 @@ from pathlib import Path
 from conftest import settle
 from vg_notebook.app import VgNotebookApp
 from vg_notebook.editor import EditorTextArea
+from vg_notebook.managers.backup_manager import BACKUP_FOLDER
 from vg_notebook.managers.config_manager import ConfigManager
 
 
@@ -86,8 +87,11 @@ async def test_disabled_by_default_and_untitled_tabs(tmp_path: Path):
         assert path.read_text() == "uno\n"
         app.autosave()  # Even when called directly, untitled tabs are skipped.
         await _wait(pilot)
-        # Only the file itself and the app's config.json (recent files) exist.
-        assert {p.name for p in tmp_path.iterdir()} <= {"a.md", "config.json"}
+        # Only the file itself and the app's config.json (recent files) exist. The backup
+        # folder may too: backups (every BACKUP_SECONDS) are not autosave, and on a slow
+        # runner the timer fires while this test waits.
+        written = {p.name for p in tmp_path.iterdir()} - {BACKUP_FOLDER}
+        assert written <= {"a.md", "config.json"}
 
 
 async def test_read_only_is_skipped(tmp_path: Path):
