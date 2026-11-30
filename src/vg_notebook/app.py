@@ -36,6 +36,7 @@ from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editing.text_keys import EDITOR_SHORTCUT_IDS
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
+from vg_notebook.managers import git
 from vg_notebook.managers.config_manager import ConfigManager, SessionFile
 from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
@@ -50,6 +51,7 @@ from vg_notebook.ui.commands import (
 from vg_notebook.ui.modals import (
     ConfirmModal,
     DeleteConfirmModal,
+    DiffModal,
     FilenamePromptModal,
     GotoLineModal,
     InfoModal,
@@ -62,6 +64,9 @@ from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane, FindBar, M
 
 KEY_PATTERN = re.compile(r"[a-z0-9_]+(\+[a-z0-9_]+)*")
 """A key as written in config.json ``keybindings`` (e.g. ``ctrl+k``, ``f2``)."""
+
+GIT_REFRESH_SECONDS = 5.0
+"""How often the explorer's git marks are recomputed."""
 
 DISK_CHECK_SECONDS = 2.0
 """How often open files are checked for changes made outside the app."""
@@ -216,6 +221,7 @@ class VgNotebookApp(App):
         # Disk signature of each open file when the app last read or wrote it.
         self._disk_signatures: dict[Path, tuple[int, int] | None] = {}
         self._reported_clashes: set[frozenset[tuple[str, str]]] = set()
+        self._git_repo: Path | None = None
 
         # Handle start path
         if start_path is not None:
@@ -246,6 +252,10 @@ class VgNotebookApp(App):
         if self.config_manager.autosave_seconds > 0:
             self.set_interval(self.config_manager.autosave_seconds, self.autosave)
         self._apply_keymap()
+        self._git_repo = git.repo_root(self._root_dir)
+        if self._git_repo is not None:
+            self.refresh_git_status()
+            self.set_interval(GIT_REFRESH_SECONDS, self.refresh_git_status)
         self._refresh_status()
 
     # ==================== Command Palette ====================
@@ -458,6 +468,7 @@ class VgNotebookApp(App):
 
             FileManager.save_document(content, file_path)
             self._remember_disk(file_path)
+            self.refresh_git_status()
 
             if previous_path != file_path:
                 self.tab_manager.register_saved_path(content, file_path)
@@ -869,6 +880,48 @@ class VgNotebookApp(App):
                 severity="warning",
             )
 
+    # ==================== Git ====================
+
+    def refresh_git_status(self) -> None:
+        """Recompute the explorer's git marks in a thread (one at a time)."""
+        repo = self._git_repo
+        if repo is None:
+            return
+
+        def work() -> None:
+            marks = git.status(repo)
+            self.call_from_thread(self._show_git_status, marks)
+
+        self.run_worker(work, thread=True, group="git", exclusive=True)
+
+    def _show_git_status(self, marks: dict[Path, str]) -> None:
+        try:
+            self._sidebar.set_git_status(marks)
+        except NoMatches:
+            pass
+
+    def action_git_diff(self) -> None:
+        """Palette "git diff": the active file's changes against HEAD."""
+        repo = self._git_repo
+        if repo is None:
+            self.notify("Not in a git repository", severity="warning")
+            return
+        content = self.tab_manager.get_current_content()
+        path = content.file_path if content is not None else None
+        if path is None:
+            self.notify("No file to diff", severity="warning")
+            return
+        text = git.diff(repo, Path(path).resolve())
+        if text is None:
+            self.notify(f"Cannot get the diff of {path.name}", severity="error")
+            return
+        if not text.strip():
+            self.notify(f"No changes in {path.name}")
+            return
+        shown = Path(path).resolve()
+        title = shown.relative_to(repo).as_posix() if shown.is_relative_to(repo) else str(shown)
+        self.push_screen(DiffModal(f"Diff: {title}", text))
+
     # ==================== Changes on disk ====================
 
     def _remember_disk(self, path: Path) -> None:
@@ -1087,6 +1140,7 @@ class VgNotebookApp(App):
         Args:
             focus: If True, focus the sidebar after reload.
         """
+        self.refresh_git_status()
         sidebar = self._sidebar
 
         async def _reload_tree() -> None:

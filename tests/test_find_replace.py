@@ -320,6 +320,7 @@ class TestAppFlows:
             "new folder",
             "rename or move",
             "toggle word wrap",
+            "git diff",
         ]
         assert EditorCommandProvider in VgNotebookApp.COMMANDS
 

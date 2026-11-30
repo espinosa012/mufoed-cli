@@ -16,6 +16,16 @@ from textual.widgets.tree import TreeNode
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.managers.file_manager import FileManager
 
+GIT_STYLES = {
+    "M": "yellow",
+    "A": "green",
+    "?": "dim green",
+    "U": "bold red",
+    "R": "blue",
+}
+"""Style of each git mark shown after a file name."""
+GIT_FOLDER_MARK = "•"
+
 MATCH_STYLE = "bold yellow"
 """How the matching part of a name is shown while filtering."""
 
@@ -88,11 +98,56 @@ class AsciiDirectoryTree(DirectoryTree):
         self._entries: list[Path] | None = None
         self._restore_open: set[Path] = set()
         self._match_count = 0
+        self._git_status: dict[Path, str] = {}
+        self._git_dirs: set[Path] = set()
 
     def on_mount(self) -> None:
         if self._initial_width is not None:
             self.styles.width = self._initial_width
             self.styles.min_width = self.MIN_WIDTH
+
+    # --------------------------------------------------------------------- git
+
+    @property
+    def git_status(self) -> dict[Path, str]:
+        return dict(self._git_status)
+
+    def set_git_status(self, marks: dict[Path, str]) -> None:
+        """Show git marks (absolute path -> letter); folders with changes get a dot."""
+        if marks == self._git_status:
+            return
+        self._git_status = dict(marks)
+        root = self._root_path().resolve()
+        folders: set[Path] = set()
+        for path in marks:
+            for parent in path.parents:
+                if parent == root or root not in parent.parents:
+                    break
+                folders.add(parent)
+        self._git_dirs = folders
+        to_refresh: list[TreeNode[DirEntry]] = [self.root]
+        while to_refresh:
+            node = to_refresh.pop()
+            node.refresh()
+            to_refresh.extend(node.children)
+
+    def git_mark(self, path: Path) -> str | None:
+        """The mark shown after ``path`` (a letter, the folder dot, or None)."""
+        resolved = path.resolve()
+        if resolved in self._git_status:
+            return self._git_status[resolved]
+        if resolved in self._git_dirs:
+            return GIT_FOLDER_MARK
+        return None
+
+    def render_label(self, node, base_style, style) -> Text:
+        label = super().render_label(node, base_style, style)
+        if node.data is not None and (self._git_status or self._git_dirs):
+            mark = self.git_mark(Path(node.data.path))
+            if mark is not None:
+                label.append(" ")
+                label.append(mark, style=GIT_STYLES.get(mark, "dim"))
+        return label
 
     def selected_path(self) -> Path | None:
         """Path of the entry under the cursor (None without one)."""

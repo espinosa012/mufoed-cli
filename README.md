@@ -138,6 +138,10 @@ The bar above the shortcut footer follows the active tab:
 - CSV raw text view: `Ln 1, Col 1 | CSV`.
 - No open tabs: empty.
 
+### Git
+
+When the explorer root is inside a git repository, changed files get a mark after their name: `M` modified, `A` added, `?` untracked, `U` conflicted, `R` renamed; folders that contain changes get `•`. Marks are refreshed every 5 seconds and after saving, creating, moving or deleting from the app. Command palette → **git diff** shows the current file's changes against `HEAD` (Esc closes it). Commit, push and the other git operations are not available yet.
+
 ### Files changed on disk
 
 Every 2 seconds vg-notebook checks whether open files were changed by another program. A tab without unsaved changes is reloaded (the cursor stays where it was); a tab with unsaved changes asks whether to reload and lose them. If a file is deleted on disk you are told once and the tab stays open: saving recreates it.
