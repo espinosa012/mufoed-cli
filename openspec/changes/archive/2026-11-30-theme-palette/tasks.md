@@ -41,7 +41,7 @@
 - [x] 7.2 Recorrido guionizado con `uv run vg-notebook`:
   - sin `theme.json` de usuario, la app se ve igual que antes;
   - "edit theme", cambiar `pink` y `background`, reiniciar: cambian los h1 de Markdown, el fondo del editor y el de la interfaz.
-- [ ] 7.3 Clon limpio: `uv sync --locked`, puerta completa y `uv run pre-commit run --all-files`.
+- [x] 7.3 Clon limpio: `uv sync --locked`, puerta completa y `uv run pre-commit run --all-files`.
 
 ## Workflow follow-up
 
