@@ -321,6 +321,11 @@ class TestAppFlows:
             "rename or move",
             "toggle word wrap",
             "git diff",
+            "git commit",
+            "git push",
+            "git pull",
+            "git discard changes",
+            "git file history",
         ]
         assert EditorCommandProvider in VgNotebookApp.COMMANDS
 

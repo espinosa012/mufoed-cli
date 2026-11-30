@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 import sys
@@ -37,14 +38,17 @@ from vg_notebook.editing.text_keys import EDITOR_SHORTCUT_IDS
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
 from vg_notebook.managers import git
+from vg_notebook.managers.atomic_write import atomic_write_text
 from vg_notebook.managers.config_manager import ConfigManager, SessionFile
 from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
 from vg_notebook.ui.commands import (
     EditorCommandProvider,
     OpenFileRequested,
+    RestoreVersionRequested,
     SaveAsCommandProvider,
     SettingsCommandProvider,
+    file_history_provider,
     file_open_provider,
     recent_files_provider,
 )
@@ -57,6 +61,7 @@ from vg_notebook.ui.modals import (
     InfoModal,
     SaveDiscardCancelModal,
     SettingsModal,
+    TextPromptModal,
 )
 from vg_notebook.ui.modals.goto_line_modal import GotoResult
 from vg_notebook.ui.status import preview_status, status_for
@@ -921,6 +926,160 @@ class VgNotebookApp(App):
         shown = Path(path).resolve()
         title = shown.relative_to(repo).as_posix() if shown.is_relative_to(repo) else str(shown)
         self.push_screen(DiffModal(f"Diff: {title}", text))
+
+    def _git_file(self) -> tuple[Path, Path] | None:
+        """(repository, resolved path of the active tab's file), or None after warning."""
+        repo = self._git_repo
+        if repo is None:
+            self.notify("Not in a git repository", severity="warning")
+            return None
+        content = self.tab_manager.get_current_content()
+        path = content.file_path if content is not None else None
+        if path is None:
+            self.notify("The current tab has no file", severity="warning")
+            return None
+        return repo, Path(path).resolve()
+
+    def action_git_commit(self) -> None:
+        """Palette "git commit": commit every change of the repository."""
+        repo = self._git_repo
+        if repo is None:
+            self.notify("Not in a git repository", severity="warning")
+            return
+        self._start_flow(self._commit_flow(repo))
+
+    async def _commit_flow(self, repo: Path) -> None:
+        if not await asyncio.to_thread(git.status, repo):
+            self.notify("Nothing to commit")
+            return
+        dirty = [document for document in self.tab_manager.documents() if document.dirty]
+        if dirty:
+            names = ", ".join(document.display_name for document in dirty)
+            go_on = await self.push_screen_wait(
+                ConfirmModal(f"Unsaved changes in {names} won't be committed. Commit anyway?")
+            )
+            if not go_on:
+                return
+        message = await self.push_screen_wait(
+            TextPromptModal(
+                "Commit message",
+                placeholder="What changed?",
+                required="A commit message is required",
+            )
+        )
+        if not message:
+            return
+        result = await asyncio.to_thread(git.commit_all, repo, message)
+        if result.ok:
+            self.notify(f"Committed {result.output}: {message}")
+        else:
+            self.notify(f"Commit failed: {result.error}", severity="error")
+        self.refresh_git_status()
+
+    def action_git_push(self) -> None:
+        """Palette "git push", in a thread."""
+        self._git_remote("push")
+
+    def action_git_pull(self) -> None:
+        """Palette "git pull" (fast-forward only), in a thread; open tabs follow the disk."""
+        self._git_remote("pull")
+
+    def _git_remote(self, operation: str) -> None:
+        repo = self._git_repo
+        if repo is None:
+            self.notify("Not in a git repository", severity="warning")
+            return
+        run = git.push if operation == "push" else git.pull
+        self.notify(f"{operation.capitalize()}ing…")
+
+        def work() -> None:
+            result = run(repo)
+            self.call_from_thread(self._git_remote_done, operation, result)
+
+        self.run_worker(work, thread=True, group="git-remote", exclusive=True)
+
+    def _git_remote_done(self, operation: str, result: git.GitResult) -> None:
+        if not result.ok:
+            self.notify(f"{operation.capitalize()} failed: {result.error}", severity="error")
+            return
+        self.notify(f"{operation.capitalize()}ed")
+        self.refresh_git_status()
+        if operation == "pull":
+            self.check_disk_changes()
+
+    def action_git_discard(self) -> None:
+        """Palette "git discard changes": put the active file back to HEAD."""
+        target = self._git_file()
+        if target is None:
+            return
+        repo, path = target
+        if not git.is_tracked(repo, path):
+            self.notify(f"{path.name} is not tracked by git", severity="warning")
+            return
+        if path not in git.status(repo):
+            self.notify(f"No changes in {path.name}")
+            return
+        self._start_flow(self._discard_flow(repo, path))
+
+    async def _discard_flow(self, repo: Path, path: Path) -> None:
+        confirmed = await self.push_screen_wait(
+            ConfirmModal(
+                f"Discard every change to {path.name} since the last commit? This cannot be undone."
+            )
+        )
+        if not confirmed:
+            return
+        result = await asyncio.to_thread(git.discard, repo, path)
+        if not result.ok:
+            self.notify(f"Discard failed: {result.error}", severity="error")
+            return
+        await self._reload_tab(path, notify=False)
+        self.notify(f"Discarded the changes to {path.name}")
+        self.refresh_git_status()
+
+    def action_git_file_history(self) -> None:
+        """Palette "git file history": pick a version of the active file to restore."""
+        target = self._git_file()
+        if target is None:
+            return
+        repo, path = target
+        versions = git.file_log(repo, path)
+        if not versions:
+            self.notify(f"No history for {path.name}")
+            return
+        self.push_screen(
+            command.CommandPalette(
+                providers=[file_history_provider(path, versions)],
+                placeholder=f"Restore {path.name} from…",
+            )
+        )
+
+    def on_restore_version_requested(self, message: RestoreVersionRequested) -> None:
+        repo = self._git_repo
+        if repo is not None:
+            self._start_flow(self._restore_flow(repo, message.path, message.version))
+
+    async def _restore_flow(self, repo: Path, path: Path, version: git.FileVersion) -> None:
+        confirmed = await self.push_screen_wait(
+            ConfirmModal(
+                f"Replace {path.name} with its version from {version.short} "
+                f"({version.subject})? Changes that are not committed will be lost."
+            )
+        )
+        if not confirmed:
+            return
+        text = await asyncio.to_thread(git.show_version, repo, version)
+        if text is None:
+            self.notify(f"Cannot read {path.name} from {version.short}", severity="error")
+            return
+        try:
+            atomic_write_text(path, text, newline="")
+        except OSError as error:
+            self.notify(f"Restore failed: {error}", severity="error")
+            return
+        await self._reload_tab(path, notify=False)
+        self.notify(f"Restored {path.name} from {version.short}")
+        self.refresh_git_status()
 
     # ==================== Changes on disk ====================
 

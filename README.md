@@ -140,7 +140,14 @@ The bar above the shortcut footer follows the active tab:
 
 ### Git
 
-When the explorer root is inside a git repository, changed files get a mark after their name: `M` modified, `A` added, `?` untracked, `U` conflicted, `R` renamed; folders that contain changes get `•`. Marks are refreshed every 5 seconds and after saving, creating, moving or deleting from the app. Command palette → **git diff** shows the current file's changes against `HEAD` (Esc closes it). Commit, push and the other git operations are not available yet.
+When the explorer root is inside a git repository, changed files get a mark after their name: `M` modified, `A` added, `?` untracked, `U` conflicted, `R` renamed; folders that contain changes get `•`. Marks are refreshed every 5 seconds and after saving, creating, moving or deleting from the app. Command palette → **git diff** shows the current file's changes against `HEAD` (Esc closes it).
+
+Git operations, also from the command palette, act on the repository of the explorer root:
+
+- **git commit** asks for a message and commits every change (`git add -A`). If a tab has unsaved changes it asks first, since git only sees what is saved.
+- **git push** / **git pull** run in the background and report the result or git's error. Pull is fast-forward only; open tabs then follow the disk. They never prompt for credentials: configure a credential helper or SSH key.
+- **git discard changes** puts the current file back to its `HEAD` version (after confirming).
+- **git file history** lists the commits that touched the current file (following renames); choosing one and confirming writes that version to disk as an uncommitted change. `HEAD` and the branch never move.
 
 ### Files changed on disk
 

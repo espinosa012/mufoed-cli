@@ -9,6 +9,7 @@ from textual import command
 from textual.message import Message
 
 from vg_notebook.managers.file_manager import FileManager
+from vg_notebook.managers.git import FileVersion
 
 DISCOVERY_LIMIT = 200
 """Files shown by the quick open palette before anything is typed."""
@@ -59,6 +60,11 @@ class EditorCommandProvider(command.Provider):
         ("rename or move", "explorer_rename", "Rename or move the explorer's entry"),
         ("toggle word wrap", "toggle_word_wrap", "Wrap long lines, or stop wrapping them"),
         ("git diff", "git_diff", "Show the current file's changes against HEAD"),
+        ("git commit", "git_commit", "Commit every change of the repository"),
+        ("git push", "git_push", "Push the current branch"),
+        ("git pull", "git_pull", "Pull the current branch (fast-forward only)"),
+        ("git discard changes", "git_discard", "Put the current file back to its HEAD version"),
+        ("git file history", "git_file_history", "Restore an earlier version of the current file"),
     )
 
     async def search(self, query: str) -> command.Hits:
@@ -158,4 +164,51 @@ def recent_files_provider(paths: list[Path], root: Path) -> type[RecentFilesProv
         "BoundRecentFilesProvider",
         (RecentFilesProvider,),
         {"paths": tuple(paths), "root": Path(root)},
+    )
+
+
+class RestoreVersionRequested(Message):
+    """The file history palette chose a version of ``path``."""
+
+    def __init__(self, path: Path, version: FileVersion) -> None:
+        super().__init__()
+        self.path = path
+        self.version = version
+
+
+class FileHistoryProvider(command.Provider):
+    """Versions of one file, newest first (see ``file_history_provider``)."""
+
+    path: Path = Path(".")
+    versions: tuple[FileVersion, ...] = ()
+
+    @staticmethod
+    def label(version: FileVersion) -> str:
+        return f"{version.short} {version.date} {version.subject}"
+
+    def _choose(self, version: FileVersion) -> None:
+        self.app.post_message(RestoreVersionRequested(self.path, version))
+
+    async def discover(self) -> command.Hits:
+        for version in self.versions:
+            yield command.DiscoveryHit(
+                self.label(version), lambda version=version: self._choose(version)
+            )
+
+    async def search(self, query: str) -> command.Hits:
+        matcher = self.matcher(query)
+        for version in self.versions:
+            shown = self.label(version)
+            if (score := matcher.match(shown)) > 0:
+                yield command.Hit(
+                    score, matcher.highlight(shown), lambda version=version: self._choose(version)
+                )
+
+
+def file_history_provider(path: Path, versions: list[FileVersion]) -> type[FileHistoryProvider]:
+    """A provider listing ``versions`` of ``path``."""
+    return type(
+        "BoundFileHistoryProvider",
+        (FileHistoryProvider,),
+        {"path": Path(path), "versions": tuple(versions)},
     )

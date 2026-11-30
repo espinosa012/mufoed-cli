@@ -1,8 +1,10 @@
-"""Read-only git queries through the ``git`` command (no Textual, no extra dependency)."""
+"""Git through the ``git`` command (no Textual, no extra dependency)."""
 
 from __future__ import annotations
 
+import os
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 
 GIT_TIMEOUT_SECONDS = 5
@@ -14,22 +16,73 @@ STATUS_LETTERS = ("M", "A", "?", "U", "R")
 _CONFLICTS = {"AA", "DD"}
 
 
-def run_git(args: list[str], cwd: Path, *, ok_codes: tuple[int, ...] = (0,)) -> str | None:
-    """stdout of ``git <args>`` in ``cwd``, or None if git is missing, fails or times out."""
+REMOTE_TIMEOUT_SECONDS = 60
+"""Longest a push or pull may run."""
+
+_RECORD = "\x1e"
+_FIELD = "\x1f"
+
+
+@dataclass(frozen=True)
+class GitResult:
+    """Outcome of a git command: ``output`` is stdout, ``error`` a one-line reason."""
+
+    ok: bool
+    output: str = ""
+    error: str = ""
+
+
+@dataclass(frozen=True)
+class FileVersion:
+    """One commit of a file's history; ``path`` is the file's path in that commit."""
+
+    commit: str
+    short: str
+    date: str
+    subject: str
+    path: str
+
+
+def run(
+    args: list[str],
+    cwd: Path,
+    *,
+    ok_codes: tuple[int, ...] = (0,),
+    timeout: float = GIT_TIMEOUT_SECONDS,
+) -> GitResult:
+    """Run ``git <args>`` in ``cwd`` without ever prompting for credentials."""
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     try:
         completed = subprocess.run(
             ["git", *args],
             cwd=cwd,
             capture_output=True,
-            text=True,
-            timeout=GIT_TIMEOUT_SECONDS,
+            stdin=subprocess.DEVNULL,
+            timeout=timeout,
             check=False,
+            env=env,
         )
-    except (OSError, subprocess.SubprocessError):
-        return None
+    except subprocess.TimeoutExpired:
+        return GitResult(False, error=f"git {args[0]} timed out")
+    except (OSError, subprocess.SubprocessError) as error:
+        return GitResult(False, error=f"git is not available: {error}")
+    # Bytes, decoded here: text=True would turn CRLF into LF in file contents.
+    stdout = completed.stdout.decode("utf-8", errors="replace")
     if completed.returncode not in ok_codes:
-        return None
-    return completed.stdout
+        stderr = completed.stderr.decode("utf-8", errors="replace")
+        lines = [line for line in (stderr or stdout).splitlines() if line.strip()]
+        reason = lines[-1].strip() if lines else f"git {args[0]} failed"
+        return GitResult(False, output=stdout, error=reason)
+    try:
+        return GitResult(True, output=completed.stdout.decode("utf-8"))
+    except UnicodeDecodeError:
+        return GitResult(False, output=stdout, error="not UTF-8 text")
+
+
+def run_git(args: list[str], cwd: Path, *, ok_codes: tuple[int, ...] = (0,)) -> str | None:
+    """stdout of ``git <args>`` in ``cwd``, or None if git is missing, fails or times out."""
+    result = run(args, cwd, ok_codes=ok_codes)
+    return result.output if result.ok else None
 
 
 def repo_root(path: Path) -> Path | None:
@@ -89,3 +142,57 @@ def diff(repo: Path, path: Path) -> str | None:
         return run_git(["diff", "HEAD", "--", str(path)], repo)
     # --no-index exits with 1 when the files differ.
     return run_git(["diff", "--no-index", "--", "/dev/null", str(path)], repo, ok_codes=(0, 1))
+
+
+def commit_all(repo: Path, message: str) -> GitResult:
+    """Stage every change and commit it; ``output`` is the new short hash."""
+    staged = run(["add", "-A"], repo)
+    if not staged.ok:
+        return staged
+    committed = run(["commit", "-q", "-m", message], repo)
+    if not committed.ok:
+        return committed
+    head = run(["rev-parse", "--short", "HEAD"], repo)
+    return GitResult(True, output=head.output.strip())
+
+
+def push(repo: Path) -> GitResult:
+    return run(["push"], repo, timeout=REMOTE_TIMEOUT_SECONDS)
+
+
+def pull(repo: Path) -> GitResult:
+    """Fast-forward only: never leaves a half-done merge."""
+    return run(["pull", "--ff-only"], repo, timeout=REMOTE_TIMEOUT_SECONDS)
+
+
+def discard(repo: Path, path: Path) -> GitResult:
+    """Put ``path`` back to its HEAD version (index and working tree)."""
+    return run(["restore", "--source=HEAD", "--staged", "--worktree", "--", str(path)], repo)
+
+
+def parse_log(output: str) -> list[FileVersion]:
+    """Versions from ``log --name-only --format=<RS>%H<US>%h<US>%ad<US>%s`` output."""
+    versions: list[FileVersion] = []
+    for record in output.split(_RECORD):
+        lines = [line for line in record.splitlines() if line.strip()]
+        if not lines:
+            continue
+        fields = lines[0].split(_FIELD)
+        if len(fields) != 4 or len(lines) < 2:
+            continue
+        commit, short, date, subject = fields
+        versions.append(FileVersion(commit, short, date, subject, lines[-1].strip()))
+    return versions
+
+
+def file_log(repo: Path, path: Path, *, limit: int = 100) -> list[FileVersion]:
+    """Commits that touched ``path``, newest first, following renames ([] on failure)."""
+    fmt = f"--format={_RECORD}%H{_FIELD}%h{_FIELD}%ad{_FIELD}%s"
+    args = ["log", "--follow", "--name-only", "--date=short", f"-n{limit}", fmt, "--", str(path)]
+    output = run_git(args, repo)
+    return parse_log(output) if output else []
+
+
+def show_version(repo: Path, version: FileVersion) -> str | None:
+    """The file's text in ``version`` (None if git fails or it is not text)."""
+    return run_git(["show", f"{version.commit}:{version.path}"], repo)
