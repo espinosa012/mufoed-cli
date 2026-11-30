@@ -9,8 +9,8 @@ from __future__ import annotations
 # Theme scopes (language/context categories)
 THEME_SCOPES = ("common", "markdown", "json", "python", "shell", "env", "csv")
 
-# Sections that are not token scopes: the palette and the interface roles
-THEME_META_SECTIONS = ("palette", "ui")
+# Keys that are not token scopes: the palette, the interface roles and the chosen theme
+THEME_META_SECTIONS = ("palette", "ui", "base")
 
 # Named colours (Dracula). ``surface`` and ``panel`` come from Textual's ``dracula`` theme.
 DEFAULT_PALETTE = {

@@ -191,11 +191,29 @@ by git.
 
 ## Theme
 
-Colors come from [`src/vg_notebook/theme/theme.json`](src/vg_notebook/theme/theme.json), merged over a
-built-in Dracula-inspired default. To customize them, put a `theme.json` in the working directory
-(next to `config.json`): it is merged over the packaged one, so it only needs the keys you change.
-Command palette → **edit theme** opens it (creating it with the current palette if it does not exist).
-Changes apply after restarting the app.
+Colors come from a bundled theme in [`src/vg_notebook/theme/themes/`](src/vg_notebook/theme/themes/),
+merged over a built-in Dracula-inspired default. To customize them, put a `theme.json` in the working
+directory (next to `config.json`): it is merged over the bundled theme, so it only needs the keys you
+change. Command palette → **edit theme** opens it (creating it with the current palette if it does not
+exist). Changes apply after restarting the app.
+
+### Bundled themes
+
+| Theme | Look |
+|---|---|
+| `dracula` (default) | Dracula: dark purple-grey background, pink, purple, green, yellow and cyan accents |
+| `harbor` | Navy `#002b5b` background, slate `#2d4059` panels, orange `#f07b3f` and coral `#ea5455` accents, cream `#f9f5eb` text; cyan `#5fc4d9`, green `#8fd694`, purple `#b9a2e8` and yellow `#f6c85f` complete it |
+
+Choose one with `base` in your `theme.json` (anything else in the file still applies on top), or with
+command palette → **select theme**, which writes it for you:
+
+```json
+{ "base": "harbor" }
+```
+
+An unknown `base` falls back to `dracula`. A `palette` in your `theme.json` overrides the bundled
+theme's colours, so after **edit theme** (which copies the whole palette) remove the colours you did
+not change before switching themes; **select theme** warns you about it.
 
 ### Palette
 

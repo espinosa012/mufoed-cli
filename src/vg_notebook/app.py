@@ -46,16 +46,19 @@ from vg_notebook.managers.config_manager import ConfigManager, SessionFile
 from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
 from vg_notebook.theme import APP_THEME_NAME, ThemeLoader, build_app_theme
+from vg_notebook.theme.loader import available_themes
 from vg_notebook.ui.commands import (
     EditorCommandProvider,
     OpenFileRequested,
     RestoreVersionRequested,
     SaveAsCommandProvider,
     SettingsCommandProvider,
+    ThemeSelected,
     file_history_provider,
     file_open_provider,
     git_changes_provider,
     recent_files_provider,
+    theme_select_provider,
 )
 from vg_notebook.ui.modals import (
     ConfirmModal,
@@ -370,6 +373,48 @@ class VgNotebookApp(App):
             self._refresh_sidebar()
         self._open_file_in_tab(path)
         self.notify("Theme changes apply after restarting")
+
+    def action_select_theme(self) -> None:
+        """Palette "select theme": pick one of the bundled themes."""
+        current = ThemeLoader().base_name
+        self.push_screen(
+            command.CommandPalette(
+                providers=[theme_select_provider(available_themes(), current)],
+                placeholder="Theme…",
+            )
+        )
+
+    def on_theme_selected(self, message: ThemeSelected) -> None:
+        """Store the chosen theme as ``base`` in the user's ``theme.json``.
+
+        The rest of the file is kept; a file that is not a JSON object is left alone.
+        """
+        path = ThemeLoader().user_theme_path
+        created = not path.exists()
+        data: dict = {}
+        if not created:
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                raw = None
+            if not isinstance(raw, dict):
+                self.notify(f"Could not update {path.name}: not a JSON object", severity="error")
+                return
+            data = raw
+        data = {"base": message.name, **{k: v for k, v in data.items() if k != "base"}}
+        try:
+            atomic_write_text(path, json.dumps(data, indent=4, ensure_ascii=False) + "\n")
+        except OSError as error:
+            self.notify(f"Could not update {path.name}: {error}", severity="error")
+            return
+        if created:
+            self._refresh_sidebar()
+        self.notify(f"Theme {message.name} applies after restarting")
+        if data.get("palette"):
+            self.notify(
+                f"{path.name} has its own palette: its colours override {message.name}'s",
+                severity="warning",
+            )
 
     def on_open_file_requested(self, message: OpenFileRequested) -> None:
         """Quick open chose a file."""

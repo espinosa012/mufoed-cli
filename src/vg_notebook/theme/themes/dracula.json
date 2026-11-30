@@ -15,6 +15,18 @@
         "red": "#ff5555",
         "yellow": "#f1fa8c"
     },
+    "ui": {
+        "primary": "$purple",
+        "secondary": "$comment",
+        "accent": "$pink",
+        "warning": "$orange",
+        "error": "$red",
+        "success": "$green",
+        "foreground": "$foreground",
+        "background": "$background",
+        "surface": "$surface",
+        "panel": "$panel"
+    },
     "common": {
         "bold": "bold",
         "italic": "italic",

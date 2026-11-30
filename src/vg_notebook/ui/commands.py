@@ -61,6 +61,7 @@ class EditorCommandProvider(command.Provider):
         ("toggle word wrap", "toggle_word_wrap", "Wrap long lines, or stop wrapping them"),
         ("toggle split preview", "toggle_split_preview", "Markdown beside its live preview"),
         ("edit theme", "edit_theme", "Open ./theme.json to change the colour palette"),
+        ("select theme", "select_theme", "Choose a bundled colour theme"),
         ("git diff", "git_diff", "Show the current file's changes against HEAD"),
         ("git changes", "git_changes", "List the changed files of the repository"),
         ("git commit", "git_commit", "Commit every change of the repository"),
@@ -167,6 +168,51 @@ def recent_files_provider(paths: list[Path], root: Path) -> type[RecentFilesProv
         "BoundRecentFilesProvider",
         (RecentFilesProvider,),
         {"paths": tuple(paths), "root": Path(root)},
+    )
+
+
+class ThemeSelected(Message):
+    """The theme palette chose the bundled theme ``name``."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__()
+        self.name = name
+
+
+class ThemeSelectProvider(command.Provider):
+    """The bundled themes, the current one marked (see ``theme_select_provider``)."""
+
+    themes: tuple[str, ...] = ()
+    current: str = ""
+
+    @classmethod
+    def label(cls, name: str) -> str:
+        """``name``, with ``(current)`` after the theme in use."""
+        return f"{name} (current)" if name == cls.current else name
+
+    def _choose(self, name: str) -> None:
+        self.app.post_message(ThemeSelected(name))
+
+    async def discover(self) -> command.Hits:
+        for name in self.themes:
+            yield command.DiscoveryHit(self.label(name), lambda name=name: self._choose(name))
+
+    async def search(self, query: str) -> command.Hits:
+        matcher = self.matcher(query)
+        for name in self.themes:
+            shown = self.label(name)
+            if (score := matcher.match(shown)) > 0:
+                yield command.Hit(
+                    score, matcher.highlight(shown), lambda name=name: self._choose(name)
+                )
+
+
+def theme_select_provider(themes: list[str], current: str) -> type[ThemeSelectProvider]:
+    """A provider listing the bundled ``themes``, with ``current`` marked."""
+    return type(
+        "BoundThemeSelectProvider",
+        (ThemeSelectProvider,),
+        {"themes": tuple(themes), "current": current},
     )
 
 

@@ -14,6 +14,23 @@ from .parser import Palette, StyleParser, is_hex_color, resolve_color
 USER_THEME_FILENAME = "theme.json"
 """The user's theme, looked up in the working directory (next to ``config.json``)."""
 
+THEMES_DIR = Path(__file__).resolve().parent / "themes"
+"""Bundled themes, one ``<name>.json`` each."""
+
+DEFAULT_THEME_NAME = "dracula"
+"""The bundled theme used when the user's ``theme.json`` does not choose one with ``base``."""
+
+
+def available_themes() -> list[str]:
+    """Names of the bundled themes, sorted."""
+    return sorted(path.stem for path in THEMES_DIR.glob("*.json"))
+
+
+def theme_file(name: str) -> Path:
+    """The file of the bundled theme ``name``."""
+    return THEMES_DIR / f"{name}.json"
+
+
 ThemeValue = Style | list[str]
 ScopedTheme = dict[str, dict[str, ThemeValue]]
 
@@ -22,7 +39,8 @@ class ThemeLoader:
     """Loads the theme as three layers, each merged token by token over the previous one.
 
     1. ``DEFAULT_THEME`` (built in).
-    2. The packaged ``theme.json``, or ``theme_path`` when given.
+    2. The bundled theme chosen by the user layer's ``base`` (``dracula`` by default), or
+       ``theme_path`` when given.
     3. The user's ``theme.json`` in the working directory, or ``user_theme_path``.
 
     A layer may use the scoped format (``{"markdown": {...}, "json": {...}}``) or the
@@ -44,26 +62,35 @@ class ThemeLoader:
         """Initialize the theme loader.
 
         Args:
-            theme_path: Theme JSON file replacing the packaged one, or None for the packaged one
+            theme_path: Theme JSON file replacing the bundled one (``base`` is then
+                ignored), or None for the bundled theme the user's ``base`` chooses
             user_theme_path: User theme JSON file, or None for ``./theme.json``
         """
-        self.theme_path = self._resolve_theme_path(theme_path)
         self.user_theme_path = (
             Path(user_theme_path)
             if user_theme_path is not None
             else Path.cwd() / USER_THEME_FILENAME
         )
+        self.base_name = self._chosen_base()
+        """The bundled theme the user layer chooses (``dracula`` without a valid ``base``)."""
+        self.theme_path = self._resolve_theme_path(theme_path)
 
     @staticmethod
     def _default_theme_path() -> Path:
-        """Get the packaged theme.json path."""
-        return Path(__file__).resolve().parent / "theme.json"
+        """The default bundled theme (``themes/dracula.json``)."""
+        return theme_file(DEFAULT_THEME_NAME)
+
+    def _chosen_base(self) -> str:
+        """The user layer's ``base`` if it names a bundled theme, else ``dracula``."""
+        raw = self._read_layer(self.user_theme_path)
+        base = raw.get("base") if raw is not None else None
+        return base if isinstance(base, str) and base in available_themes() else DEFAULT_THEME_NAME
 
     def _resolve_theme_path(self, theme_path: Path | str | None) -> Path | None:
-        """Resolve the theme path, using the packaged one if None."""
+        """Resolve the theme path, using the chosen bundled theme if None."""
         if theme_path is None:
-            default_path = self._default_theme_path()
-            return default_path if default_path.exists() else None
+            path = theme_file(self.base_name)
+            return path if path.exists() else None
         return Path(theme_path)
 
     @staticmethod

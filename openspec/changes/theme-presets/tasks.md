@@ -25,8 +25,8 @@
 
 ## 5. Verificación
 
-- [ ] 5.1 Puerta completa en verde comprobando códigos de salida, y `openspec validate theme-presets --strict`.
-- [ ] 5.2 Recorrido guionizado con la app real:
+- [x] 5.1 Puerta completa en verde comprobando códigos de salida, y `openspec validate theme-presets --strict`.
+- [x] 5.2 Recorrido guionizado con la app real:
   - sin `theme.json`, la app se ve igual que antes (captura idéntica a la de `main`);
   - con `{"base": "harbor"}`, se ve la paleta de `harbor` (captura).
 - [ ] 5.3 Clon limpio: `uv sync --locked`, puerta completa y `uv run pre-commit run --all-files` (el tema se empaqueta: `uv build` y el wheel contiene `vg_notebook/theme/themes/harbor.json`).

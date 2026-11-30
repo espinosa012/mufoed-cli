@@ -322,6 +322,7 @@ class TestAppFlows:
             "toggle word wrap",
             "toggle split preview",
             "edit theme",
+            "select theme",
             "git diff",
             "git changes",
             "git commit",

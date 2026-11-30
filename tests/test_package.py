@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 import vg_notebook
-from vg_notebook.theme.loader import ThemeLoader
+from vg_notebook.theme.loader import ThemeLoader, available_themes, theme_file
 
 
 def _all_module_names() -> list[str]:
@@ -37,5 +37,11 @@ def test_default_theme_file_is_packaged() -> None:
     theme_path = ThemeLoader().theme_path
     assert theme_path is not None
     assert theme_path.exists()
-    assert theme_path.parts[-3:] == ("vg_notebook", "theme", "theme.json")
+    assert theme_path.parts[-4:] == ("vg_notebook", "theme", "themes", "dracula.json")
     assert Path(theme_path).read_text(encoding="utf-8").strip().startswith("{")
+
+
+def test_bundled_themes_are_packaged() -> None:
+    assert {"dracula", "harbor"} <= set(available_themes())
+    for name in available_themes():
+        assert theme_file(name).is_file()

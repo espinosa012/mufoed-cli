@@ -1,0 +1,107 @@
+{
+    "palette": {
+        "background": "#002b5b",
+        "surface": "#0b305a",
+        "panel": "#2d4059",
+        "current_line": "#16355a",
+        "selection": "#2d4059",
+        "foreground": "#f9f5eb",
+        "comment": "#8b9bb4",
+        "cyan": "#5fc4d9",
+        "green": "#8fd694",
+        "orange": "#f07b3f",
+        "pink": "#ea5455",
+        "purple": "#b9a2e8",
+        "red": "#ea5455",
+        "yellow": "#f6c85f"
+    },
+    "ui": {
+        "primary": "$orange",
+        "secondary": "$panel",
+        "accent": "$pink",
+        "warning": "$orange",
+        "error": "$red",
+        "success": "$green",
+        "foreground": "$foreground",
+        "background": "$background",
+        "surface": "$surface",
+        "panel": "$panel"
+    },
+    "common": {
+        "bold": "bold",
+        "italic": "italic",
+        "strikethrough": "strike dim",
+        "string": "$yellow",
+        "number": "$purple",
+        "boolean": "$green",
+        "punctuation.bracket": "$foreground",
+        "punctuation.delimiter": "$comment",
+        "keyword": "$pink",
+        "function": "$green",
+        "comment": "dim $comment"
+    },
+    "markdown": {
+        "heading_1": "bold $pink",
+        "heading_2": "bold $orange",
+        "heading_3": "bold $yellow",
+        "heading_4": "bold $green",
+        "heading_5": "bold $cyan",
+        "heading_6": "bold $purple",
+        "heading_1.marker": "dim $comment",
+        "heading_2.marker": "dim $comment",
+        "heading_3.marker": "dim $comment",
+        "heading_4.marker": "dim $comment",
+        "heading_5.marker": "dim $comment",
+        "heading_6.marker": "dim $comment",
+        "inline_code": "$yellow",
+        "text.literal": "$green",
+        "link.uri": "underline $cyan",
+        "link.label": "bold $purple",
+        "list.marker": "$yellow",
+        "punctuation.special": "dim $comment",
+        "info_string": "bold italic $purple",
+        "string.escape": "$pink"
+    },
+    "json": {
+        "json.label": "bold $cyan",
+        "json.null": "$pink",
+        "string": "$yellow",
+        "number": "$purple",
+        "boolean": "$green",
+        "punctuation.bracket": "$foreground",
+        "punctuation.delimiter": "$comment"
+    },
+    "python": {
+        "keyword": "$pink",
+        "function": "$green",
+        "string": "$yellow",
+        "number": "$purple",
+        "comment": "dim $comment"
+    },
+    "shell": {
+        "keyword": "$pink",
+        "function": "$green",
+        "string": "$yellow",
+        "number": "$purple",
+        "comment": "dim $comment"
+    },
+    "env": {
+        "env.key": "bold $cyan",
+        "string": "$yellow",
+        "number": "$purple",
+        "comment": "dim $comment"
+    },
+    "csv": {
+        "column_colors": [
+            "$cyan",
+            "$green",
+            "$orange",
+            "$purple",
+            "$pink",
+            "$yellow",
+            "$comment"
+        ],
+        "header_active": "bold underline $background on $yellow",
+        "cursor_row": "on $current_line"
+    }
+}
