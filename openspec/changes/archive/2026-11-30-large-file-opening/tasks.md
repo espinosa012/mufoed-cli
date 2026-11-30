@@ -31,7 +31,7 @@
 
 - [x] 5.1 Puerta completa en verde comprobando códigos de salida, y `openspec validate large-file-opening --strict`.
 - [x] 5.2 Recorrido guionizado con la app real, con los ficheros generados de la medición: el PDF de 100 páginas no bloquea (la app procesa teclas durante la extracción), y el `.md` de 5 MB pregunta y se abre al confirmar.
-- [ ] 5.3 Clon limpio: `uv sync --locked`, puerta completa y `uv run pre-commit run --all-files`.
+- [x] 5.3 Clon limpio: `uv sync --locked`, puerta completa y `uv run pre-commit run --all-files`.
 
 ## Workflow follow-up
 
