@@ -30,7 +30,7 @@
 
 Así, un `$comment` del tema del paquete usa el `comment` que defina el usuario, que es lo que pide el usuario (cambiar un hex y que cambie todo).
 
-`_entries()` ignora las claves meta en ambos formatos: en el plano, `palette` no debe tratarse como un token. `_is_scoped_format()` considera por ámbitos una capa que solo tiene `palette` o `ui`.
+`_entries()` ignora las claves meta en ambos formatos: en el plano, `palette` no debe tratarse como un token. `palette()` y `ui_colors()` leen esas secciones con independencia del formato, así que `_is_scoped_format()` no cambia: una capa con solo `palette` se trata como plana y no aporta tokens.
 
 *Alternativa descartada:* expandir las referencias al leer cada capa. En ese caso, una referencia del paquete quedaría ligada a la paleta del paquete, y cambiar `palette.comment` en el tema del usuario no afectaría a los tokens del paquete.
 

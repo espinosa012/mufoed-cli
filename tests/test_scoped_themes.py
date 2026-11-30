@@ -14,7 +14,7 @@ from vg_notebook.app import VgNotebookApp
 from vg_notebook.editing.languages import REGISTRY, support_for_language
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.theme import build_text_area_theme, load_csv_theme
-from vg_notebook.theme.defaults import DEFAULT_THEME, THEME_SCOPES
+from vg_notebook.theme.defaults import DEFAULT_PALETTE, DEFAULT_THEME, THEME_SCOPES
 from vg_notebook.theme.loader import ThemeLoader
 from vg_notebook.theme.parser import StyleParser
 
@@ -24,6 +24,12 @@ PACKAGED_THEME = ThemeLoader._default_theme_path()
 def _hex(style: Style | None) -> str | None:
     assert style is not None
     return style.color.name if style.color is not None else None
+
+
+def _resolved(style: object) -> Style:
+    """A default style string parsed with the default palette."""
+    assert isinstance(style, str)
+    return StyleParser.parse(style, DEFAULT_PALETTE)
 
 
 def _write(path: Path, data: object) -> Path:
@@ -67,7 +73,8 @@ def test_every_default_and_packaged_value_parses():
             for token, value in source[scope].items():
                 if token == "column_colors":
                     continue
-                assert StyleParser.try_parse(value) is not None, (scope, token, value)
+                parsed = StyleParser.try_parse(value, DEFAULT_PALETTE)
+                assert parsed is not None, (scope, token, value)
 
 
 # --- Scopes -----------------------------------------------------------------
@@ -182,8 +189,8 @@ def test_invalid_value_keeps_previous_layer(tmp_path):
 def test_invalid_package_value_keeps_default(tmp_path):
     package = _write(tmp_path / "pkg.json", {"common": {"string": 12, "number": "nope nope"}})
     styles = ThemeLoader(package).styles_for(None)
-    assert _hex(styles["string"]) == DEFAULT_THEME["common"]["string"]
-    assert _hex(styles["number"]) == DEFAULT_THEME["common"]["number"]
+    assert styles["string"] == _resolved(DEFAULT_THEME["common"]["string"])
+    assert styles["number"] == _resolved(DEFAULT_THEME["common"]["number"])
 
 
 async def test_editor_opens_markdown_with_invalid_user_colour(tmp_path):
@@ -226,14 +233,4 @@ def test_csv_column_colors_all_invalid_keeps_previous_layer(tmp_path):
 def test_csv_invalid_header_style_keeps_default(tmp_path):
     _write(tmp_path / "theme.json", {"csv": {"header_active": "bold notacolor"}})
     header = load_csv_theme()["header_active"]
-    assert header == StyleParser.parse(DEFAULT_THEME["csv"]["header_active"])
-
-
-# --- App UI -----------------------------------------------------------------
-
-
-async def test_app_uses_dracula_theme():
-    app = VgNotebookApp()
-    async with app.run_test() as pilot:
-        await settle(pilot)
-        assert app.theme == "dracula"
+    assert header == _resolved(DEFAULT_THEME["csv"]["header_active"])

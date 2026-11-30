@@ -321,6 +321,7 @@ class TestAppFlows:
             "rename or move",
             "toggle word wrap",
             "toggle split preview",
+            "edit theme",
             "git diff",
             "git changes",
             "git commit",

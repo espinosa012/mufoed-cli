@@ -24,6 +24,8 @@ dist/
 
 # Local app state and secrets
 config.json
+# The user's theme (the packaged one lives in src/vg_notebook/theme/)
+/theme.json
 .env
 .env.*
 !sample-files/*.env

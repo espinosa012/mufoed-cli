@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from rich.style import Style
 from textual.app import App, ComposeResult
 
 from conftest import settle
 from vg_notebook.app import VgNotebookApp
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.managers.file_manager import FileManager
+from vg_notebook.theme.defaults import DEFAULT_PALETTE
 from vg_notebook.ui.widgets import AsciiDirectoryTree
 
 
@@ -80,8 +82,12 @@ class TestFilter:
             assert node is not None and Path(node.data.path).name == "plan.md"
             label = node.label
             assert label.plain == "plan.md"
+            # Bold, in the palette's yellow (Dracula's by default)
             assert any(
-                "yellow" in str(span.style) and (span.start, span.end) == (0, 4)
+                isinstance(span.style, Style)
+                and span.style.bold
+                and span.style.color == Style(color=DEFAULT_PALETTE["yellow"]).color
+                and (span.start, span.end) == (0, 4)
                 for span in label.spans
             )
 

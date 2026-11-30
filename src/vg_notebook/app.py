@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import re
 import sys
@@ -44,6 +45,7 @@ from vg_notebook.managers.backup_manager import Backup, BackupManager
 from vg_notebook.managers.config_manager import ConfigManager, SessionFile
 from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
+from vg_notebook.theme import APP_THEME_NAME, ThemeLoader, build_app_theme
 from vg_notebook.ui.commands import (
     EditorCommandProvider,
     OpenFileRequested,
@@ -239,8 +241,9 @@ class VgNotebookApp(App):
     def __init__(self, **kwargs):
         start_path = kwargs.pop("start_path", None)
         super().__init__(**kwargs)
-        # Textual's built-in Dracula theme, matching the editor colours
-        self.theme = "dracula"
+        # The interface theme is built from the palette (Dracula by default)
+        self.register_theme(build_app_theme())
+        self.theme = APP_THEME_NAME
 
         # Initialize managers
         self.config_manager = ConfigManager()
@@ -348,6 +351,25 @@ class VgNotebookApp(App):
                 placeholder="Open recent…",
             )
         )
+
+    def action_edit_theme(self) -> None:
+        """Palette "edit theme": open the user's ``theme.json``, created with the palette.
+
+        A missing file is created with the current palette, ready to change its hex
+        colours; an existing one is opened as it is. Changes apply after a restart.
+        """
+        loader = ThemeLoader()
+        path = loader.user_theme_path
+        if not path.exists():
+            text = json.dumps({"palette": loader.palette()}, indent=4) + "\n"
+            try:
+                atomic_write_text(path, text)
+            except OSError as error:
+                self.notify(f"Could not create {path.name}: {error}", severity="error")
+                return
+            self._refresh_sidebar()
+        self._open_file_in_tab(path)
+        self.notify("Theme changes apply after restarting")
 
     def on_open_file_requested(self, message: OpenFileRequested) -> None:
         """Quick open chose a file."""

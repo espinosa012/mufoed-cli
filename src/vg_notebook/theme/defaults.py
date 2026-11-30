@@ -1,6 +1,7 @@
 """Default theme configuration for vg-notebook.
 
-Based on the Dracula color scheme.
+Based on the Dracula color scheme. Every colour lives in ``DEFAULT_PALETTE``; styles
+refer to it with ``$name``.
 """
 
 from __future__ import annotations
@@ -8,93 +9,119 @@ from __future__ import annotations
 # Theme scopes (language/context categories)
 THEME_SCOPES = ("common", "markdown", "json", "python", "shell", "env", "csv")
 
+# Sections that are not token scopes: the palette and the interface roles
+THEME_META_SECTIONS = ("palette", "ui")
+
+# Named colours (Dracula). ``surface`` and ``panel`` come from Textual's ``dracula`` theme.
+DEFAULT_PALETTE = {
+    "background": "#282a36",
+    "surface": "#2b2e3b",
+    "panel": "#313442",
+    "current_line": "#343746",
+    "selection": "#44475a",
+    "foreground": "#f8f8f2",
+    "comment": "#6272a4",
+    "cyan": "#8be9fd",
+    "green": "#50fa7b",
+    "orange": "#ffb86c",
+    "pink": "#ff79c6",
+    "purple": "#bd93f9",
+    "red": "#ff5555",
+    "yellow": "#f1fa8c",
+}
+
+# Textual theme roles of the interface, as palette references or hex colours
+DEFAULT_UI = {
+    "primary": "$purple",
+    "secondary": "$comment",
+    "accent": "$pink",
+    "warning": "$orange",
+    "error": "$red",
+    "success": "$green",
+    "foreground": "$foreground",
+    "background": "$background",
+    "surface": "$surface",
+    "panel": "$panel",
+}
+
 # Default theme configuration (Dracula-inspired)
 DEFAULT_THEME = {
     "common": {
         "bold": "bold",
         "italic": "italic",
         "strikethrough": "strike dim",
-        "string": "#f1fa8c",
-        "number": "#bd93f9",
-        "boolean": "#ff79c6",
-        "punctuation.bracket": "#f8f8f2",
-        "punctuation.delimiter": "#6272a4",
+        "string": "$yellow",
+        "number": "$purple",
+        "boolean": "$pink",
+        "punctuation.bracket": "$foreground",
+        "punctuation.delimiter": "$comment",
         # Also in common so languages without a scope (toml, yaml, js...) keep them
-        "keyword": "#ff79c6",
-        "function": "#50fa7b",
-        "comment": "dim #6272a4",
+        "keyword": "$pink",
+        "function": "$green",
+        "comment": "dim $comment",
     },
     "markdown": {
-        "heading1": "bold #ff79c6",
-        "heading2": "bold #ffb86c",
-        "heading3": "bold #f1fa8c",
-        "heading4": "bold #50fa7b",
-        "heading5": "bold #8be9fd",
-        "heading6": "bold #bd93f9",
-        "heading1.marker": "dim #6272a4",
-        "heading2.marker": "dim #6272a4",
-        "heading3.marker": "dim #6272a4",
-        "heading4.marker": "dim #6272a4",
-        "heading5.marker": "dim #6272a4",
-        "heading6.marker": "dim #6272a4",
-        "inline_code": "#f1fa8c",
-        "text.literal": "#50fa7b",
-        "link.uri": "underline #8be9fd",
-        "link.label": "bold #bd93f9",
-        "list.marker": "#f1fa8c",
-        "punctuation.special": "dim #6272a4",
-        "info_string": "bold italic #bd93f9",
-        "string.escape": "#ff79c6",
+        "heading1": "bold $pink",
+        "heading2": "bold $orange",
+        "heading3": "bold $yellow",
+        "heading4": "bold $green",
+        "heading5": "bold $cyan",
+        "heading6": "bold $purple",
+        "heading1.marker": "dim $comment",
+        "heading2.marker": "dim $comment",
+        "heading3.marker": "dim $comment",
+        "heading4.marker": "dim $comment",
+        "heading5.marker": "dim $comment",
+        "heading6.marker": "dim $comment",
+        "inline_code": "$yellow",
+        "text.literal": "$green",
+        "link.uri": "underline $cyan",
+        "link.label": "bold $purple",
+        "list.marker": "$yellow",
+        "punctuation.special": "dim $comment",
+        "info_string": "bold italic $purple",
+        "string.escape": "$pink",
     },
     "json": {
-        "json.label": "bold #8be9fd",
-        "json.null": "#ff79c6",
-        "string": "#f1fa8c",
-        "number": "#bd93f9",
-        "boolean": "#50fa7b",
-        "punctuation.bracket": "#f8f8f2",
-        "punctuation.delimiter": "#6272a4",
+        "json.label": "bold $cyan",
+        "json.null": "$pink",
+        "string": "$yellow",
+        "number": "$purple",
+        "boolean": "$green",
+        "punctuation.bracket": "$foreground",
+        "punctuation.delimiter": "$comment",
     },
     "python": {
-        "keyword": "#ff79c6",
-        "function": "#50fa7b",
-        "string": "#f1fa8c",
-        "number": "#bd93f9",
-        "comment": "dim #6272a4",
+        "keyword": "$pink",
+        "function": "$green",
+        "string": "$yellow",
+        "number": "$purple",
+        "comment": "dim $comment",
     },
     "shell": {
-        "keyword": "#ff79c6",
-        "string": "#f1fa8c",
-        "number": "#bd93f9",
-        "comment": "dim #6272a4",
-        "function": "#50fa7b",
+        "keyword": "$pink",
+        "string": "$yellow",
+        "number": "$purple",
+        "comment": "dim $comment",
+        "function": "$green",
     },
     "env": {
-        "env.key": "bold #8be9fd",
-        "string": "#f1fa8c",
-        "number": "#bd93f9",
-        "comment": "dim #6272a4",
+        "env.key": "bold $cyan",
+        "string": "$yellow",
+        "number": "$purple",
+        "comment": "dim $comment",
     },
     "csv": {
         "column_colors": [
-            "#8be9fd",
-            "#50fa7b",
-            "#ffb86c",
-            "#bd93f9",
-            "#ff79c6",
-            "#f1fa8c",
-            "#6272a4",
+            "$cyan",
+            "$green",
+            "$orange",
+            "$purple",
+            "$pink",
+            "$yellow",
+            "$comment",
         ],
-        "header_active": "bold underline #282a36 on #f1fa8c",
-        "cursor_row": "on #343746",
+        "header_active": "bold underline $background on $yellow",
+        "cursor_row": "on $current_line",
     },
-}
-
-# Base editor colors (Dracula)
-BASE_COLORS = {
-    "background": "#282a36",
-    "foreground": "#f8f8f2",
-    "current_line": "#343746",
-    "comment": "#6272a4",
-    "selection": "#44475a",
 }

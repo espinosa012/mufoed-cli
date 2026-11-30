@@ -8,8 +8,8 @@ from pathlib import Path
 from rich.style import Style
 
 from .aliases import SCOPE_ALIASES
-from .defaults import DEFAULT_THEME, THEME_SCOPES
-from .parser import StyleParser, is_color
+from .defaults import DEFAULT_PALETTE, DEFAULT_THEME, DEFAULT_UI, THEME_META_SECTIONS, THEME_SCOPES
+from .parser import Palette, StyleParser, is_hex_color, resolve_color
 
 USER_THEME_FILENAME = "theme.json"
 """The user's theme, looked up in the working directory (next to ``config.json``)."""
@@ -29,6 +29,11 @@ class ThemeLoader:
     legacy flat one (``{"heading1": "...", "string": "..."}``). A missing, unreadable or
     non-object layer is ignored, and so is any single value that is not a valid style:
     that token keeps the value of the previous layer.
+
+    In both formats a layer may also have a ``palette`` (name → ``#rrggbb``) and ``ui``
+    (Textual role → ``$name`` or ``#rrggbb``). The palettes are merged first, and every
+    ``$name`` of every layer resolves against that final palette, so changing a colour in
+    the user's palette changes the packaged tokens that use it.
     """
 
     def __init__(
@@ -72,6 +77,46 @@ class ThemeLoader:
             return None
         return raw if isinstance(raw, dict) else None
 
+    def _layers(self) -> list[dict]:
+        """The packaged (or ``theme_path``) and user layers that exist, in merge order."""
+        return [
+            raw
+            for path in (self.theme_path, self.user_theme_path)
+            if (raw := self._read_layer(path)) is not None
+        ]
+
+    @staticmethod
+    def _section(raw: dict, name: str) -> dict:
+        """A meta section of a layer (``palette`` / ``ui``), or {} if it is not an object."""
+        section = raw.get(name)
+        return section if isinstance(section, dict) else {}
+
+    def palette(self) -> dict[str, str]:
+        """Every palette colour after merging the layers (``#rrggbb``, lowercase)."""
+        merged = dict(DEFAULT_PALETTE)
+        for raw in self._layers():
+            for name, value in self._section(raw, "palette").items():
+                if is_hex_color(value):
+                    merged[name] = value.lower()
+        return merged
+
+    def ui_colors(self, palette: Palette | None = None) -> dict[str, str]:
+        """Every interface role (``primary``, ``background``...) resolved to a colour.
+
+        Each layer's ``ui`` may set a known role to a ``$name`` of the palette or a
+        ``#rrggbb``; anything else keeps the previous layer's value.
+        """
+        palette = self.palette() if palette is None else palette
+        merged = {role: resolve_color(value, palette) or "" for role, value in DEFAULT_UI.items()}
+        for raw in self._layers():
+            for role, value in self._section(raw, "ui").items():
+                if role not in DEFAULT_UI:
+                    continue
+                color = resolve_color(value, palette)
+                if color is not None and is_hex_color(color):
+                    merged[role] = color.lower()
+        return merged
+
     @staticmethod
     def _is_scoped_format(raw: dict) -> bool:
         """Whether a layer uses the scoped format."""
@@ -94,18 +139,25 @@ class ThemeLoader:
                 if isinstance(section := raw.get(scope), dict)
                 for key, value in section.items()
             ]
-        return [(self._flat_scope(key), key, value) for key, value in raw.items()]
+        return [
+            (self._flat_scope(key), key, value)
+            for key, value in raw.items()
+            if key not in THEME_META_SECTIONS
+        ]
 
     @staticmethod
-    def _parse_value(value: object) -> ThemeValue | None:
+    def _parse_value(value: object, palette: Palette) -> ThemeValue | None:
         """A parsed style or colour list, or None if ``value`` is not valid."""
         if isinstance(value, list):
-            colors = [item for item in value if is_color(item)]
+            colors = [
+                color for item in value if (color := resolve_color(item, palette)) is not None
+            ]
             return colors or None
-        return StyleParser.try_parse(value)
+        return StyleParser.try_parse(value, palette)
 
     def load_scoped(self) -> ScopedTheme:
-        """Every scope's tokens after merging the three layers (aliases resolved)."""
+        """Every scope's tokens after merging the three layers (aliases and ``$name`` resolved)."""
+        palette = self.palette()
         merged: ScopedTheme = {scope: {} for scope in THEME_SCOPES}
         layers = [
             [
@@ -114,13 +166,10 @@ class ThemeLoader:
                 for key, value in DEFAULT_THEME[scope].items()
             ]
         ]
-        for path in (self.theme_path, self.user_theme_path):
-            raw = self._read_layer(path)
-            if raw is not None:
-                layers.append(self._entries(raw))
+        layers.extend(self._entries(raw) for raw in self._layers())
         for entries in layers:
             for scope, key, value in entries:
-                parsed = self._parse_value(value)
+                parsed = self._parse_value(value, palette)
                 if parsed is not None:
                     merged[scope][SCOPE_ALIASES[scope].get(key, key)] = parsed
         return merged

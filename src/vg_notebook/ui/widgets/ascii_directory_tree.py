@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from rich.style import Style
 from rich.text import Text
 from textual import events
 from textual.await_complete import AwaitComplete
@@ -15,19 +16,11 @@ from textual.widgets.tree import TreeNode
 
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.managers.file_manager import FileManager
+from vg_notebook.theme import load_explorer_styles
 
-GIT_STYLES = {
-    "M": "yellow",
-    "A": "green",
-    "?": "dim green",
-    "U": "bold red",
-    "R": "blue",
-}
-"""Style of each git mark shown after a file name."""
 GIT_FOLDER_MARK = "•"
-
-MATCH_STYLE = "bold yellow"
-"""How the matching part of a name is shown while filtering."""
+FOLDER_MARK_STYLE = Style(dim=True)
+"""Style of the folder dot (git marks and the filter match use palette colours)."""
 
 
 class AsciiDirectoryTree(DirectoryTree):
@@ -100,6 +93,8 @@ class AsciiDirectoryTree(DirectoryTree):
         self._match_count = 0
         self._git_status: dict[Path, str] = {}
         self._git_dirs: set[Path] = set()
+        # Git-mark and filter colours, from the theme palette
+        self._styles = load_explorer_styles()
 
     def on_mount(self) -> None:
         if self._initial_width is not None:
@@ -146,7 +141,7 @@ class AsciiDirectoryTree(DirectoryTree):
             mark = self.git_mark(Path(node.data.path))
             if mark is not None:
                 label.append(" ")
-                label.append(mark, style=GIT_STYLES.get(mark, "dim"))
+                label.append(mark, style=self._styles.git.get(mark, FOLDER_MARK_STYLE))
         return label
 
     def selected_path(self) -> Path | None:
@@ -341,7 +336,7 @@ class AsciiDirectoryTree(DirectoryTree):
         lowered = name.lower()
         start = lowered.find(needle)
         while needle and start != -1:
-            label.stylize(MATCH_STYLE, start, start + len(needle))
+            label.stylize(self._styles.match, start, start + len(needle))
             start = lowered.find(needle, start + len(needle))
         return label
 

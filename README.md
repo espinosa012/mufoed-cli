@@ -194,31 +194,68 @@ by git.
 Colors come from [`src/vg_notebook/theme/theme.json`](src/vg_notebook/theme/theme.json), merged over a
 built-in Dracula-inspired default. To customize them, put a `theme.json` in the working directory
 (next to `config.json`): it is merged over the packaged one, so it only needs the keys you change.
+Command palette → **edit theme** opens it (creating it with the current palette if it does not exist).
+Changes apply after restarting the app.
 
-Sections: `common`, `markdown`, `json`, `python`, `shell` (`.sh`), `env` and `csv`. Each editor uses
-`common` plus the section of its language, so a token set in `json` only affects JSON files; other
-languages (TOML, YAML…) use `common` only. A flat legacy format (no sections) is also accepted.
-The rest of the interface uses Textual's built-in `dracula` theme.
+### Palette
 
-Styles are space-separated words: modifiers (`bold`, `italic`, `underline`, `strike`, `dim`), a
-color (`#rrggbb` or a name) and `on <color>` for the background. Headings use `heading1`…`heading6`
-(aliases: `h1`…`h6`, `heading_1`…`heading_6`), each with a `.marker` variant. `csv.column_colors`
-is a list of colors that repeats when there are more columns than colors.
+Every color is a named entry of the `palette` section, a `#rrggbb` value. Styles refer to it with
+`$name`, so changing one hex changes every place that uses that color: the editor's syntax
+highlighting and its background, text, gutter, cursor, current line and selection, the CSV colors,
+the explorer's git marks and filter highlight, and the rest of the interface (sidebar, tabs, footer,
+status bar and dialogs). The defaults are Dracula's:
+
+`background`, `surface`, `panel`, `current_line`, `selection`, `foreground`, `comment`, `cyan`,
+`green`, `orange`, `pink`, `purple`, `red`, `yellow`.
 
 ```json
 {
-  "markdown": {
-    "heading1": "bold #ff79c6",
-    "heading2": "bold #ffb86c"
-  },
-  "csv": {
-    "column_colors": ["#8be9fd", "#50fa7b", "#ffb86c"]
+  "palette": {
+    "background": "#1e1e2e",
+    "pink": "#f38ba8"
   }
 }
 ```
 
-A missing or invalid file is ignored. An invalid style (for example an unknown color) is ignored
-too: that token keeps its previous value and the app still starts.
+You can add your own names (`"teal": "#008080"`) and use them in any style (`"bold $teal"`).
+
+The interface is the Textual theme `vg-notebook`, built from the palette. The optional `ui` section
+chooses the color of each of its roles, as a `$name` or a `#rrggbb`: `primary` (`$purple`),
+`secondary` (`$comment`), `accent` (`$pink`), `warning` (`$orange`), `error` (`$red`), `success`
+(`$green`), `foreground`, `background`, `surface` and `panel` (their palette namesakes). With the
+defaults it looks like Textual's built-in `dracula` theme.
+
+```json
+{ "ui": { "accent": "$cyan" } }
+```
+
+### Syntax styles
+
+Sections: `common`, `markdown`, `json`, `python`, `shell` (`.sh`), `env` and `csv`. Each editor uses
+`common` plus the section of its language, so a token set in `json` only affects JSON files; other
+languages (TOML, YAML…) use `common` only. A flat legacy format (no sections) is also accepted.
+
+Styles are space-separated words: modifiers (`bold`, `italic`, `underline`, `strike`, `dim`), a
+color (`$name` from the palette, `#rrggbb` or a name) and `on <color>` for the background.
+Headings use `heading1`…`heading6` (aliases: `h1`…`h6`, `heading_1`…`heading_6`), each with a
+`.marker` variant. `csv.column_colors` is a list of colors that repeats when there are more columns
+than colors.
+
+```json
+{
+  "markdown": {
+    "heading1": "bold $pink",
+    "heading2": "bold #ffb86c"
+  },
+  "csv": {
+    "column_colors": ["$cyan", "$green", "#ffb86c"]
+  }
+}
+```
+
+A missing or invalid file is ignored. An invalid style (for example an unknown color or a `$name`
+that is not in the palette) is ignored too: that token keeps its previous value and the app still
+starts. A palette color that is not `#rrggbb`, or an invalid `ui` role, keeps its previous value.
 
 ## Development
 

@@ -60,6 +60,7 @@ class EditorCommandProvider(command.Provider):
         ("rename or move", "explorer_rename", "Rename or move the explorer's entry"),
         ("toggle word wrap", "toggle_word_wrap", "Wrap long lines, or stop wrapping them"),
         ("toggle split preview", "toggle_split_preview", "Markdown beside its live preview"),
+        ("edit theme", "edit_theme", "Open ./theme.json to change the colour palette"),
         ("git diff", "git_diff", "Show the current file's changes against HEAD"),
         ("git changes", "git_changes", "List the changed files of the repository"),
         ("git commit", "git_commit", "Commit every change of the repository"),
