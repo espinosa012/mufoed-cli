@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define cómo muestra la aplicación el estado de git de los ficheros del proyecto el diff del fichero que se está editando, la rama activa y la lista de ficheros cambiados, y las operaciones de git disponibles desde la paleta: commit, push, pull, descartar cambios y volver a versiones anteriores de un fichero.
+Define cómo muestra la aplicación el estado de git de los ficheros del proyecto, el diff del fichero que se está editando, la rama activa y la lista de ficheros cambiados, y las operaciones de git disponibles desde la paleta: commit, push, pull, descartar cambios y volver a versiones anteriores de un fichero.
 
 ## Requirements
 
