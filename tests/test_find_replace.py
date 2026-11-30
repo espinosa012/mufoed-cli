@@ -320,6 +320,7 @@ class TestAppFlows:
             "new folder",
             "rename or move",
             "toggle word wrap",
+            "toggle split preview",
             "git diff",
             "git commit",
             "git push",

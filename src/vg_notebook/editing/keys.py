@@ -84,6 +84,7 @@ class KeyEnum(StrEnum):
     ALT_TAB = "alt+tab"
     ALT_ENTER = "alt+enter"
     ALT_C = "alt+c"
+    ALT_P = "alt+p"
     ALT_Z = "alt+z"
     ALT_A = "alt+a"
     ALT_LEFT = "alt+left"

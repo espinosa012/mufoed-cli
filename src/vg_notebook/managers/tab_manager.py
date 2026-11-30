@@ -250,11 +250,21 @@ class TabManager:
         pane = next((p for p in self.panes() if p.editor is old), None)
         if pane is None:
             return None
+        pane.editor = new
+        await old.remove()
+        if pane.split and pane.preview is not None and isinstance(new, EditorTextArea):
+            # The split view stays: the new editor goes back to the left of the preview.
+            await pane.mount(new, before=pane.preview)
+            pane.preview.update_text(new.text)
+            return pane
+        if pane.split_timer is not None:
+            pane.split_timer.stop()
+            pane.split_timer = None
         if pane.preview is not None:
             await pane.preview.remove()
             pane.preview = None
-        pane.editor = new
-        await old.remove()
+        pane.split = False
+        pane.remove_class("-split")
         await pane.mount(new)
         return pane
 

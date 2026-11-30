@@ -97,6 +97,7 @@ While a dialog is open (save prompt, confirmations, settings), app shortcuts are
 | Keys | Action |
 |---|---|
 | `Ctrl+,` | Toggle table / raw text view (in a Markdown tab: text / rendered preview) |
+| `Alt+P` / palette → **toggle split preview** | Markdown tab: text and live rendered preview side by side |
 | Type a character | Start editing the cell, replacing its value (the cell shows what you type followed by `▏`) |
 | `F2` | Edit the cell keeping its value |
 | `Enter` / `Tab` / `Shift+Tab` | Commit and move down / right / left |
@@ -113,6 +114,8 @@ The raw text view has the same keyboard as the text editor (word movement and se
 ### Markdown preview
 
 `Ctrl+,` in a Markdown tab toggles between the text and a read-only rendered preview of the current (even unsaved) text; going back keeps the cursor where it was. Saving and closing work from the preview; find, replace and go to line ask you to go back to the text first. Links in the preview never open.
+
+`Alt+P` (or **toggle split preview**) shows the text and the rendered preview side by side instead. The preview follows your typing (0.3 s after the last key) and the cursor's height; the focus stays in the editor, so saving, find / replace, go to line and the status bar work as usual. `Alt+P` again, or `Ctrl+,`, goes back to the text alone.
 
 ### Find bar
 
@@ -178,7 +181,7 @@ by git.
 - `sessions`: per root folder, the files open when you quit with `Ctrl+Q` (order, active tab, text cursor). Starting without a file argument reopens them (files that no longer exist are skipped); starting with a file opens only that file. Untitled tabs are not saved.
 - `recent_files`: the last 20 files opened or saved under a new name; command palette → **open recent**
 - `autosave_seconds`: autosave interval (default 0 = off; at least 2). Named, modified, writable tabs are saved quietly; a file changed on disk by another program is never overwritten (you are asked about it instead).
-- `keybindings`: remap shortcuts by id, e.g. `{"find": "ctrl+k", "save_file": "ctrl+s,f8"}` (restart to apply). Ids: `quit`, `save_file`, `save_as`, `close_tab`, `toggle_sidebar`, `new_file`, `toggle_focus`, `open_command_palette`, `select_all`, `undo`, `redo`, `toggle_view`, `quick_open`, `find`, `replace`, `go_to_line`, `next_tab`, `previous_tab`, `select_tab_1` … `select_tab_9`, and in the editor `duplicate_selection_or_line`, `toggle_word_wrap`. Unknown ids or malformed keys are ignored with a notice; a key that clashes with another shortcut wins (you are told once); a key the editor, CSV table or explorer already uses keeps its meaning there (you are told at startup). Keys your terminal does not send (e.g. `ctrl+shift+…` without the kitty protocol) cannot be used.
+- `keybindings`: remap shortcuts by id, e.g. `{"find": "ctrl+k", "save_file": "ctrl+s,f8"}` (restart to apply). Ids: `quit`, `save_file`, `save_as`, `close_tab`, `toggle_sidebar`, `new_file`, `toggle_focus`, `open_command_palette`, `select_all`, `undo`, `redo`, `toggle_view`, `toggle_split_preview`, `quick_open`, `find`, `replace`, `go_to_line`, `next_tab`, `previous_tab`, `select_tab_1` … `select_tab_9`, and in the editor `duplicate_selection_or_line`, `toggle_word_wrap`. Unknown ids or malformed keys are ignored with a notice; a key that clashes with another shortcut wins (you are told once); a key the editor, CSV table or explorer already uses keeps its meaning there (you are told at startup). Keys your terminal does not send (e.g. `ctrl+shift+…` without the kitty protocol) cannot be used.
 
 ## Theme
 

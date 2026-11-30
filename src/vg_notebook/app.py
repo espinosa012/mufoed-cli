@@ -73,6 +73,9 @@ KEY_PATTERN = re.compile(r"[a-z0-9_]+(\+[a-z0-9_]+)*")
 GIT_REFRESH_SECONDS = 5.0
 """How often the explorer's git marks are recomputed."""
 
+SPLIT_REFRESH_SECONDS = 0.3
+"""Pause after the last edit before the split preview renders again."""
+
 DISK_CHECK_SECONDS = 2.0
 """How often open files are checked for changes made outside the app."""
 
@@ -118,6 +121,17 @@ class VgNotebookApp(App):
     #workspace {
         height: 1fr;
     }
+    /* Live split view: the editor and its Markdown preview side by side. */
+    EditorTabPane.-split {
+        layout: horizontal;
+    }
+    EditorTabPane.-split > EditorTextArea {
+        width: 1fr;
+    }
+    EditorTabPane.-split > MarkdownPreview {
+        width: 1fr;
+        border-left: tall $panel;
+    }
     #status-bar {
         height: 1;
         padding: 0 1;
@@ -150,6 +164,13 @@ class VgNotebookApp(App):
             "Toggle View",
             show=True,
             key_display="Ctrl+,",
+        ),
+        Binding(
+            KeyEnum.ALT_P,
+            "toggle_split_preview",
+            "Split Preview",
+            show=False,
+            key_display="Alt+P",
         ),
         Binding(
             KeyEnum.CTRL_O,
@@ -704,7 +725,9 @@ class VgNotebookApp(App):
         self.action_toggle_view()
 
     def _toggle_markdown_preview(self, pane: EditorTabPane, editor: EditorTextArea) -> None:
-        if pane.preview is not None:
+        if pane.split:
+            self._close_split(pane, editor)
+        elif pane.preview is not None:
             pane.preview.remove()
             pane.preview = None
             editor.display = True
@@ -717,6 +740,72 @@ class VgNotebookApp(App):
             # Focusable once mounted.
             self.call_after_refresh(pane.focus_content)
         self._refresh_status()
+
+    def action_toggle_split_preview(self) -> None:
+        """Alt+P: Markdown text and its live preview side by side, or the text alone."""
+        pane = self.tab_manager.get_current_tab_pane()
+        if pane is None:
+            return
+        editor = pane.editor
+        if not isinstance(editor, EditorTextArea) or editor.language != "markdown":
+            return
+        if pane.split:
+            self._close_split(pane, editor)
+            return
+        if pane.preview is None:
+            pane.preview = MarkdownPreview(editor.text)
+            pane.mount(pane.preview)
+        else:
+            pane.preview.update_text(editor.text)
+        pane.split = True
+        pane.add_class("-split")
+        editor.display = True
+        editor.focus()
+        self._refresh_status()
+        self.call_after_refresh(self._follow_cursor, pane, editor)
+
+    def _close_split(self, pane: EditorTabPane, editor: EditorTextArea) -> None:
+        if pane.split_timer is not None:
+            pane.split_timer.stop()
+            pane.split_timer = None
+        if pane.preview is not None:
+            pane.preview.remove()
+            pane.preview = None
+        pane.split = False
+        pane.remove_class("-split")
+        editor.display = True
+        editor.focus()
+        self._refresh_status()
+
+    @staticmethod
+    def _split_pane_of(text_area: TextArea) -> EditorTabPane | None:
+        """The tab of ``text_area`` if it is an editor shown in the split view."""
+        pane = text_area.parent
+        if isinstance(pane, EditorTabPane) and pane.split and pane.editor is text_area:
+            return pane
+        return None
+
+    def on_text_area_changed(self, message: TextArea.Changed) -> None:
+        """Refresh a split preview 0.3 s after the last edit."""
+        pane = self._split_pane_of(message.text_area)
+        if pane is None:
+            return
+        if pane.split_timer is not None:
+            pane.split_timer.stop()
+        pane.split_timer = self.set_timer(SPLIT_REFRESH_SECONDS, lambda: self._refresh_split(pane))
+
+    def _refresh_split(self, pane: EditorTabPane) -> None:
+        pane.split_timer = None
+        editor = pane.editor
+        if pane.split and pane.preview is not None and isinstance(editor, EditorTextArea):
+            pane.preview.update_text(editor.text)
+
+    def _follow_cursor(self, pane: EditorTabPane, editor: EditorTextArea) -> None:
+        """Scroll the split preview to the cursor's relative height."""
+        if not pane.split or pane.preview is None:
+            return
+        last = max(1, editor.document.line_count - 1)
+        pane.preview.scroll_to_fraction(editor.cursor_location[0] / last)
 
     def _active_tab_previewing(self, what: str) -> bool:
         """True (with a hint) when the active tab shows its Markdown preview."""
@@ -1332,6 +1421,10 @@ class VgNotebookApp(App):
         """The cursor or the selection of an editor moved."""
         if self._is_in_active_tab(message.text_area):
             self._refresh_status()
+        pane = self._split_pane_of(message.text_area)
+        editor = message.text_area
+        if pane is not None and isinstance(editor, EditorTextArea):
+            self._follow_cursor(pane, editor)
 
     def on_data_table_cell_highlighted(self, message: DataTable.CellHighlighted) -> None:
         """The cursor of a CSV table moved."""

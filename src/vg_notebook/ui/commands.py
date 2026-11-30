@@ -59,6 +59,7 @@ class EditorCommandProvider(command.Provider):
         ("new folder", "explorer_new_folder", "Create a folder in the explorer's folder"),
         ("rename or move", "explorer_rename", "Rename or move the explorer's entry"),
         ("toggle word wrap", "toggle_word_wrap", "Wrap long lines, or stop wrapping them"),
+        ("toggle split preview", "toggle_split_preview", "Markdown beside its live preview"),
         ("git diff", "git_diff", "Show the current file's changes against HEAD"),
         ("git commit", "git_commit", "Commit every change of the repository"),
         ("git push", "git_push", "Push the current branch"),
