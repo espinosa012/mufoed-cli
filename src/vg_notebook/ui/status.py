@@ -8,6 +8,7 @@ from textual.widgets import TextArea
 from vg_notebook.editing.languages import support_for_language
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.editors.csv_editor import CsvEditor
+from vg_notebook.managers.git import BranchInfo
 
 CSV_LABEL = "CSV"
 PREVIEW_VALUES = 5
@@ -65,3 +66,18 @@ def status_for(content: object) -> str | Text:
         values = data[row] if row < len(data) else []
         return csv_grid_status(len(data), row + 1, values)
     return ""
+
+
+def branch_status(info: BranchInfo) -> str:
+    """``git: main ↑2 ↓1``, ``git: main (no commits)`` or ``git: (a1b2c3d)`` when detached."""
+    if info.name is None:
+        label = f"({(info.commit or '')[:7]})"
+    else:
+        label = info.name
+        if info.commit is None:
+            label += " (no commits)"
+    if info.ahead:
+        label += f" ↑{info.ahead}"
+    if info.behind:
+        label += f" ↓{info.behind}"
+    return f"git: {label}"

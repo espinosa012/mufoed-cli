@@ -145,6 +145,8 @@ The bar above the shortcut footer follows the active tab:
 
 When the explorer root is inside a git repository, changed files get a mark after their name: `M` modified, `A` added, `?` untracked, `U` conflicted, `R` renamed; folders that contain changes get `•`. Marks are refreshed every 5 seconds and after saving, creating, moving or deleting from the app. Command palette → **git diff** shows the current file's changes against `HEAD` (Esc closes it).
 
+The status bar ends with the current branch and how far it is from its upstream, e.g. `git: main ↑2 ↓1` (`↑` commits to push, `↓` commits to pull, as of the last fetch; `git: (a1b2c3d)` when detached). Command palette → **git changes** lists every changed file with its mark (`M notas/plan.md`); type to filter, Enter opens it.
+
 Git operations, also from the command palette, act on the repository of the explorer root:
 
 - **git commit** asks for a message and commits every change (`git add -A`). If a tab has unsaved changes it asks first, since git only sees what is saved.

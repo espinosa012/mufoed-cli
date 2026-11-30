@@ -61,6 +61,7 @@ class EditorCommandProvider(command.Provider):
         ("toggle word wrap", "toggle_word_wrap", "Wrap long lines, or stop wrapping them"),
         ("toggle split preview", "toggle_split_preview", "Markdown beside its live preview"),
         ("git diff", "git_diff", "Show the current file's changes against HEAD"),
+        ("git changes", "git_changes", "List the changed files of the repository"),
         ("git commit", "git_commit", "Commit every change of the repository"),
         ("git push", "git_push", "Push the current branch"),
         ("git pull", "git_pull", "Pull the current branch (fast-forward only)"),
@@ -212,4 +213,39 @@ def file_history_provider(path: Path, versions: list[FileVersion]) -> type[FileH
         "BoundFileHistoryProvider",
         (FileHistoryProvider,),
         {"path": Path(path), "versions": tuple(versions)},
+    )
+
+
+class GitChangesProvider(command.Provider):
+    """Changed files of the repository with their git mark (see ``git_changes_provider``)."""
+
+    entries: tuple[tuple[Path, str], ...] = ()
+    root: Path = Path(".")
+
+    def label(self, path: Path, mark: str) -> str:
+        return f"{mark} {display_path(path, self.root)}"
+
+    def _open(self, path: Path) -> None:
+        self.app.post_message(OpenFileRequested(path))
+
+    async def discover(self) -> command.Hits:
+        for path, mark in self.entries:
+            yield command.DiscoveryHit(self.label(path, mark), lambda path=path: self._open(path))
+
+    async def search(self, query: str) -> command.Hits:
+        matcher = self.matcher(query)
+        for path, mark in self.entries:
+            shown = self.label(path, mark)
+            if (score := matcher.match(shown)) > 0:
+                yield command.Hit(
+                    score, matcher.highlight(shown), lambda path=path: self._open(path)
+                )
+
+
+def git_changes_provider(entries: list[tuple[Path, str]], root: Path) -> type[GitChangesProvider]:
+    """A provider listing ``entries`` (path, mark), shown relative to ``root``."""
+    return type(
+        "BoundGitChangesProvider",
+        (GitChangesProvider,),
+        {"entries": tuple(entries), "root": Path(root)},
     )

@@ -196,3 +196,44 @@ def file_log(repo: Path, path: Path, *, limit: int = 100) -> list[FileVersion]:
 def show_version(repo: Path, version: FileVersion) -> str | None:
     """The file's text in ``version`` (None if git fails or it is not text)."""
     return run_git(["show", f"{version.commit}:{version.path}"], repo)
+
+
+@dataclass(frozen=True)
+class BranchInfo:
+    """Current branch (None when detached), HEAD commit (None before the first one)."""
+
+    name: str | None
+    commit: str | None
+    ahead: int = 0
+    behind: int = 0
+
+
+def parse_branch(output: str) -> BranchInfo | None:
+    """Branch headers of ``git status --porcelain=v2 --branch`` output."""
+    name: str | None = None
+    commit: str | None = None
+    ahead = behind = 0
+    seen = False
+    for line in output.splitlines():
+        if not line.startswith("# branch."):
+            continue
+        seen = True
+        key, _, value = line[len("# branch.") :].partition(" ")
+        if key == "oid":
+            commit = None if value == "(initial)" else value
+        elif key == "head":
+            name = None if value == "(detached)" else value
+        elif key == "ab":
+            for part in value.split():
+                if part[1:].isdigit():
+                    if part[0] == "+":
+                        ahead = int(part[1:])
+                    elif part[0] == "-":
+                        behind = int(part[1:])
+    return BranchInfo(name, commit, ahead, behind) if seen else None
+
+
+def branch_info(repo: Path) -> BranchInfo | None:
+    """The repository's branch and how far it is from its upstream (None if git fails)."""
+    output = run_git(["status", "--porcelain=v2", "--branch", "--untracked-files=no"], repo)
+    return parse_branch(output) if output else None

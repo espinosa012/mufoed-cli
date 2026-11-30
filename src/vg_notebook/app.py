@@ -9,6 +9,7 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+from rich.text import Text
 from textual import command, events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
@@ -51,6 +52,7 @@ from vg_notebook.ui.commands import (
     SettingsCommandProvider,
     file_history_provider,
     file_open_provider,
+    git_changes_provider,
     recent_files_provider,
 )
 from vg_notebook.ui.modals import (
@@ -65,7 +67,7 @@ from vg_notebook.ui.modals import (
     TextPromptModal,
 )
 from vg_notebook.ui.modals.goto_line_modal import GotoResult
-from vg_notebook.ui.status import preview_status, status_for
+from vg_notebook.ui.status import branch_status, preview_status, status_for
 from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane, FindBar, MarkdownPreview
 
 KEY_PATTERN = re.compile(r"[a-z0-9_]+(\+[a-z0-9_]+)*")
@@ -252,6 +254,7 @@ class VgNotebookApp(App):
         self._disk_signatures: dict[Path, tuple[int, int] | None] = {}
         self._reported_clashes: set[frozenset[tuple[str, str]]] = set()
         self._git_repo: Path | None = None
+        self._git_branch: git.BranchInfo | None = None
         self.backups = BackupManager()
         self._backed_up: dict[str, int] = {}
         """Backup key -> hash of the text last written for it."""
@@ -1007,15 +1010,44 @@ class VgNotebookApp(App):
 
         def work() -> None:
             marks = git.status(repo)
-            self.call_from_thread(self._show_git_status, marks)
+            branch = git.branch_info(repo)
+            self.call_from_thread(self._show_git_status, marks, branch)
 
         self.run_worker(work, thread=True, group="git", exclusive=True)
 
-    def _show_git_status(self, marks: dict[Path, str]) -> None:
+    def _show_git_status(
+        self, marks: dict[Path, str], branch: git.BranchInfo | None = None
+    ) -> None:
         try:
             self._sidebar.set_git_status(marks)
         except NoMatches:
             pass
+        if branch != self._git_branch:
+            self._git_branch = branch
+            self._refresh_status()
+
+    def action_git_changes(self) -> None:
+        """Palette "git changes": pick one of the repository's changed files to open it."""
+        repo = self._git_repo
+        if repo is None:
+            self.notify("Not in a git repository", severity="warning")
+            return
+        entries = sorted(
+            ((path, mark) for path, mark in git.status(repo).items() if path.is_file()),
+            key=lambda entry: (
+                entry[0].relative_to(repo).as_posix().lower()
+                if entry[0].is_relative_to(repo)
+                else str(entry[0])
+            ),
+        )
+        if not entries:
+            self.notify("No changes")
+            return
+        self.push_screen(
+            command.CommandPalette(
+                providers=[git_changes_provider(entries, repo)], placeholder="Changed files…"
+            )
+        )
 
     def action_git_diff(self) -> None:
         """Palette "git diff": the active file's changes against HEAD."""
@@ -1510,9 +1542,17 @@ class VgNotebookApp(App):
             return
         pane = self.tab_manager.get_current_tab_pane()
         if pane is not None and pane.previewing:
-            status.update(preview_status("Markdown"))
-            return
-        status.update(status_for(self.tab_manager.get_current_content()))
+            text: str | Text = preview_status("Markdown")
+        else:
+            text = status_for(self.tab_manager.get_current_content())
+        if self._git_branch is not None:
+            branch = branch_status(self._git_branch)
+            if isinstance(text, Text):
+                text = text.copy()
+                text.append(f" | {branch}" if text.plain else branch)
+            else:
+                text = f"{text} | {branch}" if text else branch
+        status.update(text)
 
     def _is_in_active_tab(self, widget: Widget) -> bool:
         """Whether ``widget`` is the active tab's content or inside it."""
