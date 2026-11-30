@@ -23,6 +23,11 @@
 ### D3. Choques
 `handle_bindings_clash` avisa una vez por conjunto de bindings con `Shortcut clash: <tecla> (<acción> is no longer bound)`. Recuerda lo avisado, porque Textual lo llama en cada pulsación mientras dura el choque.
 
+### D4. Teclas que ya usa un widget
+En Textual, las bindings del widget con foco ganan a las de la app que no tienen prioridad. Por ejemplo, `f6` es `select_line` en el `TextArea`. Lo vio un test durante la implementación: reasignar `save_file` a `f6` hacía que no funcionara dentro del editor.
+
+Por eso, tras aplicar el keymap, si la tecla nueva de un atajo de la app sin prioridad ya la usa el editor, la vista de texto o la tabla del CSV, o el explorador (lo dicen sus `BINDINGS`), se avisa con `<tecla> is also used in <dónde> (<acción>); <id> works elsewhere`.
+
 ## Risks / Trade-offs
 
 - **Lo que el terminal no envía** (`ctrl+shift+…` sin el protocolo kitty) no se puede usar aunque esté en el keymap. Se documenta.

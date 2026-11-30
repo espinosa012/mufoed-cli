@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from textual import command, events
@@ -31,8 +33,9 @@ from vg_notebook.documents import (
     EditableDocument,
 )
 from vg_notebook.editing.keys import KeyEnum
+from vg_notebook.editing.text_keys import EDITOR_SHORTCUT_IDS
 from vg_notebook.editor import EditorTextArea
-from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid
+from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
 from vg_notebook.managers.config_manager import ConfigManager, SessionFile
 from vg_notebook.managers.file_manager import FileManager
 from vg_notebook.managers.tab_manager import TabManager
@@ -56,6 +59,9 @@ from vg_notebook.ui.modals import (
 from vg_notebook.ui.modals.goto_line_modal import GotoResult
 from vg_notebook.ui.status import preview_status, status_for
 from vg_notebook.ui.widgets import AsciiDirectoryTree, EditorTabPane, FindBar, MarkdownPreview
+
+KEY_PATTERN = re.compile(r"[a-z0-9_]+(\+[a-z0-9_]+)*")
+"""A key as written in config.json ``keybindings`` (e.g. ``ctrl+k``, ``f2``)."""
 
 DISK_CHECK_SECONDS = 2.0
 """How often open files are checked for changes made outside the app."""
@@ -186,6 +192,9 @@ class VgNotebookApp(App):
             )
         )
 
+    # Every app binding gets its action as id, so config.json "keybindings" can remap it.
+    BINDINGS = [replace(b, id=b.action) if isinstance(b, Binding) else b for b in BINDINGS]
+
     COMMANDS = {SettingsCommandProvider, SaveAsCommandProvider, EditorCommandProvider}
 
     _APP_SHORTCUT_ACTIONS: frozenset[str] = frozenset()  # filled in after the class body
@@ -206,6 +215,7 @@ class VgNotebookApp(App):
         self._startup_file: Path | None = None
         # Disk signature of each open file when the app last read or wrote it.
         self._disk_signatures: dict[Path, tuple[int, int] | None] = {}
+        self._reported_clashes: set[frozenset[tuple[str, str]]] = set()
 
         # Handle start path
         if start_path is not None:
@@ -233,6 +243,7 @@ class VgNotebookApp(App):
         elif self.config_manager.session_for(self._root_dir) is not None:
             self.run_worker(self._restore_session(), group="session")
         self.set_interval(DISK_CHECK_SECONDS, self.check_disk_changes)
+        self._apply_keymap()
         self._refresh_status()
 
     # ==================== Command Palette ====================
@@ -780,6 +791,78 @@ class VgNotebookApp(App):
             self.tab_manager.remove_tab_for_editor(editor)
         self._save_session(session)
         self.exit()
+
+    # ==================== Configurable shortcuts ====================
+
+    @classmethod
+    def configurable_shortcuts(cls) -> frozenset[str]:
+        """Binding ids that config.json ``keybindings`` may remap."""
+        app_ids = {b.id for b in cls.BINDINGS if isinstance(b, Binding) and b.id}
+        return frozenset(app_ids) | EDITOR_SHORTCUT_IDS
+
+    def _load_keymap(self) -> tuple[dict[str, str], list[str]]:
+        """The valid ``keybindings`` (normalized) and the ids that were ignored."""
+        known = self.configurable_shortcuts()
+        valid: dict[str, str] = {}
+        ignored: list[str] = []
+        for name, raw in self.config_manager.keybindings.items():
+            keys = [key.strip().lower() for key in raw.split(",")]
+            if name in known and keys and all(KEY_PATTERN.fullmatch(key) for key in keys):
+                valid[name] = ",".join(keys)
+            else:
+                ignored.append(name)
+        return valid, ignored
+
+    @staticmethod
+    def _widget_keys() -> dict[str, str]:
+        """Keys bound by the editors, the CSV table and the explorer (key -> where)."""
+        owners = (
+            ("the editor", EditorTextArea),
+            ("the CSV text view", CsvRawEditor),
+            ("the CSV table", CsvGrid),
+            ("the explorer", AsciiDirectoryTree),
+        )
+        keys: dict[str, str] = {}
+        for where, cls in owners:
+            for binding in cls.BINDINGS:
+                if isinstance(binding, Binding):
+                    for key in binding.key.split(","):
+                        keys.setdefault(key.strip(), f"{where} ({binding.action})")
+        return keys
+
+    def _apply_keymap(self) -> None:
+        valid, ignored = self._load_keymap()
+        if valid:
+            self.set_keymap(valid)
+            # Focused widgets win over non-priority app bindings (Textual's precedence).
+            priority = {b.id for b in self.BINDINGS if isinstance(b, Binding) and b.priority}
+            widget_keys = self._widget_keys()
+            for name, keys in sorted(valid.items()):
+                if name in priority or name in EDITOR_SHORTCUT_IDS:
+                    continue
+                for key in keys.split(","):
+                    if key in widget_keys:
+                        self.notify(
+                            f"{key} is also used in {widget_keys[key]}; {name} works elsewhere",
+                            severity="warning",
+                        )
+        if ignored:
+            self.notify(
+                f"Ignored shortcuts in config.json: {', '.join(sorted(ignored))}",
+                severity="warning",
+            )
+
+    def handle_bindings_clash(self, clashed_bindings: set[Binding], node) -> None:
+        """A remapped key took another binding's key: tell the user once."""
+        key = frozenset((b.key, b.action) for b in clashed_bindings)
+        if key in self._reported_clashes:
+            return
+        self._reported_clashes.add(key)
+        for binding in clashed_bindings:
+            self.notify(
+                f"Shortcut clash: {binding.key} ({binding.action} is no longer bound)",
+                severity="warning",
+            )
 
     # ==================== Changes on disk ====================
 

@@ -18,7 +18,8 @@ Los atajos están fijos en el código. Algunos no llegan en ciertos terminales (
   - del editor, `duplicate_selection_or_line` y `toggle_word_wrap`.
 - **Errores**:
   - un ID desconocido o una tecla con formato no válido se ignora y se avisa al arrancar: `Ignored shortcuts in config.json: …`;
-  - si una tecla nueva choca con otro atajo, gana la nueva y se avisa una vez: `Shortcut clash: …`.
+  - si una tecla nueva choca con otro atajo de la app, gana la nueva y se avisa una vez: `Shortcut clash: …`;
+  - si la usa además el editor, el CSV o el explorador (por ejemplo, `f6` selecciona la línea en el editor), ahí conserva su función y se avisa.
 
 ### Decisiones tomadas sin preguntar
 
@@ -41,7 +42,7 @@ _Ninguna._
 
 ### Modified Capabilities
 
-- `app-configuration`: se añade "Atajos configurables".
+- `app-configuration`: se añaden "Atajos configurables" y "Atajos no válidos o en conflicto".
 
 ## Impact
 

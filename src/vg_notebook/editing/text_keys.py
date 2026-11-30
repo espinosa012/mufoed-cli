@@ -21,6 +21,9 @@ from vg_notebook.documents import CloseRequested
 from vg_notebook.editing.keys import KeyEnum
 from vg_notebook.editing.text_utils import TextUtils
 
+EDITOR_SHORTCUT_IDS = frozenset({"duplicate_selection_or_line", "toggle_word_wrap"})
+"""Editor bindings that ``config.json`` ``keybindings`` may remap (by binding id)."""
+
 
 class KeyboardTextArea(TextArea):
     """A ``TextArea`` with vg-notebook's editing keyboard."""
@@ -28,7 +31,13 @@ class KeyboardTextArea(TextArea):
     BINDINGS = [
         *TextArea.BINDINGS,
         Binding(KeyEnum.CTRL_A, "select_all", show=False, priority=True),
-        Binding(KeyEnum.CTRL_D, "duplicate_selection_or_line", show=False, priority=True),
+        Binding(
+            KeyEnum.CTRL_D,
+            "duplicate_selection_or_line",
+            show=False,
+            priority=True,
+            id="duplicate_selection_or_line",
+        ),
         Binding(KeyEnum.SUPER_A, "select_all", show=False, priority=True),
         Binding(KeyEnum.SUPER_C, "copy", show=False, priority=True),
         Binding(KeyEnum.SUPER_X, "cut", show=False, priority=True),
@@ -52,7 +61,9 @@ class KeyboardTextArea(TextArea):
         Binding(KeyEnum.ALT_RIGHT, "cursor_word_right", show=False, priority=True),
         Binding(KeyEnum.ALT_SHIFT_LEFT, "cursor_word_left(True)", show=False, priority=True),
         Binding(KeyEnum.ALT_SHIFT_RIGHT, "cursor_word_right(True)", show=False, priority=True),
-        Binding(KeyEnum.ALT_Z, "toggle_word_wrap", show=False, priority=True),
+        Binding(
+            KeyEnum.ALT_Z, "toggle_word_wrap", show=False, priority=True, id="toggle_word_wrap"
+        ),
     ]
 
     # ==================== Clipboard Actions ====================

@@ -106,6 +106,11 @@ class ConfigManager:
             self._save_config()
 
     @property
+    def keybindings(self) -> dict[str, str]:
+        """``keybindings``: binding id -> key (or comma-separated keys), as written."""
+        return dict(self._config["keybindings"])
+
+    @property
     def recent_files(self) -> list[str]:
         """Recently opened files, most recent first."""
         return list(self._config["recent_files"])
@@ -124,6 +129,7 @@ class ConfigManager:
             "sidebar_width": 24,
             "sessions": {},
             "recent_files": [],
+            "keybindings": {},
         }
         if not self._config_path.exists():
             return default
@@ -156,6 +162,13 @@ class ConfigManager:
         recent = raw.get("recent_files")
         if isinstance(recent, list):
             result["recent_files"] = [p for p in recent if isinstance(p, str)][:RECENT_FILES_LIMIT]
+        keybindings = raw.get("keybindings")
+        if isinstance(keybindings, dict):
+            result["keybindings"] = {
+                name: keys
+                for name, keys in keybindings.items()
+                if isinstance(name, str) and isinstance(keys, str) and keys.strip()
+            }
         stored_sidebar = raw.get("sidebar_width")
         if isinstance(stored_sidebar, int):
             result["sidebar_width"] = max(12, min(stored_sidebar, 60))
