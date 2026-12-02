@@ -6,11 +6,12 @@ from collections.abc import Callable
 
 from textual import events
 from textual.app import ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.widgets import Input, Static, TextArea
 from textual.widgets.text_area import Selection
 
-from vg_notebook.editing.keys import KeyEnum
+from vg_notebook.editing.keys import KeyEnum, option_character_keys
 from vg_notebook.editing.search import (
     Location,
     Match,
@@ -24,14 +25,31 @@ NO_RESULTS = "No results"
 READ_ONLY_WARNING = "This file is read-only"
 
 
+class FindInput(Input):
+    """The bar's fields: they leave the macOS Option characters to the bar's shortcuts."""
+
+    def check_consume_key(self, key: str, character: str | None) -> bool:
+        if key in option_character_keys():
+            return False
+        return super().check_consume_key(key, character)
+
+
 class FindBar(Horizontal):
     """Search (and optionally replace) in a ``TextArea``.
 
     ``open(target, replace=...)`` shows it; ``Esc`` closes it and gives the focus back.
     Keys: ``Enter`` / ``F3`` next, ``Shift+Enter`` / ``Shift+F3`` previous, ``Alt+C``
     case sensitivity, ``Tab`` switches fields; in the replace field ``Enter`` replaces
-    the current match and ``Alt+A`` replaces all of them.
+    the current match and ``Alt+A`` replaces all of them. On macOS the app's keymap adds
+    the characters ``Option+C`` / ``Option+A`` type (binding ids ``find_toggle_case`` /
+    ``find_replace_all``).
     """
+
+    # Priority: the focused Input would insert the macOS Option characters first.
+    BINDINGS = [
+        Binding(KeyEnum.ALT_C, "toggle_case", show=False, priority=True, id="find_toggle_case"),
+        Binding(KeyEnum.ALT_A, "replace_all", show=False, priority=True, id="find_replace_all"),
+    ]
 
     DEFAULT_CSS = """
     FindBar {
@@ -63,8 +81,8 @@ class FindBar(Horizontal):
         self.case_sensitive = False
 
     def compose(self) -> ComposeResult:
-        yield Input(placeholder="Find", id="find-input")
-        yield Input(placeholder="Replace", id="replace-input", classes="hidden")
+        yield FindInput(placeholder="Find", id="find-input")
+        yield FindInput(placeholder="Replace", id="replace-input", classes="hidden")
         yield Static("", id="find-options")
         yield Static("", id="find-count")
 
@@ -176,6 +194,12 @@ class FindBar(Horizontal):
         self._recompute()
         self._select(match_before(self._matches, min(self._target.selection)))
 
+    def action_toggle_case(self) -> None:
+        self.toggle_case()
+
+    def action_replace_all(self) -> None:
+        self.replace_everything()
+
     def toggle_case(self) -> None:
         self.case_sensitive = not self.case_sensitive
         if self._target is not None:
@@ -252,8 +276,6 @@ class FindBar(Horizontal):
             KeyEnum.F3: self.find_next,
             KeyEnum.SHIFT_F3: self.find_previous,
             KeyEnum.SHIFT_ENTER: self.find_previous,
-            KeyEnum.ALT_C: self.toggle_case,
-            KeyEnum.ALT_A: self.replace_everything,
             KeyEnum.TAB: self._switch_field,
             KeyEnum.SHIFT_TAB: self._switch_field,
         }
