@@ -134,9 +134,9 @@ async def test_search_and_go_to_line_warn(tmp_path: Path, monkeypatch):
         assert not app.query_one("#find-bar", FindBar).is_open
         assert not isinstance(app.screen, GotoLineModal)
         assert notes == [
-            "Switch to the text view (Ctrl+,) to search",
-            "Switch to the text view (Ctrl+,) to search",
-            "Switch to the text view (Ctrl+,) to go to a line",
+            "Switch to the text view (Ctrl+T) to search",
+            "Switch to the text view (Ctrl+T) to search",
+            "Switch to the text view (Ctrl+T) to go to a line",
         ]
 
 

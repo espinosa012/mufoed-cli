@@ -18,7 +18,7 @@ from textual.widgets import TextArea
 from textual.widgets.text_area import Selection
 
 from vg_notebook.documents import CloseRequested
-from vg_notebook.editing.keys import KeyEnum
+from vg_notebook.editing.keys import KeyEnum, option_character_keys
 from vg_notebook.editing.text_utils import TextUtils
 
 EDITOR_SHORTCUT_IDS = frozenset({"duplicate_selection_or_line", "toggle_word_wrap"})
@@ -65,6 +65,16 @@ class KeyboardTextArea(TextArea):
             KeyEnum.ALT_Z, "toggle_word_wrap", show=False, priority=True, id="toggle_word_wrap"
         ),
     ]
+
+    def check_consume_key(self, key: str, character: str | None = None) -> bool:
+        """Leave the macOS Option characters (``π``, ``Ω``…) to the shortcuts they run.
+
+        Textual drops an ancestor's binding for a key the focused widget consumes, and
+        a ``TextArea`` consumes every printable character.
+        """
+        if key in option_character_keys():
+            return False
+        return super().check_consume_key(key, character)
 
     # ==================== Clipboard Actions ====================
 

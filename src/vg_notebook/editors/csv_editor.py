@@ -692,14 +692,20 @@ class CsvEditor(Container):
     """CSV editor with toggle between grid and raw text views.
 
     Features:
-    - Ctrl+, toggles between tabular (grid) and raw text views
+    - Ctrl+, / Ctrl+T toggle between tabular (grid) and raw text views
     - Both views edit the same :class:`CsvDocument`
     - The raw view keeps the typed text verbatim until the grid edits it
     - Column colors from theme
     """
 
     BINDINGS = [
-        Binding(KeyEnum.CTRL_COMMA, "toggle_view", "Toggle CSV View", show=True),
+        Binding(
+            f"{KeyEnum.CTRL_COMMA},{KeyEnum.CTRL_T}",
+            "toggle_view",
+            "Toggle CSV View",
+            show=True,
+            key_display="Ctrl+T",
+        ),
     ]
 
     def __init__(
@@ -887,7 +893,7 @@ class CsvEditor(Container):
         self._notify_change()
 
     def action_toggle_view(self) -> None:
-        """Toggle between grid and raw views (Ctrl+,)."""
+        """Toggle between grid and raw views (Ctrl+, / Ctrl+T)."""
         self._current_view = "raw" if self._current_view == "grid" else "grid"
         self._grid = None
         self._raw_editor = None
