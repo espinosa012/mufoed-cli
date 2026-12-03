@@ -8,7 +8,7 @@ It is focused on Markdown and also handles JSON, `.env`, CSV (table and raw view
 - System clipboard integration
 - Syntax highlighting with per-level Markdown heading colors (tree-sitter)
 - Writing assists: auto-closing pairs (`( [ { "` in Markdown and plain text, plus `'` in code; typing the closer skips it), Markdown lists and code fences, JSON and `.env` helpers
-- CSV/TSV editor with a table view and a raw text view (`Ctrl+,`) that never alters data it was not asked to change
+- CSV/TSV editor with a table view and a raw text view (`Ctrl+T`) that never alters data it was not asked to change
 - PDF text extraction in a read-only tab
 
 ## Requirements
@@ -58,7 +58,7 @@ resolved against the repository, and `config.json` is stored there.
 | `Ctrl+W` | Close tab (asks to save if there are unsaved changes) |
 | `Ctrl+Q` | Quit (asks for every file with unsaved changes) |
 | `Ctrl+B` | Show/hide the sidebar |
-| `Alt+Tab` | Move focus between the sidebar and the editor |
+| `Alt+Tab` (`Option+Tab` on macOS) / palette → **toggle focus** | Move focus between the sidebar and the editor |
 | `Ctrl+P` | Command palette (includes **settings**) |
 | `Ctrl+PgDown` / `Ctrl+PgUp` | Next / previous tab (wraps around) |
 | `Ctrl+1` … `Ctrl+9` | Go to tab by position |
@@ -87,7 +87,7 @@ While a dialog is open (save prompt, confirmations, settings), app shortcuts are
 | `Shift+Arrows` | Extend the selection |
 | `Shift+PgUp` / `Shift+PgDown` | Extend the selection one page up / down. Some terminals (Terminal.app by default) keep these keys for their own scrollback and never send them to the app |
 | `Esc` | Clear the selection (the cursor stays where it was). It never moves the focus: use `Alt+Tab` |
-| `Alt+Z` / palette → **toggle word wrap** | Wrap long lines, or stop wrapping them (display only). Markdown and plain text wrap by default; code and the CSV raw view do not |
+| `Alt+Z` (`Option+Z` on macOS) / palette → **toggle word wrap** | Wrap long lines, or stop wrapping them (display only). Markdown and plain text wrap by default; code and the CSV raw view do not |
 | `Ctrl+Left/Right`, `Alt+Left/Right` | Move by word |
 | `Ctrl+Shift+Left/Right`, `Alt+Shift+Left/Right` | Select by word |
 | `Ctrl+Backspace/Delete`, `Alt+Backspace/Delete` | Delete word left / right |
@@ -96,8 +96,8 @@ While a dialog is open (save prompt, confirmations, settings), app shortcuts are
 
 | Keys | Action |
 |---|---|
-| `Ctrl+,` | Toggle table / raw text view (in a Markdown tab: text / rendered preview) |
-| `Alt+P` / palette → **toggle split preview** | Markdown tab: text and live rendered preview side by side |
+| `Ctrl+T` (or `Ctrl+,`) / palette → **toggle view** | Toggle table / raw text view (in a Markdown tab: text / rendered preview). `Ctrl+,` only reaches the app in terminals with the kitty keyboard protocol; `Ctrl+T` works everywhere |
+| `Alt+P` (`Option+P` on macOS) / palette → **toggle split preview** | Markdown tab: text and live rendered preview side by side |
 | Type a character | Start editing the cell, replacing its value (the cell shows what you type followed by `▏`) |
 | `F2` | Edit the cell keeping its value |
 | `Enter` / `Tab` / `Shift+Tab` | Commit and move down / right / left |
@@ -106,16 +106,16 @@ While a dialog is open (save prompt, confirmations, settings), app shortcuts are
 | `Home` / `Ctrl+Up` | Select the header cell of the column (highlighted). There, `Left`/`Right` change column, typing or `F2` rename it, `Enter` confirms and goes back to row 1, `Esc` or `Down` go back without changes |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo cell and header edits and row insertions |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste the cell value |
-| `Alt+Enter` | Insert an empty row below |
+| `Alt+Enter` / palette → **insert row** | Insert an empty row below |
 | `Ctrl+Shift+Left/Right` | Narrow / widen the column (also drag the column border with the mouse); the cursor and the scroll stay where they are |
 
 The raw text view has the same keyboard as the text editor (word movement and selection, `Shift+PgUp/PgDown`, `Esc`, `Ctrl+D`, system clipboard), without auto-pairs. There, `Tab` inserts a real tab character and never moves the focus (use `Alt+Tab`).
 
 ### Markdown preview
 
-`Ctrl+,` in a Markdown tab toggles between the text and a read-only rendered preview of the current (even unsaved) text; going back keeps the cursor where it was. Saving and closing work from the preview; find, replace and go to line ask you to go back to the text first. Links in the preview never open.
+`Ctrl+T` (or `Ctrl+,`, or **toggle view**) in a Markdown tab toggles between the text and a read-only rendered preview of the current (even unsaved) text; going back keeps the cursor where it was. Saving and closing work from the preview; find, replace and go to line ask you to go back to the text first. Links in the preview never open.
 
-`Alt+P` (or **toggle split preview**) shows the text and the rendered preview side by side instead. The preview follows your typing (0.3 s after the last key) and the cursor's height; the focus stays in the editor, so saving, find / replace, go to line and the status bar work as usual. `Alt+P` again, or `Ctrl+,`, goes back to the text alone.
+`Alt+P` (`Option+P` on macOS, or **toggle split preview**) shows the text and the rendered preview side by side instead. The preview follows your typing (0.3 s after the last key) and the cursor's height; the focus stays in the editor, so saving, find / replace, go to line and the status bar work as usual. `Alt+P` again, or `Ctrl+T`, goes back to the text alone.
 
 ### Find bar
 
@@ -124,13 +124,28 @@ The raw text view has the same keyboard as the text editor (word movement and se
 | Type | Select the first match from the cursor (case-insensitive) |
 | `Enter` / `F3` | Next match (wraps around) |
 | `Shift+Enter` / `Shift+F3` | Previous match (`Shift+Enter` only in terminals with the kitty keyboard protocol) |
-| `Alt+C` | Toggle case sensitivity (`Aa` is shown) |
+| `Alt+C` (`Option+C` on macOS) | Toggle case sensitivity (`Aa` is shown) |
 | `Tab` / `Shift+Tab` | Switch between the find and replace fields |
 | `Enter` in the replace field | Replace the current match and go to the next one |
-| `Alt+A` | Replace all (one `Ctrl+Z` undoes it) |
+| `Alt+A` (`Option+A` on macOS) | Replace all (one `Ctrl+Z` undoes it) |
 | `Esc` | Close the bar and go back to the text |
 
 The search is literal text (no regular expressions). `Ctrl+F` no longer deletes the word to the right: use `Ctrl+Delete` / `Alt+Delete`.
+
+### macOS
+
+`Option` works as `Alt`, and the footer says `Option+…`. Terminals send `Option` in one of two ways, and both work:
+
+- With "Use Option as Meta key" (Terminal.app) or "Esc+" (iTerm2), or with the kitty keyboard protocol, `Option+P` arrives as `Alt+P`.
+- By default, `Option+letter` types a character. The app takes `π` (`Option+P`), `Ω` (`Option+Z`) and, in the find bar, `ç` / `©` (`Option+C`) and `å` (`Option+A`) as those shortcuts. These are the characters of the US, ABC, British, Spanish, Latin American and Portuguese layouts.
+
+  So on macOS those characters no longer type in the editor (or in the find bar). To get one back, give its shortcut only its `alt+` key in `config.json`, e.g. `"keybindings": {"toggle_split_preview": "alt+p"}` frees `π`.
+
+Some shortcuts depend on the terminal:
+
+- `Option+Tab` and `Option+Enter` only reach the app with the kitty keyboard protocol (Ghostty, kitty, WezTerm, iTerm2 with CSI u). Elsewhere they arrive as plain `Tab` / `Enter`; use **toggle focus** / **insert row** in the palette.
+- `Ctrl+,` needs that protocol too; use `Ctrl+T`.
+- With Option as Meta, `Option+Backspace` arrives as `Ctrl+W` and closes the tab (you are still asked about unsaved changes). Leaving Option as Meta off avoids it.
 
 ### Status bar
 
@@ -189,7 +204,7 @@ by git.
 - `sessions`: per root folder, the files open when you quit with `Ctrl+Q` (order, active tab, text cursor). Starting without a file argument reopens them (files that no longer exist are skipped); starting with a file opens only that file. Untitled tabs are not saved.
 - `recent_files`: the last 20 files opened or saved under a new name; command palette → **open recent**
 - `autosave_seconds`: autosave interval (default 0 = off; at least 2). Named, modified, writable tabs are saved quietly; a file changed on disk by another program is never overwritten (you are asked about it instead).
-- `keybindings`: remap shortcuts by id, e.g. `{"find": "ctrl+k", "save_file": "ctrl+s,f8"}` (restart to apply). Ids: `quit`, `save_file`, `save_as`, `close_tab`, `toggle_sidebar`, `new_file`, `toggle_focus`, `open_command_palette`, `select_all`, `undo`, `redo`, `toggle_view`, `toggle_split_preview`, `quick_open`, `find`, `replace`, `go_to_line`, `next_tab`, `previous_tab`, `select_tab_1` … `select_tab_9`, and in the editor `duplicate_selection_or_line`, `toggle_word_wrap`. Unknown ids or malformed keys are ignored with a notice; a key that clashes with another shortcut wins (you are told once); a key the editor, CSV table or explorer already uses keeps its meaning there (you are told at startup). Keys your terminal does not send (e.g. `ctrl+shift+…` without the kitty protocol) cannot be used.
+- `keybindings`: remap shortcuts by id, e.g. `{"find": "ctrl+k", "save_file": "ctrl+s,f8"}` (restart to apply). Ids: `quit`, `save_file`, `save_as`, `close_tab`, `toggle_sidebar`, `new_file`, `toggle_focus`, `open_command_palette`, `select_all`, `undo`, `redo`, `toggle_view`, `toggle_split_preview`, `quick_open`, `find`, `replace`, `go_to_line`, `next_tab`, `previous_tab`, `select_tab_1` … `select_tab_9`, and in the editor `duplicate_selection_or_line`, `toggle_word_wrap`. On macOS, remapping `toggle_split_preview` or `toggle_word_wrap` also drops the `Option` character they accept (see macOS above). Unknown ids or malformed keys are ignored with a notice; a key that clashes with another shortcut wins (you are told once); a key the editor, CSV table or explorer already uses keeps its meaning there (you are told at startup). Keys your terminal does not send (e.g. `ctrl+shift+…` without the kitty protocol) cannot be used.
 
 ## Theme
 

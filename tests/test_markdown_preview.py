@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
-from textual.widgets import Markdown, Static
+from textual.widgets import Static
 
 from conftest import settle
 from vg_notebook.app import VgNotebookApp
@@ -61,10 +62,9 @@ async def test_toggle_renders_unsaved_text_and_back(tmp_path: Path):
         assert isinstance(viewer, MarkdownPreview)
         assert viewer.display and not editor.display
         assert app.focused is not None and viewer in app.focused.ancestors_with_self
-        markdown = viewer.query_one(Markdown)
-        assert markdown.source == editor.text, (markdown.source, editor.text)
-        assert editor.text == "# Hola\ntexto"
-        assert viewer.query("MarkdownH1")
+        assert viewer.text == editor.text == "# Hola\ntexto"
+        rendered = viewer.rendered_text()
+        assert "Hola" in rendered and "#" not in rendered, rendered
         assert editor.dirty
         assert _status(app) == "Preview | Markdown"
         await pilot.press("ctrl+comma")
@@ -134,9 +134,9 @@ async def test_search_and_go_to_line_warn(tmp_path: Path, monkeypatch):
         assert not app.query_one("#find-bar", FindBar).is_open
         assert not isinstance(app.screen, GotoLineModal)
         assert notes == [
-            "Switch to the text view (Ctrl+,) to search",
-            "Switch to the text view (Ctrl+,) to search",
-            "Switch to the text view (Ctrl+,) to go to a line",
+            "Switch to the text view (Ctrl+T) to search",
+            "Switch to the text view (Ctrl+T) to search",
+            "Switch to the text view (Ctrl+T) to go to a line",
         ]
 
 
@@ -150,8 +150,10 @@ async def test_links_do_not_open(tmp_path: Path, monkeypatch):
         await _wait(pilot)
         viewer = _pane(app).preview
         assert viewer is not None
-        markdown = viewer.query_one(Markdown)
-        markdown.post_message(Markdown.LinkClicked(markdown, "https://example.com"))
+        lines = viewer.rendered_text().splitlines()
+        row = next(i for i, line in enumerate(lines) if "x (https://example.com)" in line)
+        for word in ("x", "example"):
+            await pilot.click(viewer.document, offset=(lines[row].index(word), row))
         await _wait(pilot)
         assert opened == []
 
@@ -165,3 +167,27 @@ async def test_close_tab_from_the_preview(tmp_path: Path):
         await pilot.press("ctrl+w")
         await _wait(pilot)
         assert app.tab_manager.get_current_content() is None
+
+
+LONG_MARKDOWN = "# Title\n\n" + "".join(
+    f"- item {i} with `code` and **bold**\n" for i in range(1000)
+)
+
+
+async def test_long_markdown_opens_fast(tmp_path: Path):
+    """Hundreds of blocks: the preview is one widget, so it opens in well under 1 s."""
+    app = await _open(tmp_path, "long.md", LONG_MARKDOWN)
+    async with app.run_test(size=(120, 40)) as pilot:
+        await settle(pilot, 3)
+        start = time.perf_counter()
+        await pilot.press("ctrl+t")
+        await pilot.pause()
+        viewer = _pane(app).preview
+        assert viewer is not None
+        while "Title" not in viewer.rendered_text():
+            await pilot.pause(0.01)
+            assert time.perf_counter() - start < 5
+        elapsed = time.perf_counter() - start
+        assert elapsed < 1, elapsed
+        assert len(list(viewer.walk_children())) == 1
+        assert "item 999" in viewer.rendered_text()

@@ -11,6 +11,7 @@ Usage:
 
 from __future__ import annotations
 
+import sys
 from enum import StrEnum
 
 
@@ -61,6 +62,7 @@ class KeyEnum(StrEnum):
     CTRL_X = "ctrl+x"
     CTRL_V = "ctrl+v"
     CTRL_COMMA = "ctrl+comma"
+    CTRL_T = "ctrl+t"
     CTRL_PAGEDOWN = "ctrl+pagedown"
     CTRL_PAGEUP = "ctrl+pageup"
     CTRL_UP = "ctrl+up"
@@ -99,3 +101,67 @@ class KeyEnum(StrEnum):
     SUPER_X = "super+x"
     SUPER_V = "super+v"
     SUPER_W = "super+w"
+
+
+# ==================== macOS Option key ====================
+#
+# A macOS terminal that does not treat Option as Meta (Terminal.app's default) sends
+# the character Option types instead of an alt+ key: Option+P -> "π". The table holds
+# what Option+<letter> types in the US, ABC, British, Spanish, Latin American and
+# Portuguese layouts (checked with macOS's UCKeyTranslate).
+
+MACOS_OPTION_CHARACTERS: dict[str, tuple[str, ...]] = {
+    "p": ("π",),
+    "z": ("Ω",),
+    "c": ("ç", "©"),
+    "a": ("å",),
+}
+"""Letter -> the characters Option+<letter> types on macOS."""
+
+# Textual's key names for those characters (letters keep their character, symbols
+# get their lowercased Unicode name).
+_OPTION_KEY_NAMES: dict[str, str] = {"©": "copyright_sign"}
+
+OPTION_SHORTCUTS: dict[str, str] = {
+    "toggle_split_preview": KeyEnum.ALT_P,
+    "toggle_word_wrap": KeyEnum.ALT_Z,
+    "find_toggle_case": KeyEnum.ALT_C,
+    "find_replace_all": KeyEnum.ALT_A,
+}
+"""Binding id -> its ``alt+<letter>`` key, for the bindings Option also reaches on macOS."""
+
+
+def is_macos() -> bool:
+    """True on macOS (read on every call, so tests can patch it)."""
+    return sys.platform == "darwin"
+
+
+def _option_key_names(letter: str) -> tuple[str, ...]:
+    return tuple(_OPTION_KEY_NAMES.get(ch, ch) for ch in MACOS_OPTION_CHARACTERS[letter])
+
+
+def platform_keymap() -> dict[str, str]:
+    """Default keys added on this platform (binding id -> keys); empty outside macOS."""
+    if not is_macos():
+        return {}
+    keymap: dict[str, str] = {}
+    for binding_id, key in OPTION_SHORTCUTS.items():
+        letter = key.rpartition("+")[2]
+        keymap[binding_id] = ",".join((key, *_option_key_names(letter)))
+    return keymap
+
+
+def option_character_keys() -> frozenset[str]:
+    """Key names of the Option characters that run shortcuts here; empty outside macOS."""
+    if not is_macos():
+        return frozenset()
+    return frozenset(
+        name for letter in MACOS_OPTION_CHARACTERS for name in _option_key_names(letter)
+    )
+
+
+def shortcut_label(label: str, *, macos: bool | None = None) -> str:
+    """A shortcut's display name for this platform: ``Alt+`` reads ``Option+`` on macOS."""
+    if macos is None:
+        macos = is_macos()
+    return label.replace("Alt+", "Option+") if macos else label

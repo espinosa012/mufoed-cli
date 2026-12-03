@@ -36,7 +36,7 @@ from vg_notebook.documents import (
     DocumentStateChanged,
     EditableDocument,
 )
-from vg_notebook.editing.keys import KeyEnum
+from vg_notebook.editing.keys import KeyEnum, platform_keymap, shortcut_label
 from vg_notebook.editing.text_keys import EDITOR_SHORTCUT_IDS
 from vg_notebook.editor import EditorTextArea
 from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
@@ -166,25 +166,36 @@ class VgNotebookApp(App):
             KeyEnum.CTRL_B, "toggle_sidebar", "Toggle Sidebar", show=True, key_display="Ctrl+B"
         ),
         Binding(KeyEnum.CTRL_N, "new_file", "New File", show=True, key_display="Ctrl+N"),
-        Binding(KeyEnum.ALT_TAB, "toggle_focus", "Toggle Focus", show=True, key_display="Alt+Tab"),
+        Binding(
+            KeyEnum.ALT_TAB,
+            "toggle_focus",
+            "Toggle Focus",
+            show=True,
+            key_display="Alt+Tab",
+        ),
         Binding(
             KeyEnum.CTRL_P, "open_command_palette", "Command Palette", show=False, priority=True
         ),
         Binding(KeyEnum.CTRL_A, "select_all", "Select All", show=True, key_display="Ctrl+A"),
         Binding(KeyEnum.CTRL_Z, "undo", "Undo", show=True, key_display="Ctrl+Z"),
         Binding(KeyEnum.CTRL_Y, "redo", "Redo", show=True, key_display="Ctrl+Y"),
+        # Ctrl+, only reaches the app in terminals with the kitty keyboard protocol;
+        # Ctrl+T reaches it everywhere.
         Binding(
-            KeyEnum.CTRL_COMMA,
+            f"{KeyEnum.CTRL_COMMA},{KeyEnum.CTRL_T}",
             "toggle_view",
             "Toggle View",
             show=True,
-            key_display="Ctrl+,",
+            key_display="Ctrl+T",
         ),
+        # Priority, so that on macOS the "π" Option+P types (platform_keymap) runs it
+        # before the editor inserts it.
         Binding(
             KeyEnum.ALT_P,
             "toggle_split_preview",
             "Split Preview",
             show=False,
+            priority=True,
             key_display="Alt+P",
         ),
         Binding(
@@ -862,7 +873,7 @@ class VgNotebookApp(App):
     # ==================== View Toggle (CSV table/text, Markdown text/preview) ====================
 
     def action_toggle_view(self) -> None:
-        """Ctrl+,: CSV table <-> text, Markdown text <-> rendered preview."""
+        """Ctrl+, / Ctrl+T: CSV table <-> text, Markdown text <-> rendered preview."""
         pane = self.tab_manager.get_current_tab_pane()
         if pane is None or pane.editor is None:
             return
@@ -883,6 +894,16 @@ class VgNotebookApp(App):
                 editor.raw_editor.action_toggle_word_wrap()
         elif isinstance(editor, EditorTextArea):
             editor.action_toggle_word_wrap()
+
+    def action_insert_row(self) -> None:
+        """Palette "insert row": Alt+Enter in the active CSV table."""
+        editor = self.tab_manager.get_current_content()
+        grid = editor.grid if isinstance(editor, CsvEditor) else None
+        if grid is None:
+            self.notify("Insert row works in a CSV table", severity="warning")
+            return
+        grid.action_insert_row_below()
+        grid.focus()
 
     def action_toggle_csv_view(self) -> None:
         """Former name of :meth:`action_toggle_view` (kept for compatibility)."""
@@ -906,7 +927,7 @@ class VgNotebookApp(App):
         self._refresh_status()
 
     def action_toggle_split_preview(self) -> None:
-        """Alt+P: Markdown text and its live preview side by side, or the text alone."""
+        """Alt+P / Option+P: Markdown text and its live preview side by side, or the text alone."""
         pane = self.tab_manager.get_current_tab_pane()
         if pane is None:
             return
@@ -975,7 +996,7 @@ class VgNotebookApp(App):
         """True (with a hint) when the active tab shows its Markdown preview."""
         pane = self.tab_manager.get_current_tab_pane()
         if pane is not None and pane.previewing:
-            self.notify(f"Switch to the text view (Ctrl+,) to {what}", severity="warning")
+            self.notify(f"Switch to the text view (Ctrl+T) to {what}", severity="warning")
             return True
         return False
 
@@ -1114,8 +1135,12 @@ class VgNotebookApp(App):
 
     def _apply_keymap(self) -> None:
         valid, ignored = self._load_keymap()
+        # The platform's extra keys (macOS Option characters) go under the user's:
+        # a binding the user remaps keeps only the user's keys.
+        keymap = {**platform_keymap(), **valid}
+        if keymap:
+            self.set_keymap(keymap)
         if valid:
-            self.set_keymap(valid)
             # Focused widgets win over non-priority app bindings (Textual's precedence).
             priority = {b.id for b in self.BINDINGS if isinstance(b, Binding) and b.priority}
             widget_keys = self._widget_keys()
@@ -1133,6 +1158,10 @@ class VgNotebookApp(App):
                 f"Ignored shortcuts in config.json: {', '.join(sorted(ignored))}",
                 severity="warning",
             )
+
+    def get_key_display(self, binding: Binding) -> str:
+        """Footer labels: ``Alt+`` reads ``Option+`` on macOS."""
+        return shortcut_label(super().get_key_display(binding))
 
     def handle_bindings_clash(self, clashed_bindings: set[Binding], node) -> None:
         """A remapped key took another binding's key: tell the user once."""
@@ -1763,7 +1792,7 @@ class VgNotebookApp(App):
         if isinstance(content, CsvEditor):
             if content.current_view == "raw":
                 return content.raw_editor
-            self.notify("Switch to the text view (Ctrl+,) to search", severity="warning")
+            self.notify("Switch to the text view (Ctrl+T) to search", severity="warning")
         return None
 
     def _open_find_bar(self, *, replace: bool) -> None:
