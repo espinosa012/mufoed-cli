@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
-from textual.widgets import Markdown, Static
+from textual.widgets import Static
 
 from conftest import settle
 from vg_notebook.app import SPLIT_REFRESH_SECONDS, VgNotebookApp
@@ -32,7 +33,7 @@ def _preview(app: VgNotebookApp) -> MarkdownPreview:
 
 
 def _rendered(preview: MarkdownPreview) -> str:
-    return " ".join(str(block.content) for block in preview.document.children)
+    return preview.rendered_text()
 
 
 async def _wait(pilot, times: int = 6) -> None:
@@ -200,4 +201,26 @@ async def test_shortcut_can_be_remapped(tmp_path: Path):
         await pilot.press("f9")
         await _wait(pilot)
         assert _pane(app).split
-        assert isinstance(_preview(app).document, Markdown)
+        assert "Hola" in _rendered(_preview(app))
+
+
+async def test_long_markdown_refreshes_fast(tmp_path: Path):
+    """A long split preview opens, and refreshes after the pause, in well under 1 s."""
+    text = "# Title\n\n" + "".join(f"- item {i} with `code` and **bold**\n" for i in range(1000))
+    app = VgNotebookApp(start_path=_write(tmp_path, "long.md", text))
+    async with app.run_test(size=(120, 40)) as pilot:
+        await settle(pilot, 3)
+        start = time.perf_counter()
+        await pilot.press("alt+p")
+        await pilot.pause()
+        preview = _preview(app)
+        while "Title" not in preview.rendered_text():
+            await pilot.pause(0.01)
+            assert time.perf_counter() - start < 5
+        assert time.perf_counter() - start < 1
+        await pilot.press("end", "Z")
+        start = time.perf_counter()
+        while "TitleZ" not in preview.rendered_text():
+            await pilot.pause(0.01)
+            assert time.perf_counter() - start < 5
+        assert time.perf_counter() - start < SPLIT_REFRESH_SECONDS + 1
