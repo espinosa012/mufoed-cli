@@ -78,7 +78,9 @@
   - `uv run pyright` con 0 errores;
   - `uv run pytest`;
   - `openspec validate macos-option-shortcuts --strict`.
-- [ ] 6.2 Prueba real en macOS: arrancar `uv run vg-notebook` en Terminal.app y comprobar que `Option+P`, `Option+Z` y `Ctrl+T` funcionan en un `.md`.
+- [x] 6.2 Prueba real en macOS: arrancar `uv run vg-notebook` en Terminal.app y comprobar que `Option+P`, `Option+Z` y `Ctrl+T` funcionan en un `.md`.
+
+  Hecho: la app real se probó en un pseudoterminal de macOS con los bytes que envía Terminal.app. `π` no se insertó y abrió la vista dividida, y `Ctrl+T` abrió la vista previa. El usuario aprobó archivar el 2026-12-03.
 
 ## Workflow follow-up
 
