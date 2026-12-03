@@ -7,7 +7,7 @@ Define cómo se ve renderizado un fichero Markdown sin salir de su pestaña, en 
 ## Requirements
 
 ### Requirement: Alternar la vista previa
-En una pestaña Markdown, `Ctrl+,` SHALL alternar entre el texto y una vista previa renderizada de solo lectura con el texto actual (aunque no esté guardado). Al volver al texto, el cursor SHALL estar donde estaba y el foco en el editor. Cada pestaña SHALL recordar su modo al cambiar de pestaña. En un fichero que no es CSV ni Markdown, `Ctrl+,` MUST NOT hacer nada.
+En una pestaña Markdown, `Ctrl+,`, `Ctrl+T` y el comando "toggle view" SHALL alternar entre el texto y una vista previa renderizada de solo lectura con el texto actual (aunque no esté guardado). Al volver al texto, el cursor SHALL estar donde estaba y el foco en el editor. Cada pestaña SHALL recordar su modo al cambiar de pestaña. En un fichero que no es CSV ni Markdown, `Ctrl+,`, `Ctrl+T` y "toggle view" MUST NOT hacer nada.
 
 #### Scenario: Ver un título renderizado
 - **WHEN** el usuario escribe `# Hola` en un `.md` sin guardar y pulsa `Ctrl+,`
@@ -20,6 +20,14 @@ En una pestaña Markdown, `Ctrl+,` SHALL alternar entre el texto y una vista pre
 #### Scenario: Fichero de texto plano
 - **WHEN** el usuario pulsa `Ctrl+,` en `notas.txt`
 - **THEN** se sigue viendo el editor sin cambios
+
+#### Scenario: Con Ctrl+T
+- **WHEN** el usuario pulsa `Ctrl+T` en un `.md` y después otra vez `Ctrl+T`
+- **THEN** primero se ve la vista previa renderizada y después el editor con el foco en él
+
+#### Scenario: Desde la paleta
+- **WHEN** el usuario elige "toggle view" en la paleta en un `.md`
+- **THEN** se ve la vista previa renderizada
 
 ### Requirement: Acciones durante la vista previa
 Con la vista previa visible, guardar y cerrar SHALL funcionar como en el texto. `Ctrl+F`, `Ctrl+R` y `Ctrl+G` SHALL avisar de que hay que volver al texto y MUST NOT abrir la barra de búsqueda ni el diálogo. Los enlaces de la vista previa MUST NOT abrir el navegador.

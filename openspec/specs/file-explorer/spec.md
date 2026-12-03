@@ -28,11 +28,15 @@ Seleccionar un fichero en la barra lateral SHALL abrirlo según las reglas de `t
 - **THEN** la barra lateral se oculta y vuelve a mostrarse
 
 ### Requirement: Cambio de foco
-`Alt+Tab` SHALL mover el foco de la barra lateral al editor activo y del editor a la barra lateral.
+`Alt+Tab` (`Option+Tab` en macOS) y el comando "toggle focus" SHALL mover el foco de la barra lateral al editor activo y del editor a la barra lateral.
 
 #### Scenario: Del editor al explorador
 - **WHEN** el foco está en un editor y el usuario pulsa `Alt+Tab`
 - **THEN** el foco pasa a la barra lateral
+
+#### Scenario: Del explorador al editor desde la paleta
+- **WHEN** el foco está en la barra lateral y el usuario elige "toggle focus" en la paleta
+- **THEN** el foco pasa al editor activo
 
 ### Requirement: Redimensionado con el ratón
 Arrastrar el borde derecho de la barra lateral SHALL cambiar su ancho entre 12 y 60 columnas. Al soltar, el ancho SHALL guardarse en la configuración y aplicarse en el siguiente arranque.
