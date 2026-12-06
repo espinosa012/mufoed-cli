@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from rich.color import Color, blend_rgb
 from rich.style import Style
 from textual.theme import Theme
 from textual.widgets.text_area import TextAreaTheme
@@ -159,3 +160,79 @@ def load_csv_theme(theme_path: Path | str | None = None) -> dict[str, Style | li
         "header_active": header_active,
         "cursor_row": cursor_row,
     }
+
+
+DIFF_LINE_MIX = 0.25
+"""How much of the change colour goes into a changed line's background."""
+
+DIFF_SPAN_MIX = 0.5
+"""How much goes into the background of the characters that changed inside a line."""
+
+
+def mix(color: str, background: str, amount: float) -> str:
+    """``color`` blended over ``background`` (``amount`` 0 → background, 1 → color)."""
+    over = Color.parse(color).get_truecolor()
+    under = Color.parse(background).get_truecolor()
+    return blend_rgb(under, over, amount).hex
+
+
+@dataclass(frozen=True)
+class DiffStyles:
+    """Colours of the side-by-side diff and the history screen, from the palette."""
+
+    text: Style
+    deleted: Style
+    deleted_span: Style
+    inserted: Style
+    inserted_span: Style
+    modified: Style
+    modified_span: Style
+    gap: Style
+    line_number: Style
+    separator: Style
+    refs: Style
+    head: Style
+    tag: Style
+    pull_request: Style
+    merge: Style
+    marks: dict[str, Style]
+    """Style of each changed-file status (``M A D R ? U``)."""
+
+
+def load_diff_styles(loader: ThemeLoader | None = None) -> DiffStyles:
+    """Diff backgrounds: red (deleted), green (inserted), cyan (modified) over the background."""
+    palette = (loader or ThemeLoader()).palette()
+    background = palette["background"]
+    foreground = palette["foreground"]
+
+    def line(name: str) -> Style:
+        return Style(color=foreground, bgcolor=mix(palette[name], background, DIFF_LINE_MIX))
+
+    def span(name: str) -> Style:
+        return Style(color=foreground, bgcolor=mix(palette[name], background, DIFF_SPAN_MIX))
+
+    return DiffStyles(
+        text=Style(color=foreground),
+        deleted=line("red"),
+        deleted_span=span("red"),
+        inserted=line("green"),
+        inserted_span=span("green"),
+        modified=line("cyan"),
+        modified_span=span("cyan"),
+        gap=Style(bgcolor=palette["current_line"]),
+        line_number=Style(color=palette["comment"]),
+        separator=Style(color=palette["selection"]),
+        refs=Style(color=palette["green"], bold=True),
+        head=Style(color=palette["cyan"], bold=True),
+        tag=Style(color=palette["yellow"], bold=True),
+        pull_request=Style(color=palette["purple"], bold=True),
+        merge=Style(color=palette["comment"], italic=True),
+        marks={
+            "M": Style(color=palette["yellow"]),
+            "A": Style(color=palette["green"]),
+            "D": Style(color=palette["red"]),
+            "R": Style(color=palette["cyan"]),
+            "?": Style(color=palette["green"], dim=True),
+            "U": Style(color=palette["red"], bold=True),
+        },
+    )

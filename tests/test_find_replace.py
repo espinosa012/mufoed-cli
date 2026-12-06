@@ -327,6 +327,8 @@ class TestAppFlows:
             "edit theme",
             "select theme",
             "git diff",
+            "git log",
+            "git log (current file)",
             "git changes",
             "git commit",
             "git push",

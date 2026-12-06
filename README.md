@@ -206,7 +206,20 @@ The bar above the shortcut footer follows the active tab:
 
 ### Git
 
-When the explorer root is inside a git repository, changed files get a mark after their name: `M` modified, `A` added, `?` untracked, `U` conflicted, `R` renamed; folders that contain changes get `•`. Marks are refreshed every 5 seconds and after saving, creating, moving or deleting from the app. Command palette → **git diff** shows the current file's changes against `HEAD` (Esc closes it).
+When the explorer root is inside a git repository, changed files get a mark after their name: `M` modified, `A` added, `?` untracked, `U` conflicted, `R` renamed; folders that contain changes get `•`. Marks are refreshed every 5 seconds and after saving, creating, moving or deleting from the app. Command palette → **git diff** compares the current file with `HEAD` side by side (see below), unsaved changes included.
+
+#### History and side-by-side diff
+
+Command palette → **git log** opens the repository's history full screen, in the spirit of JetBrains' Git Log:
+
+- one row per commit, newest first (up to 1000): git's branch graph with its colours, branches / tags / `HEAD` before the subject, the author, the date and the short hash. Merges are shown in italics, and pull requests found in the messages (`Merge pull request #12 …`, squashed `… (#12)`) get a `PR #12` label;
+- type to filter (`/` jumps to the filter) by message, author, hash, branch, tag or `PR #N`; `b` switches between every branch and the current one; `m` shows only merges and PRs;
+- the right panel shows the selected commit (full hash, author and email, committer, parents, refs, whole message) and the files it changed (`M A D R`). A first **Local changes** row lists the uncommitted files;
+- Enter on a commit moves to its files, Enter on a file opens the diff, Tab moves between filter, table and files, Esc closes.
+
+**git log (current file)** shows the same screen with only the commits that touched the current file (following renames).
+
+The diff viewer shows the old version on the left and the new one on the right, line numbers on both sides, aligned with gaps where a side has no line: deleted lines in red, added in green, modified in cyan with the changed characters stronger (colours from the theme palette). `n` / `F7` and `p` / `Shift+F7` jump to the next / previous change (the header shows `change i/N`), arrows and PgUp/PgDn scroll both sides together, ←/→ scroll sideways, Esc goes back. Binary files show `Binary file`.
 
 The status bar ends with the current branch and how far it is from its upstream, e.g. `git: main ↑2 ↓1` (`↑` commits to push, `↓` commits to pull, as of the last fetch; `git: (a1b2c3d)` when detached). Command palette → **git changes** lists every changed file with its mark (`M notas/plan.md`); type to filter, Enter opens it.
 
