@@ -17,7 +17,7 @@
 - `orphans()` devuelve las copias legibles cuyo PID no es el propio y no está vivo. La comprobación es `os.kill(pid, 0)`: `ProcessLookupError` significa que ha muerto y `PermissionError` que está vivo. Los JSON corruptos se ignoran.
 - `discard(backups)` borra esos ficheros.
 
-`BACKUP_FOLDER = ".vg-notebook-backups"`, relativa a la carpeta de trabajo.
+`BACKUP_FOLDER = ".mufoed-cli-backups"`, relativa a la carpeta de trabajo.
 
 ### D2. Copia periódica
 `set_interval(BACKUP_SECONDS = 5, backup_unsaved)`. `backup_unsaved()` es público, para los tests:
@@ -45,7 +45,7 @@ En `_quit_flow`, justo antes de `exit()` (después de guardar la sesión), `back
 4. Después, `discard` de las huérfanas. La siguiente copia periódica las vuelve a escribir con el PID propio.
 
 ### D5. `.gitignore`
-Añade `.vg-notebook-backups/`.
+Añade `.mufoed-cli-backups/`.
 
 ## Risks / Trade-offs
 

@@ -8,11 +8,11 @@ from rich.style import Style
 from textual.app import App, ComposeResult
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.managers.file_manager import FileManager
-from vg_notebook.theme.defaults import DEFAULT_PALETTE
-from vg_notebook.ui.widgets import AsciiDirectoryTree
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.managers.file_manager import FileManager
+from mufoed_cli.theme.defaults import DEFAULT_PALETTE
+from mufoed_cli.ui.widgets import AsciiDirectoryTree
 
 
 def _touch(root: Path, *relative: str) -> None:
@@ -180,7 +180,7 @@ class TestFilter:
 class TestFilterInTheApp:
     async def test_enter_opens_and_keeps_the_filter(self, tmp_path: Path):
         _touch(tmp_path, "notas/2026/plan.md", "otros/lista.txt")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             tree = app.query_one("#sidebar", AsciiDirectoryTree)
@@ -197,7 +197,7 @@ class TestFilterInTheApp:
 
     async def test_app_shortcuts_still_work_while_filtering(self, tmp_path: Path):
         _touch(tmp_path, "plan.md")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             tree = app.query_one("#sidebar", AsciiDirectoryTree)
@@ -217,7 +217,7 @@ class TestFilterSurvivesRefresh:
 
         monkeypatch.setattr(FileManager, "trash", staticmethod(trash))
         _touch(tmp_path, "plan.md", "plan2.md", "otro.txt")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             tree = app.query_one("#sidebar", AsciiDirectoryTree)
@@ -236,7 +236,7 @@ class TestFilterSurvivesRefresh:
         from conftest import answer_filename
 
         _touch(tmp_path, "plan.md")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             tree = app.query_one("#sidebar", AsciiDirectoryTree)

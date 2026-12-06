@@ -12,16 +12,16 @@ from textual.app import App, ComposeResult
 from textual.widget import Widget
 
 from conftest import REPO_ROOT
-from vg_notebook.documents import (
+from mufoed_cli.documents import (
     CloseRequested,
     ColumnWidthsChanged,
     DocumentStateChanged,
     EditableDocument,
 )
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.editors.csv_document import CsvDocument
-from vg_notebook.editors.csv_editor import CsvEditor, CsvRawEditor
-from vg_notebook.ui.widgets import AsciiDirectoryTree
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.editors.csv_document import CsvDocument
+from mufoed_cli.editors.csv_editor import CsvEditor, CsvRawEditor
+from mufoed_cli.ui.widgets import AsciiDirectoryTree
 
 
 class _Recorder(App):
@@ -134,14 +134,14 @@ async def test_saved_as_updates_text_editor(tmp_path: Path):
 
 
 def test_file_manager_does_not_import_widgets():
-    source = (REPO_ROOT / "src/vg_notebook/managers/file_manager.py").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "src/mufoed_cli/managers/file_manager.py").read_text(encoding="utf-8")
     imported: list[str] = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.ImportFrom) and node.module:
             imported.append(node.module)
         elif isinstance(node, ast.Import):
             imported.extend(alias.name for alias in node.names)
-    forbidden = ("vg_notebook.editor", "vg_notebook.editors.csv_editor", "vg_notebook.ui")
+    forbidden = ("mufoed_cli.editor", "mufoed_cli.editors.csv_editor", "mufoed_cli.ui")
     assert not [m for m in imported if m == forbidden[0] or m.startswith(forbidden[1:])]
 
 
@@ -180,11 +180,11 @@ async def test_sidebar_resize_posts_width_changed(tmp_path: Path):
 
 
 async def test_settings_command_opens_settings(tmp_path: Path):
-    from vg_notebook.app import VgNotebookApp
-    from vg_notebook.ui.commands import SettingsCommandProvider
-    from vg_notebook.ui.modals import SettingsModal
+    from mufoed_cli.app import MufoedCliApp
+    from mufoed_cli.ui.commands import SettingsCommandProvider
+    from mufoed_cli.ui.modals import SettingsModal
 
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         provider = SettingsCommandProvider(app.screen)
         provider._open_settings()
@@ -195,12 +195,12 @@ async def test_settings_command_opens_settings(tmp_path: Path):
 async def test_ctrl_w_in_editor_closes_exactly_one_tab(tmp_path: Path):
     from textual.widgets import TabbedContent
 
-    from vg_notebook.app import VgNotebookApp
+    from mufoed_cli.app import MufoedCliApp
 
     a, b = tmp_path / "a.md", tmp_path / "b.md"
     a.write_text("a", encoding="utf-8")
     b.write_text("b", encoding="utf-8")
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         for path in (a, b):
             app._open_file_in_tab(path)

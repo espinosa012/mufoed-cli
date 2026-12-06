@@ -55,7 +55,7 @@ La línea y la columna salen de `cursor_location` + 1, y `selected` de `len(sele
 Se usan atributos públicos de `CsvEditor` (`current_view`, `grid`, `raw_editor`, `data`). Donde hoy la app lee atributos privados (`_grid`, `_current_view`), se añaden propiedades de solo lectura.
 
 ### D4. La app refresca la barra por mensajes
-`VgNotebookApp._refresh_status()` escribe `status_for(self.tab_manager.get_current_content())`. Se llama:
+`MufoedCliApp._refresh_status()` escribe `status_for(self.tab_manager.get_current_content())`. Se llama:
 
 - desde `on_text_area_selection_changed` y `on_data_table_cell_highlighted`, pero solo si el widget que envía el mensaje pertenece a la pestaña activa (comprobando que el contenido activo es ese widget o lo contiene, con `is_ancestor_of` / identidad);
 - desde los sitios donde ya se actualizaba (activar pestaña, `TabbedContent.Cleared`);

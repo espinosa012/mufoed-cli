@@ -1,4 +1,4 @@
-"""Smoke tests for the vg_notebook package layout."""
+"""Smoke tests for the mufoed_cli package layout."""
 
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-import vg_notebook
-from vg_notebook.theme.loader import ThemeLoader, available_themes, theme_file
+import mufoed_cli
+from mufoed_cli.theme.loader import ThemeLoader, available_themes, theme_file
 
 
 def _all_module_names() -> list[str]:
-    names = [vg_notebook.__name__]
-    for info in pkgutil.walk_packages(vg_notebook.__path__, prefix=f"{vg_notebook.__name__}."):
+    names = [mufoed_cli.__name__]
+    for info in pkgutil.walk_packages(mufoed_cli.__path__, prefix=f"{mufoed_cli.__name__}."):
         names.append(info.name)
     return names
 
@@ -25,19 +25,19 @@ def test_every_module_imports(module_name: str) -> None:
 
 
 def test_main_module_does_not_launch_app_on_import() -> None:
-    module = importlib.import_module("vg_notebook.__main__")
+    module = importlib.import_module("mufoed_cli.__main__")
     assert callable(module.main)
 
 
 def test_package_exposes_version() -> None:
-    assert isinstance(vg_notebook.__version__, str)
+    assert isinstance(mufoed_cli.__version__, str)
 
 
 def test_default_theme_file_is_packaged() -> None:
     theme_path = ThemeLoader().theme_path
     assert theme_path is not None
     assert theme_path.exists()
-    assert theme_path.parts[-4:] == ("vg_notebook", "theme", "themes", "dracula.json")
+    assert theme_path.parts[-4:] == ("mufoed_cli", "theme", "themes", "dracula.json")
     assert Path(theme_path).read_text(encoding="utf-8").strip().startswith("{")
 
 

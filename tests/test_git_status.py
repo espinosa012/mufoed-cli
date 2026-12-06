@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.managers import git
-from vg_notebook.ui.modals import DiffModal
-from vg_notebook.ui.widgets import AsciiDirectoryTree
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.managers import git
+from mufoed_cli.ui.modals import DiffModal
+from mufoed_cli.ui.widgets import AsciiDirectoryTree
 
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 
@@ -39,11 +39,11 @@ async def _wait(pilot, times: int = 10) -> None:
         await pilot.pause(0.03)
 
 
-def _tree(app: VgNotebookApp) -> AsciiDirectoryTree:
+def _tree(app: MufoedCliApp) -> AsciiDirectoryTree:
     return app.query_one("#sidebar", AsciiDirectoryTree)
 
 
-def _notes(app: VgNotebookApp, monkeypatch) -> list[str]:
+def _notes(app: MufoedCliApp, monkeypatch) -> list[str]:
     notes: list[str] = []
     monkeypatch.setattr(app, "notify", lambda message, **_kw: notes.append(str(message)))
     return notes
@@ -84,7 +84,7 @@ class TestParse:
         def boom(*_a, **_k):
             raise FileNotFoundError("git")
 
-        monkeypatch.setattr("vg_notebook.managers.git.subprocess.run", boom)
+        monkeypatch.setattr("mufoed_cli.managers.git.subprocess.run", boom)
         assert git.repo_root(tmp_path) is None
         assert git.status(tmp_path) == {}
 
@@ -121,7 +121,7 @@ class TestExplorerMarks:
         repo = _repo(tmp_path)
         (repo / "notas/plan.md").write_text("cambio\n")
         (repo / "idea.md").write_text("nueva\n")
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             await _wait(pilot, 20)
@@ -136,7 +136,7 @@ class TestExplorerMarks:
 
     async def test_saving_refreshes_the_marks(self, tmp_path: Path):
         repo = _repo(tmp_path)
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             await _wait(pilot, 20)
@@ -149,7 +149,7 @@ class TestExplorerMarks:
 
     async def test_no_marks_outside_a_repository(self, tmp_path: Path):
         (tmp_path / "a.md").write_text("x\n")
-        app = VgNotebookApp(start_path=tmp_path)
+        app = MufoedCliApp(start_path=tmp_path)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await _wait(pilot)
@@ -161,7 +161,7 @@ class TestDiffDialog:
     async def test_diff_dialog_and_escape(self, tmp_path: Path):
         repo = _repo(tmp_path)
         (repo / "notas/plan.md").write_text("uno\nDOS\n")
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test(size=(120, 40)) as pilot:
             await settle(pilot, 3)
             app._open_file_in_tab(repo / "notas/plan.md")
@@ -177,7 +177,7 @@ class TestDiffDialog:
 
     async def test_no_changes(self, tmp_path: Path, monkeypatch):
         repo = _repo(tmp_path)
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             app._open_file_in_tab(repo / "otro.md")
@@ -190,7 +190,7 @@ class TestDiffDialog:
 
     async def test_not_a_repository(self, tmp_path: Path, monkeypatch):
         (tmp_path / "a.md").write_text("x\n")
-        app = VgNotebookApp(start_path=tmp_path / "a.md")
+        app = MufoedCliApp(start_path=tmp_path / "a.md")
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             notes = _notes(app, monkeypatch)

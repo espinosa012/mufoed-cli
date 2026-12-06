@@ -5,13 +5,13 @@ context: |
   All artifacts must be written in es.
   Keep OpenSpec structural headings and SHALL/MUST keywords in English.
 
-  Proyecto: vg-notebook, editor de texto multipestaña para terminal ("cuaderno"
+  Proyecto: mufoed-cli, editor de texto multipestaña para terminal ("cuaderno"
   personal) con foco en Markdown. También JSON, .env, CSV (vista tabla + raw),
   PDF de solo lectura.
   Stack: Python 3.11+, Textual 8 (TextArea con tree-sitter, DataTable, ModalScreen),
   pyperclip, pdfplumber. Gestión de entorno con uv. Tests con pytest +
   pytest-asyncio usando el harness `App.run_test()` de Textual.
-  Estructura actual: main.py (VgNotebookApp), editor.py (EditorTextArea),
+  Estructura actual: main.py (MufoedCliApp), editor.py (EditorTextArea),
   editors/csv.py (CsvEditor), managers/ (Config/File/Tab), editing/assistants/,
   theme/, ui/modals, ui/widgets.
   Análisis de partida y hoja de ruta: notes/analisis-2026-11-27.md.

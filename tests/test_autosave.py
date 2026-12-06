@@ -8,10 +8,10 @@ import time
 from pathlib import Path
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.managers.backup_manager import BACKUP_FOLDER
-from vg_notebook.managers.config_manager import ConfigManager
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.managers.backup_manager import BACKUP_FOLDER
+from mufoed_cli.managers.config_manager import ConfigManager
 
 
 def _config(tmp_path: Path, seconds: object) -> None:
@@ -23,7 +23,7 @@ async def _wait(pilot, times: int = 6) -> None:
         await pilot.pause(0.02)
 
 
-def _notes(app: VgNotebookApp, monkeypatch) -> list[str]:
+def _notes(app: MufoedCliApp, monkeypatch) -> list[str]:
     notes: list[str] = []
     monkeypatch.setattr(app, "notify", lambda message, **_kw: notes.append(str(message)))
     return notes
@@ -41,7 +41,7 @@ async def test_saves_a_dirty_tab_quietly(tmp_path: Path, monkeypatch):
     _config(tmp_path, 5)
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         notes = _notes(app, monkeypatch)
@@ -63,7 +63,7 @@ async def test_the_interval_runs_it(tmp_path: Path):
     _config(tmp_path, 2)
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         await pilot.press("x")
@@ -77,7 +77,7 @@ async def test_the_interval_runs_it(tmp_path: Path):
 async def test_disabled_by_default_and_untitled_tabs(tmp_path: Path):
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         await pilot.press("x", "ctrl+n", "y")
@@ -98,7 +98,7 @@ async def test_read_only_is_skipped(tmp_path: Path):
     _config(tmp_path, 5)
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         editor = app.tab_manager.get_current_content()
@@ -116,7 +116,7 @@ async def test_changed_on_disk_is_not_overwritten(tmp_path: Path):
     _config(tmp_path, 5)
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         await pilot.press("x")
@@ -132,7 +132,7 @@ async def test_not_while_a_dialog_is_open(tmp_path: Path):
     _config(tmp_path, 5)
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         await pilot.press("x", "ctrl+g")
@@ -146,7 +146,7 @@ async def test_errors_are_reported(tmp_path: Path, monkeypatch):
     _config(tmp_path, 5)
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         notes = _notes(app, monkeypatch)
@@ -155,7 +155,7 @@ async def test_errors_are_reported(tmp_path: Path, monkeypatch):
         def fail(*_args, **_kwargs):
             raise OSError("disk full")
 
-        monkeypatch.setattr("vg_notebook.app.FileManager.save_document", fail)
+        monkeypatch.setattr("mufoed_cli.app.FileManager.save_document", fail)
         app.autosave()
         await _wait(pilot)
         assert notes == ["Save failed: disk full"]

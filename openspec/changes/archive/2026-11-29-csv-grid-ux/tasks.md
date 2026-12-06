@@ -39,7 +39,7 @@
 ## 6. Barra de estado
 
 - [x] 6.1 `csv_grid_status(..., header=)` y `status_for` con `header_column`, con tests unitarios
-- [x] 6.2 `VgNotebookApp.on_csv_grid_header_highlighted`, con la comprobación de pestaña activa
+- [x] 6.2 `MufoedCliApp.on_csv_grid_header_highlighted`, con la comprobación de pestaña activa
 
 ## 7. Documentación
 

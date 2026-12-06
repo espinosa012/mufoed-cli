@@ -2,7 +2,7 @@
 
 ## Context
 
-Hoy hay tres representaciones del CSV que se sincronizan a mano en `src/vg_notebook/editors/csv_editor.py`:
+Hoy hay tres representaciones del CSV que se sincronizan a mano en `src/mufoed_cli/editors/csv_editor.py`:
 
 1. `CsvEditor._data`: lista de filas con la cabecera en la posición 0.
 2. `CsvDataFrame`: un `pandas.DataFrame` dentro de `CsvGrid`, con la cabecera como `columns`.
@@ -18,7 +18,7 @@ Todos los fallos C1–C5 vienen de ahí. Además:
 
 - `FileManager.read_text_file` lee con traducción universal de saltos de línea, así que el CRLF se pierde al leer.
 - `FileManager.parse_csv` usa siempre el delimitador global.
-- `VgNotebookApp._apply_csv_delimiter` asigna el nuevo delimitador a los editores abiertos sin volver a leer nada.
+- `MufoedCliApp._apply_csv_delimiter` asigna el nuevo delimitador a los editores abiertos sin volver a leer nada.
 
 Al probar `csv.Sniffer` con las restricciones `,;|\t` sobre los casos de las specs:
 
@@ -47,7 +47,7 @@ Motivación y alcance: `proposal.md`. Comportamiento exigido: `specs/csv-editing
 
 ### D1. `CsvDocument`: el texto como fuente de verdad
 
-Nuevo módulo `src/vg_notebook/editors/csv_document.py`, sin dependencias de Textual:
+Nuevo módulo `src/mufoed_cli/editors/csv_document.py`, sin dependencias de Textual:
 
 ```python
 @dataclass
@@ -126,14 +126,14 @@ Un fichero con fines de línea mezclados como `endpoints.csv` se guarda sin camb
 
 ### D7. Configuración y ajustes
 
-- `VgNotebookApp._apply_csv_delimiter` solo persiste el valor; deja de recorrer los editores abiertos.
+- `MufoedCliApp._apply_csv_delimiter` solo persiste el valor; deja de recorrer los editores abiertos.
 - `SettingsModal` muestra `"\\t"` cuando el valor es un tabulador.
 - El callback de `action_open_settings` traduce `\t` (dos caracteres, antes de `strip()`) a `"\t"`. El resto de la validación no cambia.
 - `ConfigManager` ya acepta cualquier carácter único, incluido el tabulador.
 
 ### D8. Apertura de `.tsv`
 
-`VgNotebookApp._create_editor_for_path` trata `.csv` y `.tsv` con el editor CSV. La detección recibe el sufijo (D3).
+`MufoedCliApp._create_editor_for_path` trata `.csv` y `.tsv` con el editor CSV. La detección recibe el sufijo (D3).
 
 ### D9. Dependencias
 

@@ -8,12 +8,12 @@ from pathlib import Path
 from textual.command import CommandPalette
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.editors.csv_editor import CsvEditor
-from vg_notebook.managers.config_manager import RECENT_FILES_LIMIT, ConfigManager
-from vg_notebook.ui.commands import display_path
-from vg_notebook.ui.modals import SaveDiscardCancelModal
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.editors.csv_editor import CsvEditor
+from mufoed_cli.managers.config_manager import RECENT_FILES_LIMIT, ConfigManager
+from mufoed_cli.ui.commands import display_path
+from mufoed_cli.ui.modals import SaveDiscardCancelModal
 
 
 def _write(root: Path, name: str, text: str) -> Path:
@@ -28,7 +28,7 @@ async def _wait(pilot, times: int = 8) -> None:
         await pilot.pause(0.02)
 
 
-def _tab_names(app: VgNotebookApp) -> list[str]:
+def _tab_names(app: MufoedCliApp) -> list[str]:
     return [
         pane.editor.file_path.name
         for pane in app.tab_manager.panes()
@@ -36,7 +36,7 @@ def _tab_names(app: VgNotebookApp) -> list[str]:
     ]
 
 
-def _active_name(app: VgNotebookApp) -> str | None:
+def _active_name(app: MufoedCliApp) -> str | None:
     content = app.tab_manager.get_current_content()
     return content.file_path.name if content is not None and content.file_path else None
 
@@ -109,7 +109,7 @@ class TestConfig:
 async def _quit_with_session(tmp_path: Path) -> None:
     a = _write(tmp_path, "a.md", "uno\ndos\ntres tres\n")
     b = _write(tmp_path, "b.csv", "h1,h2\n1,2\n")
-    app = VgNotebookApp(start_path=a)
+    app = MufoedCliApp(start_path=a)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         editor = app.tab_manager.get_current_content()
@@ -131,7 +131,7 @@ class TestSession:
         assert saved["files"][1]["cursor"] is None
         assert saved["active"] == 1
 
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test() as pilot:
             await _wait(pilot, 12)
             assert _tab_names(app) == ["a.md", "b.csv"]
@@ -146,7 +146,7 @@ class TestSession:
     async def test_deleted_files_are_skipped(self, tmp_path: Path):
         await _quit_with_session(tmp_path)
         (tmp_path / "a.md").unlink()
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test() as pilot:
             await _wait(pilot, 12)
             assert _tab_names(app) == ["b.csv"]
@@ -154,7 +154,7 @@ class TestSession:
     async def test_starting_with_a_file_opens_only_that(self, tmp_path: Path):
         await _quit_with_session(tmp_path)
         c = _write(tmp_path, "c.md", "c\n")
-        app = VgNotebookApp(start_path=c)
+        app = MufoedCliApp(start_path=c)
         async with app.run_test() as pilot:
             await _wait(pilot, 12)
             assert _tab_names(app) == ["c.md"]
@@ -163,14 +163,14 @@ class TestSession:
         await _quit_with_session(tmp_path)
         other = tmp_path / "otro"
         other.mkdir()
-        app = VgNotebookApp(start_path=other)
+        app = MufoedCliApp(start_path=other)
         async with app.run_test() as pilot:
             await _wait(pilot, 12)
             assert _tab_names(app) == []
 
     async def test_untitled_tabs_are_not_saved(self, tmp_path: Path):
         a = _write(tmp_path, "a.md", "x\n")
-        app = VgNotebookApp(start_path=a)
+        app = MufoedCliApp(start_path=a)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await pilot.press("ctrl+n")
@@ -184,7 +184,7 @@ class TestSession:
 
     async def test_cancelled_quit_saves_nothing(self, tmp_path: Path):
         a = _write(tmp_path, "a.md", "x\n")
-        app = VgNotebookApp(start_path=a)
+        app = MufoedCliApp(start_path=a)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await pilot.press("y")
@@ -198,7 +198,7 @@ class TestSession:
 
     async def test_quit_after_discarding_still_saves_the_tab(self, tmp_path: Path):
         a = _write(tmp_path, "a.md", "x\n")
-        app = VgNotebookApp(start_path=a)
+        app = MufoedCliApp(start_path=a)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await pilot.press("y", "ctrl+q")
@@ -218,7 +218,7 @@ class TestRecent:
     async def test_open_recent_lists_most_recent_first_and_opens(self, tmp_path: Path):
         a = _write(tmp_path, "a.md", "a\n")
         b = _write(tmp_path, "b.md", "b\n")
-        app = VgNotebookApp(start_path=a)
+        app = MufoedCliApp(start_path=a)
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             app._open_file_in_tab(b)
@@ -242,7 +242,7 @@ class TestRecent:
     async def test_save_as_records_the_new_name(self, tmp_path: Path):
         from conftest import answer_filename
 
-        app = VgNotebookApp(start_path=tmp_path)
+        app = MufoedCliApp(start_path=tmp_path)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await pilot.press("ctrl+n", "x", "ctrl+s")
@@ -252,7 +252,7 @@ class TestRecent:
             assert app.config_manager.recent_files[0] == str((tmp_path / "nuevo.md").resolve())
 
     async def test_no_recent_files(self, tmp_path: Path, monkeypatch):
-        app = VgNotebookApp(start_path=tmp_path)
+        app = MufoedCliApp(start_path=tmp_path)
         notes: list[str] = []
         async with app.run_test() as pilot:
             await settle(pilot, 3)

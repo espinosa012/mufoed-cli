@@ -8,33 +8,33 @@ from pathlib import Path
 from textual.widgets import Static
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.ui.modals import GotoLineModal
-from vg_notebook.ui.status import preview_status
-from vg_notebook.ui.widgets import EditorTabPane, FindBar, MarkdownPreview
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.ui.modals import GotoLineModal
+from mufoed_cli.ui.status import preview_status
+from mufoed_cli.ui.widgets import EditorTabPane, FindBar, MarkdownPreview
 
 
-def _status(app: VgNotebookApp) -> str:
+def _status(app: MufoedCliApp) -> str:
     return str(app.query_one("#status-bar", Static).render())
 
 
-def _pane(app: VgNotebookApp) -> EditorTabPane:
+def _pane(app: MufoedCliApp) -> EditorTabPane:
     pane = app.tab_manager.get_current_tab_pane()
     assert pane is not None
     return pane
 
 
-def _editor(app: VgNotebookApp) -> EditorTextArea:
+def _editor(app: MufoedCliApp) -> EditorTextArea:
     content = app.tab_manager.get_current_content()
     assert isinstance(content, EditorTextArea)
     return content
 
 
-async def _open(tmp_path: Path, name: str, text: str) -> VgNotebookApp:
+async def _open(tmp_path: Path, name: str, text: str) -> MufoedCliApp:
     path = tmp_path / name
     path.write_text(text)
-    return VgNotebookApp(start_path=path)
+    return MufoedCliApp(start_path=path)
 
 
 async def _wait(pilot, times: int = 6) -> None:

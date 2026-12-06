@@ -24,7 +24,7 @@ Motivación y alcance: `proposal.md`. No hay delta de specs (`skip_specs: true`)
 
 **Goals:**
 
-- Ningún widget accede a atributos de `VgNotebookApp`, y cada uno funciona en una `App` mínima.
+- Ningún widget accede a atributos de `MufoedCliApp`, y cada uno funciona en una `App` mínima.
 - La E/S (`FileManager`) no depende de ningún widget.
 - Un contrato tipado y comprobado por pyright para todo lo que la app necesita de un editor.
 - Cero `TODO(document-model-and-messages)`.
@@ -36,7 +36,7 @@ Motivación y alcance: `proposal.md`. No hay delta de specs (`skip_specs: true`)
 
 ## Decisions
 
-### D1. `vg_notebook/documents.py`: protocolo y mensajes
+### D1. `mufoed_cli/documents.py`: protocolo y mensajes
 
 ```python
 @runtime_checkable
@@ -113,11 +113,11 @@ Aquí sí se anidan los mensajes en la clase (`AsciiDirectoryTree.WidthChanged`)
 
 ### D7. Comprobación
 
-- Un test por widget en una `App` mínima, sin `VgNotebookApp`:
+- Un test por widget en una `App` mínima, sin `MufoedCliApp`:
   - `EditorTextArea` emite `DocumentStateChanged` al editar y `CloseRequested` con `Ctrl+W`.
   - `CsvEditor` emite `ColumnWidthsChanged`.
   - `AsciiDirectoryTree` emite `DeleteRequested` y `WidthChanged`, y aplica `width`.
-- Un test de que `vg_notebook.managers.file_manager` no importa módulos de widgets (inspeccionando sus imports).
+- Un test de que `mufoed_cli.managers.file_manager` no importa módulos de widgets (inspeccionando sus imports).
 - `grep -rn "TODO(document-model-and-messages)" src` sin resultados, y pyright con 0 errores.
 
 ## Risks / Trade-offs

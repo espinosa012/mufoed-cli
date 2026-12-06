@@ -45,7 +45,7 @@ _Ninguna._
 ## Impact
 
 - **Código**:
-  - módulo nuevo `src/vg_notebook/managers/git.py` (`repo_root`, `status`, `diff`);
+  - módulo nuevo `src/mufoed_cli/managers/git.py` (`repo_root`, `status`, `diff`);
   - `AsciiDirectoryTree.set_git_status` y `render_label`;
   - modal nuevo `ui/modals/diff_modal.py`;
   - `app.py`: worker periódico, refresco tras operaciones y comando "git diff".

@@ -14,15 +14,15 @@ Este cambio es la fase 0 de `notes/analisis-2026-11-27.md` (§11) y aborda los h
 ## What Changes
 
 - **Specs base**: se documenta como capacidades OpenSpec el comportamiento actual que funciona correctamente y que debe preservarse. El comportamiento con bugs conocidos (C1–C8, B1–B15) **no** se codifica; se especificará en los cambios que lo corrijan.
-- **BREAKING — layout `src/vg_notebook/`**: todo el código pasa a un único paquete `vg_notebook` con imports absolutos. El entry point pasa a ser `vg_notebook.app:main`. Ya no existen los módulos de nivel superior `main`, `editor`, `ui`, `theme`, `managers`, `editing` ni `editors`, y `uv run main.py` deja de funcionar. La forma de lanzar la app es `uv run vg-notebook [path]`, o `bash vg-notebook.sh [path]`, que se mantiene.
+- **BREAKING — layout `src/mufoed_cli/`**: todo el código pasa a un único paquete `mufoed_cli` con imports absolutos. El entry point pasa a ser `mufoed_cli.app:main`. Ya no existen los módulos de nivel superior `main`, `editor`, `ui`, `theme`, `managers`, `editing` ni `editors`, y `uv run main.py` deja de funcionar. La forma de lanzar la app es `uv run mufoed-cli [path]`, o `bash mufoed-cli.sh [path]`, que se mantiene.
 - **Empaquetado**: se arregla `pyproject.toml`. Se elimina `py-modules` (que apunta a `theme_manager.py`, inexistente en la raíz). `theme.json` pasa a ser un recurso del paquete. Se fija `requires-python = ">=3.11"` (B16: `StrEnum`) y `textual>=8,<9`.
 - **Tooling**:
   - `ruff` (lint + format), `pyright` (modo básico) y `pre-commit`.
   - Un workflow de GitHub Actions que ejecuta lint, type-check y pytest en Python 3.11, 3.12 y 3.13.
   - Configuración de pytest en `pyproject.toml`.
 - **Aislamiento de tests**: hoy los tests escriben en el `config.json` del repositorio (por ejemplo, `test_settings_modal_saves_csv_delimiter`). Una fixture garantizará que ningún test toque ficheros fuera de `tmp_path`.
-- **Script de lanzamiento**: `vg-notebook.sh` delega completamente en `uv`. Se elimina la mezcla con `python3 -m venv` + `pip`, que además instala dependencias incompletas.
-- **Limpieza del repositorio**: se sacan del índice `__pycache__/`, `*.pyc`, `vg_notebook.egg-info/`, `.DS_Store`, `.env`, `.idea/` y `config.json` (que contiene rutas personales). Se completa `.gitignore`.
+- **Script de lanzamiento**: `mufoed-cli.sh` delega completamente en `uv`. Se elimina la mezcla con `python3 -m venv` + `pip`, que además instala dependencias incompletas.
+- **Limpieza del repositorio**: se sacan del índice `__pycache__/`, `*.pyc`, `mufoed_cli.egg-info/`, `.DS_Store`, `.env`, `.idea/` y `config.json` (que contiene rutas personales). Se completa `.gitignore`.
 - **Código muerto y avisos**: se elimina `self.dark = True` (B17). Se eliminan imports sin uso y bloques `if TYPE_CHECKING: pass`, y se corrigen los avisos que destapen ruff y pyright **sin cambiar comportamiento**.
 - **Documentación**:
   - `README.md` y `AGENTS.md` se actualizan con los atajos reales, la estructura nueva y los comandos de test, lint y lanzamiento.
@@ -56,7 +56,7 @@ _Ninguna: el proyecto no tiene specs previas._
 
 ## Impact
 
-- **Código**: se mueven todos los módulos Python a `src/vg_notebook/` y se reescriben todos los imports (código y tests). Se elimina `tests/__init__.py` y su manipulación de `sys.path`.
+- **Código**: se mueven todos los módulos Python a `src/mufoed_cli/` y se reescriben todos los imports (código y tests). Se elimina `tests/__init__.py` y su manipulación de `sys.path`.
 - **Ficheros nuevos**:
   - `.github/workflows/ci.yml`
   - `.pre-commit-config.yaml`
@@ -66,5 +66,5 @@ _Ninguna: el proyecto no tiene specs previas._
 - **Dependencias**:
   - Desarrollo: se añaden `ruff`, `pyright` y `pre-commit`.
   - Runtime: se acota `textual`. Pandas se mantiene en este change; se eliminará en `csv-data-integrity`.
-- **Usuarios**: cambia el comando de lanzamiento directo (`uv run main.py` → `uv run vg-notebook`). `config.json` deja de versionarse, así que cada usuario tendrá el suyo, que la app crea al guardar un ajuste.
+- **Usuarios**: cambia el comando de lanzamiento directo (`uv run main.py` → `uv run mufoed-cli`). `config.json` deja de versionarse, así que cada usuario tendrá el suyo, que la app crea al guardar un ajuste.
 - **Entorno de desarrollo**: se necesita `uv` y Python ≥ 3.11 instalados localmente para ejecutar los tests. Hoy no están en esta máquina.

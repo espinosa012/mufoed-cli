@@ -7,7 +7,7 @@
 
 ## 2. Modelo `CsvDocument`
 
-- [x] 2.1 Crear `src/vg_notebook/editors/csv_document.py` con `parse(text, delimiter)` y `serialize(rows, delimiter, newline, trailing_newline)` según D2. En `tests/test_csv_document.py`, añadir:
+- [x] 2.1 Crear `src/mufoed_cli/editors/csv_document.py` con `parse(text, delimiter)` y `serialize(rows, delimiter, newline, trailing_newline)` según D2. En `tests/test_csv_document.py`, añadir:
   - casos explícitos: comillas, delimitador dentro de un valor, `""`, campo multilínea, filas irregulares, líneas en blanco, texto vacío y comilla sin cerrar con `strict=False`;
   - una propiedad con hypothesis: `parse(serialize(rows)) == rows` para filas de longitudes variables con delimitadores, comillas, `\r`, `\n` y unicode, para cada delimitador candidato.
 
@@ -55,7 +55,7 @@
 
 ## 5. Integración en la app
 
-- [x] 5.1 En `VgNotebookApp._create_editor_for_path`, abrir `.csv` y `.tsv` con `FileManager.read_csv(path, config.csv_delimiter)` (D8). Tests de app (`run_test`) para:
+- [x] 5.1 En `MufoedCliApp._create_editor_for_path`, abrir `.csv` y `.tsv` con `FileManager.read_csv(path, config.csv_delimiter)` (D8). Tests de app (`run_test`) para:
   - "Abrir un CSV" y "Abrir un TSV";
   - "Punto y coma con valor por defecto coma";
   - "Abrir no marca cambios": abrir un CSV con filas irregulares, comillas y CRLF, pulsar `Ctrl+,` dos veces y comprobar que la etiqueta no tiene `*`.

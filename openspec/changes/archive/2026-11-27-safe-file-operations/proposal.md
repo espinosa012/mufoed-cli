@@ -55,10 +55,10 @@ _Ninguna._
 ## Impact
 
 - **Código**:
-  - `src/vg_notebook/app.py`: flujos de borrado y de "guardar como".
-  - `src/vg_notebook/managers/tab_manager.py`: registro síncrono, cierre de pestañas bajo una ruta y consulta de qué pestañas tienen cambios bajo una ruta.
-  - `src/vg_notebook/managers/file_manager.py`: escritura atómica y borrado.
-  - `src/vg_notebook/managers/config_manager.py`: escritura atómica.
-  - `src/vg_notebook/ui/modals/`: el diálogo de borrado lista los ficheros con cambios, y hay un diálogo de confirmación genérico para sobrescribir y para el borrado definitivo.
+  - `src/mufoed_cli/app.py`: flujos de borrado y de "guardar como".
+  - `src/mufoed_cli/managers/tab_manager.py`: registro síncrono, cierre de pestañas bajo una ruta y consulta de qué pestañas tienen cambios bajo una ruta.
+  - `src/mufoed_cli/managers/file_manager.py`: escritura atómica y borrado.
+  - `src/mufoed_cli/managers/config_manager.py`: escritura atómica.
+  - `src/mufoed_cli/ui/modals/`: el diálogo de borrado lista los ficheros con cambios, y hay un diálogo de confirmación genérico para sobrescribir y para el borrado definitivo.
 - **Dependencias**: se añade `send2trash` en runtime.
 - **Usuarios**: lo borrado desde la app puede recuperarse desde la papelera del sistema.

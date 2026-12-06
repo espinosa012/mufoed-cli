@@ -7,7 +7,7 @@ El análisis (`notes/analisis-2026-11-27.md` §10, punto 8) dejó fuera la copia
 ## What Changes
 
 - **Copias de respaldo continuas.**
-  - Cada 5 segundos, el texto de cada pestaña con cambios sin guardar, también las sin título, se copia en `.vg-notebook-backups/`, en la carpeta de trabajo junto a `config.json`.
+  - Cada 5 segundos, el texto de cada pestaña con cambios sin guardar, también las sin título, se copia en `.mufoed-cli-backups/`, en la carpeta de trabajo junto a `config.json`.
   - Solo se escribe si el texto cambió desde la última copia.
   - La copia de una pestaña se borra cuando se guarda, se cierra o se descartan sus cambios.
   - Al salir de forma normal con `Ctrl+Q` se borran todas, así que solo quedan copias si la app terminó de forma anómala.

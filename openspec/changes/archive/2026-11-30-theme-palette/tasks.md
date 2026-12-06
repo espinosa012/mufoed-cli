@@ -16,7 +16,7 @@
 ## 3. Tema de la interfaz
 
 - [x] 3.1 `build_app_theme()` con la sección `ui` por capas, validación de papeles y `variables` (D5). Tests: igualdad campo a campo con `BUILTIN_THEMES["dracula"]` (sin distinguir mayúsculas, incluidos `dark`, `luminosity_spread`, `text_alpha` y `variables`), y los escenarios "Acento propio" y "Papel inválido".
-- [x] 3.2 `VgNotebookApp.__init__`: `register_theme(build_app_theme())` y `theme = "vg-notebook"` (D5). Sustituir `test_app_uses_dracula_theme` por los escenarios "Arranque" (`app.theme == "vg-notebook"`, `primary` `#bd93f9`) y "Fondo de la interfaz" (`app.current_theme.background == "#101010"` con un `theme.json` en `tmp_path`).
+- [x] 3.2 `MufoedCliApp.__init__`: `register_theme(build_app_theme())` y `theme = "mufoed-cli"` (D5). Sustituir `test_app_uses_dracula_theme` por los escenarios "Arranque" (`app.theme == "mufoed-cli"`, `primary` `#bd93f9`) y "Fondo de la interfaz" (`app.current_theme.background == "#101010"` con un `theme.json` en `tmp_path`).
 
 ## 4. Explorador
 
@@ -33,12 +33,12 @@
 
 ## 6. Documentación
 
-- [x] 6.1 README (sección Theme: `palette`, `$nombre`, `ui`, "edit theme", reinicio necesario, con un ejemplo de cambiar un hex), AGENTS.md (Theme system: paleta, `vg-notebook` en lugar de `dracula`, explorador; lista de tests con `test_theme_palette.py`) y §4.7 del análisis (la interfaz ya no está fija en `dracula`). Verificar con `grep -n dracula README.md AGENTS.md` que solo quedan menciones como origen de los valores por defecto.
+- [x] 6.1 README (sección Theme: `palette`, `$nombre`, `ui`, "edit theme", reinicio necesario, con un ejemplo de cambiar un hex), AGENTS.md (Theme system: paleta, `mufoed-cli` en lugar de `dracula`, explorador; lista de tests con `test_theme_palette.py`) y §4.7 del análisis (la interfaz ya no está fija en `dracula`). Verificar con `grep -n dracula README.md AGENTS.md` que solo quedan menciones como origen de los valores por defecto.
 
 ## 7. Verificación
 
 - [x] 7.1 Puerta completa en verde comprobando códigos de salida (`uv run ruff check`, `uv run ruff format --check`, `uv run pyright` 0 errores, `uv run pytest`) y `openspec validate theme-palette --strict`.
-- [x] 7.2 Recorrido guionizado con `uv run vg-notebook`:
+- [x] 7.2 Recorrido guionizado con `uv run mufoed-cli`:
   - sin `theme.json` de usuario, la app se ve igual que antes;
   - "edit theme", cambiar `pink` y `background`, reiniciar: cambian los h1 de Markdown, el fondo del editor y el de la interfaz.
 - [x] 7.3 Clon limpio: `uv sync --locked`, puerta completa y `uv run pre-commit run --all-files`.

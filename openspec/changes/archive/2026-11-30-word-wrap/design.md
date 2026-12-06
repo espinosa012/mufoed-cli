@@ -21,7 +21,7 @@ Vale `True` en `markdown` y en `PLAIN_TEXT`. `EditorTextArea.__init__` fija `sel
 `CsvRawEditor` lo hereda. Como `TextArea` arranca con `soft_wrap=True` (por eso hoy todo se ajusta), `CsvRawEditor` lo fija a `False` explícitamente.
 
 ### D3. App y paleta
-- `VgNotebookApp.action_toggle_word_wrap` aplica la acción al `TextArea` visible de la pestaña activa: el editor, o la vista de texto del CSV. En la tabla CSV o en la vista previa de Markdown no hace nada.
+- `MufoedCliApp.action_toggle_word_wrap` aplica la acción al `TextArea` visible de la pestaña activa: el editor, o la vista de texto del CSV. En la tabla CSV o en la vista previa de Markdown no hace nada.
 - `EditorCommandProvider` añade "toggle word wrap" → `toggle_word_wrap`.
 
 ## Risks / Trade-offs

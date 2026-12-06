@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from tree_sitter import Language
 
-from vg_notebook.editing.language_detector import LanguageDetector
-from vg_notebook.editing.languages import (
+from mufoed_cli.editing.language_detector import LanguageDetector
+from mufoed_cli.editing.languages import (
     CODE_PAIRS,
     PLAIN_TEXT,
     PROSE_PAIRS,

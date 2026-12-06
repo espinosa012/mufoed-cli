@@ -13,10 +13,10 @@ from textual.app import App, ComposeResult
 from textual.coordinate import Coordinate
 from textual.widgets import Input, TabbedContent
 
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editors.csv_document import CsvDocument
-from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
-from vg_notebook.ui.modals import SettingsModal
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editors.csv_document import CsvDocument
+from mufoed_cli.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
+from mufoed_cli.ui.modals import SettingsModal
 
 # ----------------------------------------------------------------- helpers
 
@@ -43,7 +43,7 @@ def _tab_labels(app: App) -> list[str]:
     return [str(tab.label) for tab in tabs.query("ContentTab")]
 
 
-async def _open(app: VgNotebookApp, pilot, path: Path) -> CsvEditor:
+async def _open(app: MufoedCliApp, pilot, path: Path) -> CsvEditor:
     app._open_file_in_tab(path)
     await pilot.pause()
     await pilot.pause()
@@ -199,7 +199,7 @@ class TestApertura:
     async def test_open_csv(self, files: Path):
         path = files / "datos.csv"
         path.write_text("a,b\n1,2\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             editor = await _open(app, pilot, path)
             grid = editor._grid
@@ -212,7 +212,7 @@ class TestApertura:
     async def test_open_tsv(self, files: Path):
         path = files / "datos.tsv"
         path.write_text("a,b\tc\n1,2\t3\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             editor = await _open(app, pilot, path)
             assert editor.delimiter == "\t"
@@ -221,7 +221,7 @@ class TestApertura:
     async def test_semicolon_detected_with_comma_default(self, files: Path):
         path = files / "datos.csv"
         path.write_text("a;b\n1;2\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             assert app.config_manager.csv_delimiter == ","
             editor = await _open(app, pilot, path)
@@ -230,7 +230,7 @@ class TestApertura:
     async def test_empty_csv_opens(self, files: Path):
         path = files / "vacio.csv"
         path.write_text("", encoding="utf-8")
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             editor = await _open(app, pilot, path)
             assert editor._grid is not None and editor._grid.ordered_columns == []
@@ -239,7 +239,7 @@ class TestApertura:
     async def test_open_and_toggle_does_not_mark_dirty(self, files: Path):
         path = files / "datos.csv"
         path.write_bytes(b'a,b,c\r\n1\r\n"x, y",2,3,4\r\n')
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             editor = await _open(app, pilot, path)
             await pilot.press("ctrl+comma")
@@ -254,7 +254,7 @@ class TestDelimitadorPropio:
     async def test_changing_default_does_not_touch_open_file(self, files: Path):
         path = files / "datos.csv"
         path.write_text("a;b\n1;2\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             editor = await _open(app, pilot, path)
             app._apply_csv_delimiter(",")
@@ -281,7 +281,7 @@ class TestGuardado:
     async def test_delimiter_inside_value(self, files: Path):
         path = files / "p.csv"
         path.write_text('id,nombre\n1,"Pérez, Ana"\n', encoding="utf-8")
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             await self._edit_first_cell_and_save(app, pilot, path, "2")
         assert path.read_text(encoding="utf-8") == 'id,nombre\n2,"Pérez, Ana"\n'
@@ -291,7 +291,7 @@ class TestGuardado:
     async def test_quotes_inside_value(self, files: Path):
         path = files / "q.csv"
         path.write_text("a\nx\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             editor = await _open(app, pilot, path)
             editor.document.set_cell(1, 0, 'dijo "hola"')
@@ -302,7 +302,7 @@ class TestGuardado:
     async def test_multiline_field(self, files: Path):
         path = files / "m.csv"
         path.write_text('a,b\n1,"línea 1\nlínea 2"\n', encoding="utf-8")
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             editor = await _open(app, pilot, path)
             assert editor.data == [["1", "línea 1\nlínea 2"]]
@@ -312,7 +312,7 @@ class TestGuardado:
         original = b'"a","b"\r\n"1","2"\r\n'
         path = files / "s.csv"
         path.write_bytes(original)
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             await _open(app, pilot, path)
             await pilot.press("ctrl+s")
@@ -323,7 +323,7 @@ class TestGuardado:
         original = b'"a","b"\r\n"1","2"\r\n'
         path = files / "u.csv"
         path.write_bytes(original)
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             editor = await _open(app, pilot, path)
             await pilot.press("9", "enter")
@@ -339,7 +339,7 @@ class TestGuardado:
     async def test_crlf_file_edited_keeps_crlf(self, files: Path):
         path = files / "c.csv"
         path.write_bytes(b"a,b\r\n1,2\r\n")
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             await self._edit_first_cell_and_save(app, pilot, path, "9")
         assert path.read_bytes() == b"a,b\r\n9,2\r\n"
@@ -347,7 +347,7 @@ class TestGuardado:
     async def test_no_trailing_newline_is_kept(self, files: Path):
         path = files / "n.csv"
         path.write_bytes(b"a,b\n1,2")
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             await self._edit_first_cell_and_save(app, pilot, path, "9")
         assert path.read_bytes() == b"a,b\n9,2"
@@ -355,7 +355,7 @@ class TestGuardado:
 
 class TestAjustesTabulador:
     async def test_tab_escape_is_saved_and_shown(self, files: Path):
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             app.action_open_settings()
             await pilot.pause()
@@ -371,7 +371,7 @@ class TestAjustesTabulador:
             assert app.screen.query_one("#csv-delimiter", Input).value == "\\t"
 
     async def test_too_long_delimiter_still_rejected(self, files: Path):
-        app = VgNotebookApp(start_path=files)
+        app = MufoedCliApp(start_path=files)
         async with app.run_test() as pilot:
             app.action_open_settings()
             await pilot.pause()

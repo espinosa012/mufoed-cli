@@ -11,10 +11,10 @@ from textual.command import CommandList, CommandPalette
 from textual.widgets import Static
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.managers import git
-from vg_notebook.ui.commands import EditorCommandProvider, git_changes_provider
-from vg_notebook.ui.status import branch_status
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.managers import git
+from mufoed_cli.ui.commands import EditorCommandProvider, git_changes_provider
+from mufoed_cli.ui.status import branch_status
 
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 
@@ -39,7 +39,7 @@ def _repo(root: Path, *, commit: bool = True) -> Path:
     return root.resolve()
 
 
-def _status(app: VgNotebookApp) -> str:
+def _status(app: MufoedCliApp) -> str:
     return str(app.query_one("#status-bar", Static).render())
 
 
@@ -131,7 +131,7 @@ class TestStatusBar:
         _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(remote))
         _git(repo, "remote", "add", "origin", str(remote))
         _git(repo, "push", "-q", "-u", "origin", "main")
-        app = VgNotebookApp(start_path=repo / "otro.md")
+        app = MufoedCliApp(start_path=repo / "otro.md")
         async with app.run_test(size=(120, 30)) as pilot:
             await settle(pilot, 3)
             await _until(pilot, lambda: _status(app).endswith("| git: main"))
@@ -149,7 +149,7 @@ class TestStatusBar:
 
     async def test_without_tabs(self, tmp_path: Path):
         repo = _repo(tmp_path / "work")
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await _until(pilot, lambda: _status(app) == "git: main")
@@ -157,7 +157,7 @@ class TestStatusBar:
 
     async def test_outside_a_repository(self, tmp_path: Path):
         (tmp_path / "a.md").write_text("x\n")
-        app = VgNotebookApp(start_path=tmp_path / "a.md")
+        app = MufoedCliApp(start_path=tmp_path / "a.md")
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await _wait(pilot, 15)
@@ -171,7 +171,7 @@ class TestGitChanges:
         (repo / "notas/plan.md").write_text("dos\n")
         (repo / "nuevo.md").write_text("n\n")
         (repo / "otro.md").unlink()  # Deleted: not listed.
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test(size=(120, 30)) as pilot:
             await settle(pilot, 3)
             await app.run_action("git_changes")
@@ -195,7 +195,7 @@ class TestGitChanges:
     async def test_no_changes_and_no_repository(self, tmp_path: Path, monkeypatch):
         repo = _repo(tmp_path / "work")
         notes: list[str] = []
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             monkeypatch.setattr(app, "notify", lambda m, **_k: notes.append(str(m)))
@@ -203,7 +203,7 @@ class TestGitChanges:
             await _wait(pilot)
             assert not isinstance(app.screen, CommandPalette)
         (tmp_path / "plain").mkdir()
-        other = VgNotebookApp(start_path=tmp_path / "plain")
+        other = MufoedCliApp(start_path=tmp_path / "plain")
         async with other.run_test() as pilot:
             await settle(pilot, 3)
             monkeypatch.setattr(other, "notify", lambda m, **_k: notes.append(str(m)))

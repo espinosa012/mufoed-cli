@@ -9,24 +9,24 @@ from pathlib import Path
 from textual.widgets import Static
 
 from conftest import settle
-from vg_notebook.app import SPLIT_REFRESH_SECONDS, VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.ui.widgets import EditorTabPane, FindBar, MarkdownPreview
+from mufoed_cli.app import SPLIT_REFRESH_SECONDS, MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.ui.widgets import EditorTabPane, FindBar, MarkdownPreview
 
 
-def _pane(app: VgNotebookApp) -> EditorTabPane:
+def _pane(app: MufoedCliApp) -> EditorTabPane:
     pane = app.tab_manager.get_current_tab_pane()
     assert pane is not None
     return pane
 
 
-def _editor(app: VgNotebookApp) -> EditorTextArea:
+def _editor(app: MufoedCliApp) -> EditorTextArea:
     content = app.tab_manager.get_current_content()
     assert isinstance(content, EditorTextArea)
     return content
 
 
-def _preview(app: VgNotebookApp) -> MarkdownPreview:
+def _preview(app: MufoedCliApp) -> MarkdownPreview:
     preview = _pane(app).preview
     assert preview is not None
     return preview
@@ -53,7 +53,7 @@ def _write(tmp_path: Path, name: str, text: str) -> Path:
 
 
 async def test_toggle_side_by_side_and_back(tmp_path: Path):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         editor = _editor(app)
@@ -75,7 +75,7 @@ async def test_toggle_side_by_side_and_back(tmp_path: Path):
 
 
 async def test_live_while_typing(tmp_path: Path):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", ""))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", ""))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("alt+p")
@@ -89,7 +89,7 @@ async def test_live_while_typing(tmp_path: Path):
 
 
 async def test_edits_are_debounced(tmp_path: Path, monkeypatch):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", ""))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", ""))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("alt+p")
@@ -106,7 +106,7 @@ async def test_edits_are_debounced(tmp_path: Path, monkeypatch):
 
 async def test_find_status_and_save_work(tmp_path: Path):
     path = _write(tmp_path, "notas.md", "uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("alt+p", "x")
@@ -123,7 +123,7 @@ async def test_find_status_and_save_work(tmp_path: Path):
 
 
 async def test_ctrl_comma_leaves_the_text_alone(tmp_path: Path):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("alt+p")
@@ -136,7 +136,7 @@ async def test_ctrl_comma_leaves_the_text_alone(tmp_path: Path):
 
 
 async def test_from_the_full_preview(tmp_path: Path):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("ctrl+comma")
@@ -151,7 +151,7 @@ async def test_from_the_full_preview(tmp_path: Path):
 
 
 async def test_not_markdown(tmp_path: Path):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.txt", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.txt", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("alt+p")
@@ -162,7 +162,7 @@ async def test_not_markdown(tmp_path: Path):
 
 async def test_preview_follows_the_cursor(tmp_path: Path):
     text = "".join(f"# Título {n}\n\nPárrafo {n}.\n\n" for n in range(60))
-    app = VgNotebookApp(start_path=_write(tmp_path, "largo.md", text))
+    app = MufoedCliApp(start_path=_write(tmp_path, "largo.md", text))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("alt+p")
@@ -180,7 +180,7 @@ async def test_preview_follows_the_cursor(tmp_path: Path):
 
 async def test_reload_keeps_the_split(tmp_path: Path):
     path = _write(tmp_path, "notas.md", "# Uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("alt+p")
@@ -195,7 +195,7 @@ async def test_reload_keeps_the_split(tmp_path: Path):
 async def test_shortcut_can_be_remapped(tmp_path: Path):
     keymap = {"keybindings": {"toggle_split_preview": "f9"}}
     (tmp_path / "config.json").write_text(json.dumps(keymap))
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("f9")
@@ -207,7 +207,7 @@ async def test_shortcut_can_be_remapped(tmp_path: Path):
 async def test_long_markdown_refreshes_fast(tmp_path: Path):
     """A long split preview opens, and refreshes after the pause, in well under 1 s."""
     text = "# Title\n\n" + "".join(f"- item {i} with `code` and **bold**\n" for i in range(1000))
-    app = VgNotebookApp(start_path=_write(tmp_path, "long.md", text))
+    app = MufoedCliApp(start_path=_write(tmp_path, "long.md", text))
     async with app.run_test(size=(120, 40)) as pilot:
         await settle(pilot, 3)
         start = time.perf_counter()

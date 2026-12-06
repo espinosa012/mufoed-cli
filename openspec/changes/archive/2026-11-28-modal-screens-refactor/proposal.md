@@ -57,9 +57,9 @@ _Ninguna._
 ## Impact
 
 - **Código**:
-  - `src/vg_notebook/ui/modals/*`: todos los modales, más `path_completer.py`.
-  - `src/vg_notebook/app.py`: flujos de guardar, cerrar, salir, ajustes y borrado.
-  - `src/vg_notebook/managers/tab_manager.py`: etiqueta de las pestañas sin título.
-  - `src/vg_notebook/ui/commands.py`: comando "save as".
+  - `src/mufoed_cli/ui/modals/*`: todos los modales, más `path_completer.py`.
+  - `src/mufoed_cli/app.py`: flujos de guardar, cerrar, salir, ajustes y borrado.
+  - `src/mufoed_cli/managers/tab_manager.py`: etiqueta de las pestañas sin título.
+  - `src/mufoed_cli/ui/commands.py`: comando "save as".
 - **Tests**: los tests que llaman a `modal._callback(...)` o buscan la petición de nombre con `app.query_one(FilenamePromptModal)` se migran a `app.screen` y a la nueva API (`dismiss` o pulsaciones reales). Sus expectativas no cambian, salvo las etiquetas de las pestañas sin título con contenido, que ahora llevan `*` (B20).
 - **Dependencias**: ninguna.

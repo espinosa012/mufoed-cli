@@ -45,8 +45,8 @@ Por indicación del usuario, decidí yo:
 ## Impact
 
 - **Código**:
-  - `src/vg_notebook/ui/widgets/markdown_preview.py` (nuevo) y `editor_tab_pane.py`: la vista previa de la pestaña;
-  - `src/vg_notebook/managers/tab_manager.py`: enfoca lo que muestra la pestaña;
-  - `src/vg_notebook/app.py`: `action_toggle_view` y avisos en buscar e ir a línea;
-  - `src/vg_notebook/ui/status.py`.
+  - `src/mufoed_cli/ui/widgets/markdown_preview.py` (nuevo) y `editor_tab_pane.py`: la vista previa de la pestaña;
+  - `src/mufoed_cli/managers/tab_manager.py`: enfoca lo que muestra la pestaña;
+  - `src/mufoed_cli/app.py`: `action_toggle_view` y avisos en buscar e ir a línea;
+  - `src/mufoed_cli/ui/status.py`.
 - **Tests**: un fichero nuevo, `tests/test_markdown_preview.py`.

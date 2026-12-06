@@ -68,10 +68,10 @@ _Ninguna._
 ## Impact
 
 - **Código**:
-  - `src/vg_notebook/editors/csv_editor.py`: nuevo modelo de documento; `CsvGrid`, `CsvRawEditor` y `CsvEditor` pasan a usarlo y desaparece `CsvDataFrame`.
-  - `src/vg_notebook/managers/file_manager.py`: lectura y escritura CSV con `newline=""`, detección del delimitador.
-  - `src/vg_notebook/app.py`: apertura de `.csv`/`.tsv` y ajuste del delimitador sin tocar los editores abiertos.
-  - `src/vg_notebook/ui/modals/settings_modal.py`: `\t`.
+  - `src/mufoed_cli/editors/csv_editor.py`: nuevo modelo de documento; `CsvGrid`, `CsvRawEditor` y `CsvEditor` pasan a usarlo y desaparece `CsvDataFrame`.
+  - `src/mufoed_cli/managers/file_manager.py`: lectura y escritura CSV con `newline=""`, detección del delimitador.
+  - `src/mufoed_cli/app.py`: apertura de `.csv`/`.tsv` y ajuste del delimitador sin tocar los editores abiertos.
+  - `src/mufoed_cli/ui/modals/settings_modal.py`: `\t`.
 - **Tests**:
   - Se reescriben los de `CsvDataFrame` y `parse_csv` contra el nuevo modelo.
   - Se añaden tests de ida y vuelta, incluidos tests basados en propiedades.

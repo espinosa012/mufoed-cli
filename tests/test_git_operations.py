@@ -10,12 +10,12 @@ import pytest
 from textual.command import CommandPalette
 
 from conftest import modal_result, settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.managers import git
-from vg_notebook.ui.commands import EditorCommandProvider, FileHistoryProvider
-from vg_notebook.ui.modals import ConfirmModal, TextPromptModal
-from vg_notebook.ui.widgets import AsciiDirectoryTree
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.managers import git
+from mufoed_cli.ui.commands import EditorCommandProvider, FileHistoryProvider
+from mufoed_cli.ui.modals import ConfirmModal, TextPromptModal
+from mufoed_cli.ui.widgets import AsciiDirectoryTree
 
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 
@@ -67,13 +67,13 @@ async def _until(pilot, check, times: int = 200) -> None:
         await pilot.pause(0.05)
 
 
-def _notes(app: VgNotebookApp, monkeypatch) -> list[str]:
+def _notes(app: MufoedCliApp, monkeypatch) -> list[str]:
     notes: list[str] = []
     monkeypatch.setattr(app, "notify", lambda message, **_kw: notes.append(str(message)))
     return notes
 
 
-async def _answer_prompt(pilot, app: VgNotebookApp, text: str) -> None:
+async def _answer_prompt(pilot, app: MufoedCliApp, text: str) -> None:
     """Wait for the TextPromptModal's input to have the focus, type ``text`` and Enter."""
     await _until(
         pilot,
@@ -87,7 +87,7 @@ async def _answer_prompt(pilot, app: VgNotebookApp, text: str) -> None:
     await pilot.press(*["space" if char == " " else char for char in text], "enter")
 
 
-async def _confirm(pilot, app: VgNotebookApp, yes: bool) -> None:
+async def _confirm(pilot, app: MufoedCliApp, yes: bool) -> None:
     # The dialog focuses "No" once mounted: only then are its buttons ready.
     await _until(
         pilot,
@@ -102,7 +102,7 @@ async def _confirm(pilot, app: VgNotebookApp, yes: bool) -> None:
     await _wait(pilot)
 
 
-def _text(app: VgNotebookApp) -> str:
+def _text(app: MufoedCliApp) -> str:
     editor = app.tab_manager.get_current_content()
     assert isinstance(editor, EditorTextArea)
     return editor.text
@@ -152,7 +152,7 @@ class TestGitFunctions:
             seen.update(kwargs)
             return subprocess.CompletedProcess(args, 0, b"", b"")
 
-        monkeypatch.setattr("vg_notebook.managers.git.subprocess.run", fake_run)
+        monkeypatch.setattr("mufoed_cli.managers.git.subprocess.run", fake_run)
         assert git.push(tmp_path).ok
         assert seen["env"]["GIT_TERMINAL_PROMPT"] == "0"
         assert seen["stdin"] is subprocess.DEVNULL
@@ -161,7 +161,7 @@ class TestGitFunctions:
         def slow(args, **_kwargs):
             raise subprocess.TimeoutExpired(args, 1)
 
-        monkeypatch.setattr("vg_notebook.managers.git.subprocess.run", slow)
+        monkeypatch.setattr("mufoed_cli.managers.git.subprocess.run", slow)
         result = git.pull(tmp_path)
         assert not result.ok and "timed out" in result.error
 
@@ -234,7 +234,7 @@ class TestCommitInTheApp:
     async def test_commit(self, tmp_path: Path, monkeypatch):
         repo = _repo(tmp_path)
         (repo / "plan.md").write_text("dos\n")
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test(size=(120, 30)) as pilot:
             await settle(pilot, 3)
             await _wait(pilot, 20)
@@ -253,7 +253,7 @@ class TestCommitInTheApp:
     async def test_escape_cancels(self, tmp_path: Path):
         repo = _repo(tmp_path)
         (repo / "plan.md").write_text("dos\n")
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await app.run_action("git_commit")
@@ -264,7 +264,7 @@ class TestCommitInTheApp:
 
     async def test_nothing_to_commit(self, tmp_path: Path, monkeypatch):
         repo = _repo(tmp_path)
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             notes = _notes(app, monkeypatch)
@@ -276,7 +276,7 @@ class TestCommitInTheApp:
     async def test_unsaved_tab_asks_first(self, tmp_path: Path):
         repo = _repo(tmp_path)
         (repo / "otro.md").write_text("x\n")
-        app = VgNotebookApp(start_path=repo / "plan.md")
+        app = MufoedCliApp(start_path=repo / "plan.md")
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await pilot.press("z")
@@ -294,7 +294,7 @@ class TestCommitInTheApp:
 
     async def test_not_a_repository(self, tmp_path: Path, monkeypatch):
         (tmp_path / "a.md").write_text("x\n")
-        app = VgNotebookApp(start_path=tmp_path / "a.md")
+        app = MufoedCliApp(start_path=tmp_path / "a.md")
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             notes = _notes(app, monkeypatch)
@@ -310,7 +310,7 @@ class TestRemoteInTheApp:
         repo, remote = _with_remote(tmp_path)
         (repo / "plan.md").write_text("dos\n")
         git.commit_all(repo, "local")
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             notes = _notes(app, monkeypatch)
@@ -327,7 +327,7 @@ class TestRemoteInTheApp:
         (other / "plan.md").write_text("de fuera\n")
         git.commit_all(other, "remoto")
         git.push(other)
-        app = VgNotebookApp(start_path=repo / "plan.md")
+        app = MufoedCliApp(start_path=repo / "plan.md")
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             assert _text(app) == "uno\n"
@@ -339,7 +339,7 @@ class TestRemoteInTheApp:
 
     async def test_push_error_is_shown(self, tmp_path: Path, monkeypatch):
         repo = _repo(tmp_path)
-        app = VgNotebookApp(start_path=repo)
+        app = MufoedCliApp(start_path=repo)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             errors: list[tuple[str, str]] = []
@@ -359,7 +359,7 @@ class TestDiscardInTheApp:
     async def test_discard(self, tmp_path: Path):
         repo = _repo(tmp_path)
         (repo / "plan.md").write_text("roto\n")
-        app = VgNotebookApp(start_path=repo / "plan.md")
+        app = MufoedCliApp(start_path=repo / "plan.md")
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             assert _text(app) == "roto\n"
@@ -372,7 +372,7 @@ class TestDiscardInTheApp:
     async def test_no_keeps_the_file(self, tmp_path: Path):
         repo = _repo(tmp_path)
         (repo / "plan.md").write_text("roto\n")
-        app = VgNotebookApp(start_path=repo / "plan.md")
+        app = MufoedCliApp(start_path=repo / "plan.md")
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await app.run_action("git_discard")
@@ -382,7 +382,7 @@ class TestDiscardInTheApp:
     async def test_untracked_and_clean(self, tmp_path: Path, monkeypatch):
         repo = _repo(tmp_path)
         (repo / "idea.md").write_text("n\n")
-        app = VgNotebookApp(start_path=repo / "idea.md")
+        app = MufoedCliApp(start_path=repo / "idea.md")
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             notes = _notes(app, monkeypatch)
@@ -403,7 +403,7 @@ class TestHistoryInTheApp:
         git.commit_all(repo, "segunda")
         head = _git(repo, "rev-parse", "HEAD")
         first = _git(repo, "rev-parse", "--short", "HEAD~1").strip()
-        app = VgNotebookApp(start_path=repo / "plan.md")
+        app = MufoedCliApp(start_path=repo / "plan.md")
         async with app.run_test(size=(120, 30)) as pilot:
             await settle(pilot, 3)
             await app.run_action("git_file_history")
@@ -421,7 +421,7 @@ class TestHistoryInTheApp:
     async def test_no_history(self, tmp_path: Path, monkeypatch):
         repo = _repo(tmp_path)
         (repo / "idea.md").write_text("n\n")
-        app = VgNotebookApp(start_path=repo / "idea.md")
+        app = MufoedCliApp(start_path=repo / "idea.md")
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             notes = _notes(app, monkeypatch)

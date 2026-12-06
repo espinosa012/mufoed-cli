@@ -2,7 +2,7 @@
 
 ## Context
 
-- **Modales actuales** (`src/vg_notebook/ui/modals/`): `SaveDiscardCancelModal`, `ConfirmModal`, `DeleteConfirmModal`, `InfoModal` y `SettingsModal` son `ModalScreen` que reciben un callback y llaman a `app.pop_screen()` a mano. Desde B19, todos cierran antes de invocar el callback.
+- **Modales actuales** (`src/mufoed_cli/ui/modals/`): `SaveDiscardCancelModal`, `ConfirmModal`, `DeleteConfirmModal`, `InfoModal` y `SettingsModal` son `ModalScreen` que reciben un callback y llaman a `app.pop_screen()` a mano. Desde B19, todos cierran antes de invocar el callback.
   - `SettingsModal` no valida: la app valida en el callback y cierra el diálogo ella misma.
   - `FilenamePromptModal` es un `Container` que `app.mount(...)` añade a la pantalla actual y que se elimina con `self.remove()` (B4).
 - **Flujos encadenados** en `app.py`:
@@ -80,7 +80,7 @@ async def _quit_flow(self):
 
 ### D3. Bloqueo de los atajos de la app con un modal abierto
 
-`VgNotebookApp.check_action(action, parameters)` devuelve `False` para las acciones de `VgNotebookApp.BINDINGS` (y las `select_tab_N`) cuando `isinstance(self.screen, ModalScreen)`. Con eso, Textual no ejecuta el binding y lo oculta del pie de atajos.
+`MufoedCliApp.check_action(action, parameters)` devuelve `False` para las acciones de `MufoedCliApp.BINDINGS` (y las `select_tab_N`) cuando `isinstance(self.screen, ModalScreen)`. Con eso, Textual no ejecuta el binding y lo oculta del pie de atajos.
 
 - Las teclas que maneja el propio modal (Enter, Esc, Tab) no son bindings de la app y siguen funcionando.
 - Junto con D2 (`exclusive=True`, y un único flujo porque los atajos están bloqueados), garantiza que nunca hay dos peticiones de nombre a la vez.

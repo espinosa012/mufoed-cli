@@ -62,10 +62,10 @@ _Ninguna._
 ## Impact
 
 - **Código**:
-  - `src/vg_notebook/editors/csv_editor.py`: `CsvGrid` (cabecera, celda en edición, Backspace, anchos en sitio) y `CsvRawEditor` (teclado compartido, Tab).
-  - Módulo nuevo `src/vg_notebook/editing/text_keys.py`: un `TextArea` base con el teclado común, del que heredan `EditorTextArea` y `CsvRawEditor`.
-  - `src/vg_notebook/editor.py`: pasa a heredar de esa base.
-  - `src/vg_notebook/ui/status.py` y `src/vg_notebook/app.py`: estado de la cabecera.
+  - `src/mufoed_cli/editors/csv_editor.py`: `CsvGrid` (cabecera, celda en edición, Backspace, anchos en sitio) y `CsvRawEditor` (teclado compartido, Tab).
+  - Módulo nuevo `src/mufoed_cli/editing/text_keys.py`: un `TextArea` base con el teclado común, del que heredan `EditorTextArea` y `CsvRawEditor`.
+  - `src/mufoed_cli/editor.py`: pasa a heredar de esa base.
+  - `src/mufoed_cli/ui/status.py` y `src/mufoed_cli/app.py`: estado de la cabecera.
 - **Tests**:
   - los que hoy esquivan B18 llamando a `_start_edit()` / `_apply_edit_buffer()` pasan a usar teclas reales;
   - nuevos escenarios de cabecera, edición visible, Backspace, anchos y vista de texto.

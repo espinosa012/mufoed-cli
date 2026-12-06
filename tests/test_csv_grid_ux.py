@@ -10,9 +10,9 @@ from textual.widgets import Static
 from textual.widgets.text_area import Selection
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
-from vg_notebook.ui.status import csv_grid_status
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
+from mufoed_cli.ui.status import csv_grid_status
 
 ROWS = [["h1", "h2"], ["aa", "bb"], ["cc", "dd"]]
 
@@ -379,7 +379,7 @@ class TestHeaderStatus:
     async def test_status_bar_with_the_header_selected(self, tmp_path: Path):
         path = tmp_path / "b.csv"
         path.write_text("h1,h2\naa,bb\ncc,dd\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await pilot.press("home")
@@ -393,7 +393,7 @@ class TestHeaderStatus:
 def test_text_keys_does_not_import_app_widgets():
     import ast
 
-    import vg_notebook.editing.text_keys as text_keys
+    import mufoed_cli.editing.text_keys as text_keys
 
     source = Path(text_keys.__file__).read_text(encoding="utf-8")
     imported = [
@@ -401,13 +401,13 @@ def test_text_keys_does_not_import_app_widgets():
         for node in ast.walk(ast.parse(source))
         if isinstance(node, ast.ImportFrom) and node.module
     ]
-    forbidden = ("vg_notebook.app", "vg_notebook.editor", "vg_notebook.editors", "vg_notebook.ui")
+    forbidden = ("mufoed_cli.app", "mufoed_cli.editor", "mufoed_cli.editors", "mufoed_cli.ui")
     assert not [m for m in imported if m.startswith(forbidden)]
 
 
 def test_both_text_views_share_the_keyboard():
-    from vg_notebook.editing.text_keys import KeyboardTextArea
-    from vg_notebook.editor import EditorTextArea
+    from mufoed_cli.editing.text_keys import KeyboardTextArea
+    from mufoed_cli.editor import EditorTextArea
 
     assert issubclass(EditorTextArea, KeyboardTextArea)
     assert issubclass(CsvRawEditor, KeyboardTextArea)

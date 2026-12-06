@@ -20,7 +20,7 @@ Es el tercer change de la fase 2 de `notes/analisis-2026-11-27.md` (§4.5, §5, 
 
 ## What Changes
 
-- **Registro de lenguajes**: un único registro (`vg_notebook/editing/languages.py`) en el que cada lenguaje declara:
+- **Registro de lenguajes**: un único registro (`mufoed_cli/editing/languages.py`) en el que cada lenguaje declara:
   - cómo se reconoce por el nombre del fichero;
   - qué gramática y consulta de resaltado usa;
   - qué asistentes de escritura aplica;
@@ -57,7 +57,7 @@ _Ninguna._
 ## Impact
 
 - **Código**:
-  - Nuevo `src/vg_notebook/editing/languages.py`.
+  - Nuevo `src/mufoed_cli/editing/languages.py`.
   - Cambian `editor.py`, `editing/language_detector.py`, `editing/text_utils.py` y `editing/assistants/*`.
 - **Tests**: los de `tests/test_editor.py` que usan la capa de compatibilidad se migran a los asistentes (61 llamadas). Se añaden escenarios de auto-pares y tests del registro.
 - **Dependencias**: ninguna. `tree-sitter-markdown` y `tree-sitter-bash` ya vienen con `textual[syntax]`.

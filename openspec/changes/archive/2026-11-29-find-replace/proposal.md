@@ -51,9 +51,9 @@ El usuario pidió no preguntar más. Elegí lo recomendable en cada caso:
 ## Impact
 
 - **Código**:
-  - módulo puro `src/vg_notebook/editing/search.py`;
-  - widget `src/vg_notebook/ui/widgets/find_bar.py`;
-  - modal `src/vg_notebook/ui/modals/goto_line_modal.py`;
+  - módulo puro `src/mufoed_cli/editing/search.py`;
+  - widget `src/mufoed_cli/ui/widgets/find_bar.py`;
+  - modal `src/mufoed_cli/ui/modals/goto_line_modal.py`;
   - comandos de la paleta en `ui/commands.py`;
   - bindings y orquestación en `app.py`;
   - `KeyEnum` gana las teclas nuevas.

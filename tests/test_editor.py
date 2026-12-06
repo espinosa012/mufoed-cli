@@ -6,16 +6,16 @@ from textual.app import App, ComposeResult
 from textual.dom import BadIdentifier
 from textual.events import Key
 
-from vg_notebook.editing.assistants import (
+from mufoed_cli.editing.assistants import (
     EnvAssistant,
     JsonAssistant,
     MarkdownAssistant,
     PairsAssistant,
 )
-from vg_notebook.editing.keys import KeyEnum
-from vg_notebook.editing.language_detector import LanguageDetector
-from vg_notebook.editing.text_utils import TextUtils
-from vg_notebook.editor import EditorTextArea
+from mufoed_cli.editing.keys import KeyEnum
+from mufoed_cli.editing.language_detector import LanguageDetector
+from mufoed_cli.editing.text_utils import TextUtils
+from mufoed_cli.editor import EditorTextArea
 
 
 class _EditorHarnessApp(App):
@@ -94,11 +94,11 @@ class TestEditorTextAreaInit:
 
     def test_theme_registered(self):
         editor = EditorTextArea("hello")
-        assert "vg_notebook" in editor.available_themes
+        assert "mufoed_cli" in editor.available_themes
 
     def test_theme_active(self):
         editor = EditorTextArea("hello")
-        assert editor.theme == "vg_notebook"
+        assert editor.theme == "mufoed_cli"
 
     def test_set_language_for_saved_markdown_file(self):
         editor = EditorTextArea("# title", file_path=None, language=None)

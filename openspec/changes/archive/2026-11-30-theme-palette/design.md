@@ -4,7 +4,7 @@
 
 - `ThemeLoader.load_scoped()` lee tres capas (`DEFAULT_THEME`, `theme.json` del paquete y `./theme.json` del usuario) y las fusiona token a token. Cada valor se parsea en su capa con `StyleParser.try_parse` (o `is_color` para listas), y un valor inválido se descarta, de modo que gana la capa anterior.
 - `build_text_area_theme(scope=)` toma los colores base de `BASE_COLORS` (fijos en `defaults.py`) y los estilos de sintaxis de `styles_for(scope)`. `load_csv_theme()` usa `csv_values()`.
-- `VgNotebookApp.__init__` fija `self.theme = "dracula"`. El CSS de la app y de los modales usa variables de Textual (`$panel`, `$surface`, `$primary`, `$accent`, `$error`, `$text-muted`), así que basta cambiar el tema de Textual para recolorear la interfaz.
+- `MufoedCliApp.__init__` fija `self.theme = "dracula"`. El CSS de la app y de los modales usa variables de Textual (`$panel`, `$surface`, `$primary`, `$accent`, `$error`, `$text-muted`), así que basta cambiar el tema de Textual para recolorear la interfaz.
 - `AsciiDirectoryTree` usa `GIT_STYLES` y `MATCH_STYLE` con nombres ANSI.
 - Los widgets no acceden a la app: cada uno carga el tema por su cuenta (`EditorTextArea` llama a `build_text_area_theme`; `CsvEditor`, a `load_csv_theme`).
 - Textual 8.2 expone `textual.theme.Theme`, `App.register_theme` y `BUILTIN_THEMES["dracula"]`: `primary #BD93F9`, `secondary #6272A4`, `warning #FFB86C`, `error #FF5555`, `success #50FA7B`, `accent #FF79C6`, `foreground #F8F8F2`, `background #282A36`, `surface #2B2E3B`, `panel #313442`, `dark=True` y `variables={"button-color-foreground": "#282A36"}`.
@@ -53,9 +53,9 @@ Así, un `$comment` del tema del paquete usa el `comment` que defina el usuario,
 `theme/builder.py` añade `build_app_theme(loader=None) -> Theme`:
 
 - Fusiona `DEFAULT_UI` ← `ui` del paquete ← `ui` del usuario. Cada valor tiene que ser `$nombre` resoluble o `#rrggbb`; si no, se queda el de la capa anterior. Los papeles desconocidos se ignoran.
-- Crea `Theme(name="vg-notebook", dark=True, **roles, variables={"button-color-foreground": <background resuelto>})`.
+- Crea `Theme(name="mufoed-cli", dark=True, **roles, variables={"button-color-foreground": <background resuelto>})`.
 
-`VgNotebookApp.__init__` hace `self.register_theme(build_app_theme())` y `self.theme = "vg-notebook"`. Con los valores por defecto, los campos coinciden con `BUILTIN_THEMES["dracula"]` sin distinguir mayúsculas. Hay un test que lo compara campo a campo, incluidos `luminosity_spread` y `text_alpha`.
+`MufoedCliApp.__init__` hace `self.register_theme(build_app_theme())` y `self.theme = "mufoed-cli"`. Con los valores por defecto, los campos coinciden con `BUILTIN_THEMES["dracula"]` sin distinguir mayúsculas. Hay un test que lo compara campo a campo, incluidos `luminosity_spread` y `text_alpha`.
 
 *Alternativa descartada:* seguir con `dracula` y cambiar solo el editor. Es justo lo que el usuario quiere poder cambiar.
 
@@ -69,7 +69,7 @@ Así, un `$comment` del tema del paquete usa el `comment` que defina el usuario,
 
 ### D7. Comando "edit theme"
 - Se añade `("edit theme", "edit_theme", "Open ./theme.json to change the colour palette")` a `EditorCommandProvider.COMMANDS`.
-- `VgNotebookApp.action_edit_theme()`:
+- `MufoedCliApp.action_edit_theme()`:
   1. Calcula `path = ThemeLoader().user_theme_path`.
   2. Si no existe, lo crea con `atomic_write_text(path, json.dumps({"palette": loader.palette()}, indent=4) + "\n")`. Si falla con `OSError`, avisa con `notify(..., severity="error")` y no abre nada.
   3. Llama a `_open_file_in_tab(path)`, que no duplica la pestaña si ya está abierta.

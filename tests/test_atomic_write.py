@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from vg_notebook.managers import atomic_write as aw
-from vg_notebook.managers.atomic_write import atomic_write_text
+from mufoed_cli.managers import atomic_write as aw
+from mufoed_cli.managers.atomic_write import atomic_write_text
 
 
 def _leftovers(folder: Path) -> list[str]:

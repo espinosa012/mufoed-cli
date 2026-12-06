@@ -7,7 +7,7 @@
 
 ## 2. Escritura atómica
 
-- [x] 2.1 Crear `src/vg_notebook/managers/atomic_write.py` con `atomic_write_text` según D1. En `tests/test_atomic_write.py`:
+- [x] 2.1 Crear `src/mufoed_cli/managers/atomic_write.py` con `atomic_write_text` según D1. En `tests/test_atomic_write.py`:
   - contenido escrito y sin temporales sobrantes en el directorio;
   - un fallo simulado durante la escritura y otro en `os.replace` dejan el fichero original intacto y no dejan temporales;
   - se conservan los permisos de un fichero `0o755`;
@@ -90,4 +90,4 @@
   - permisos;
   - salir con 3 ficheros modificados;
   - que no queden temporales.
-- **7.3**: comprobación manual del usuario el 2026-11-27 en macOS. Lanzó la app en el Terminal panel sobre una carpeta temporal y, con `fn+Delete` y "Yes" sobre `borrame-vg-notebook.md`, el fichero desapareció del disco y del árbol y **apareció en la Papelera del sistema**. Nota de uso: en un Mac, la tecla `Delete` sola es retroceso; el borrado del explorador usa el borrado hacia delante (`fn+Delete` o ⌦).
+- **7.3**: comprobación manual del usuario el 2026-11-27 en macOS. Lanzó la app en el Terminal panel sobre una carpeta temporal y, con `fn+Delete` y "Yes" sobre `borrame-mufoed-cli.md`, el fichero desapareció del disco y del árbol y **apareció en la Papelera del sistema**. Nota de uso: en un Mac, la tecla `Delete` sola es retroceso; el borrado del explorador usa el borrado hacia delante (`fn+Delete` o ⌦).

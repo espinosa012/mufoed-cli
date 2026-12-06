@@ -8,10 +8,10 @@ from pathlib import Path
 from textual.binding import Binding
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.managers.config_manager import ConfigManager
-from vg_notebook.ui.widgets import FindBar
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.managers.config_manager import ConfigManager
+from mufoed_cli.ui.widgets import FindBar
 
 
 def _config(tmp_path: Path, keybindings: object) -> None:
@@ -23,24 +23,24 @@ async def _wait(pilot, times: int = 6) -> None:
         await pilot.pause(0.02)
 
 
-def _bar(app: VgNotebookApp) -> FindBar:
+def _bar(app: MufoedCliApp) -> FindBar:
     return app.query_one("#find-bar", FindBar)
 
 
 async def _start(tmp_path: Path, monkeypatch, text: str = "uno dos\n"):
     path = tmp_path / "a.md"
     path.write_text(text)
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     notes: list[str] = []
     monkeypatch.setattr(app, "notify", lambda message, **_kw: notes.append(str(message)))
     return app, notes
 
 
 def test_every_app_binding_has_its_action_as_id():
-    for binding in VgNotebookApp.BINDINGS:
+    for binding in MufoedCliApp.BINDINGS:
         assert isinstance(binding, Binding)
         assert binding.id == binding.action
-    ids = VgNotebookApp.configurable_shortcuts()
+    ids = MufoedCliApp.configurable_shortcuts()
     for expected in ("save_file", "find", "quick_open", "select_tab_3", "toggle_view"):
         assert expected in ids
     assert {"duplicate_selection_or_line", "toggle_word_wrap"} <= ids

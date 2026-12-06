@@ -14,10 +14,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 def isolated_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Run every test inside its own temporary working directory.
 
-    The app resolves ``config.json`` (and the default explorer root) relative to the
-    current working directory, so this keeps tests from touching the repository.
+    The default explorer root is the working directory, and the configuration folder
+    (``config.json``, ``theme.json``, ``backups/``) is pointed at the same temporary
+    folder, so tests never touch the repository or the real ``~/.config/mufoed-cli``.
     """
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MUFOED_CLI_CONFIG_DIR", str(tmp_path))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     return tmp_path
 
 
@@ -48,7 +51,7 @@ def _pdf_in_this_process(monkeypatch):
     ``tests/test_large_files.py`` checks the real reader process with
     ``file_manager.extract_pdf_text_in_process``.
     """
-    from vg_notebook.managers.file_manager import FileManager
+    from mufoed_cli.managers.file_manager import FileManager
 
     monkeypatch.setattr(
         FileManager,
@@ -84,7 +87,7 @@ async def modal_result(modal, *keys: str, click: str | None = None):
 
 async def answer_filename(pilot, name: str) -> None:
     """Type ``name`` into the open filename prompt and press Enter."""
-    from vg_notebook.ui.modals import FilenamePromptModal
+    from mufoed_cli.ui.modals import FilenamePromptModal
 
     screen = pilot.app.screen
     assert isinstance(screen, FilenamePromptModal), f"expected filename prompt, got {screen!r}"
@@ -97,7 +100,7 @@ async def answer_settings(pilot, raw: str) -> None:
     """Type ``raw`` into the open settings dialog and press Enter."""
     from textual.widgets import Input
 
-    from vg_notebook.ui.modals import SettingsModal
+    from mufoed_cli.ui.modals import SettingsModal
 
     screen = pilot.app.screen
     assert isinstance(screen, SettingsModal), f"expected settings, got {screen!r}"

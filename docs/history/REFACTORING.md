@@ -1,4 +1,4 @@
-# Refactorización de vg-notebook
+# Refactorización de mufoed-cli
 
 ## Resumen de cambios
 
@@ -19,7 +19,7 @@ Se ha realizado una refactorización completa de `main.py` para mejorar la mante
 ## Nueva estructura de directorios
 
 ```
-vg-notebook/
+mufoed-cli/
 ├── main.py                    # Aplicación principal (refactorizada)
 ├── editor.py                  # EditorTextArea y CsvViewer
 ├── theme_manager.py           # Gestión de temas
@@ -120,7 +120,7 @@ Gestiona todas las operaciones relacionadas con pestañas.
 - Simplifica lógica de gestión de tabs
 - Mantiene consistencia de IDs
 
-### 6. VgNotebookApp refactorizado
+### 6. MufoedCliApp refactorizado
 La aplicación principal ahora:
 - Delega a managers para operaciones específicas
 - Métodos organizados por categoría con comentarios claros
@@ -181,7 +181,7 @@ Los tests se actualizaron para:
 ## Próximos pasos sugeridos
 
 1. **Agregar type hints completos** en todos los managers
-2. **Extraer más métodos** de VgNotebookApp si crece
+2. **Extraer más métodos** de MufoedCliApp si crece
 3. **Crear StatusBarManager** para encapsular lógica de barra de estado
 4. **Documentación API** para cada manager con ejemplos
 5. **Tests unitarios** específicos para cada manager
@@ -208,7 +208,7 @@ Se agregaron atributos opcionales al `__init__`:
 - `get_row_values(row_index)`: API pública para obtener valores de fila
 
 ### Método estático
-- `VgNotebookApp._csv_row_preview()`: Ahora es estático (no usa `self`)
+- `MufoedCliApp._csv_row_preview()`: Ahora es estático (no usa `self`)
 
 ## Refactorización del Theme Manager
 

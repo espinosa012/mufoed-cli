@@ -45,9 +45,9 @@ Es el primer change de la fase 3 de la hoja de ruta (`notes/analisis-2026-11-27.
 ## Impact
 
 - **Código**:
-  - `src/vg_notebook/editor.py`: Escape, bindings Shift+RePág/AvPág, se quita `_on_cursor_move`.
-  - `src/vg_notebook/editing/keys.py` y `src/vg_notebook/editing/languages.py` (`label`).
-  - `src/vg_notebook/app.py`: la barra de estado pasa a reaccionar a mensajes.
-  - Módulo nuevo `src/vg_notebook/ui/status.py`: el texto de la barra como función pura.
+  - `src/mufoed_cli/editor.py`: Escape, bindings Shift+RePág/AvPág, se quita `_on_cursor_move`.
+  - `src/mufoed_cli/editing/keys.py` y `src/mufoed_cli/editing/languages.py` (`label`).
+  - `src/mufoed_cli/app.py`: la barra de estado pasa a reaccionar a mensajes.
+  - Módulo nuevo `src/mufoed_cli/ui/status.py`: el texto de la barra como función pura.
 - **Tests**: escenarios de teclado en `tests/test_editor.py` o un fichero nuevo, y tests de la barra de estado en la app y de la función pura.
 - **Usuarios**: Escape ya no saca el foco del editor. Para cambiar de foco, `Alt+Tab`.

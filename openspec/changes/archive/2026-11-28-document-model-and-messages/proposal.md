@@ -6,7 +6,7 @@ Los widgets se comunican con la aplicación adivinando qué métodos tiene (`has
 
 Esto hace que:
 
-- los widgets no se puedan reutilizar ni probar sin `VgNotebookApp`;
+- los widgets no se puedan reutilizar ni probar sin `MufoedCliApp`;
 - haya 10 supresiones `pyright: ignore` pendientes (`TODO(document-model-and-messages)`);
 - un cambio de nombre en la app rompa los widgets en silencio.
 
@@ -46,7 +46,7 @@ _Ninguna._ Es una refactorización interna sin cambios de comportamiento observa
 ## Impact
 
 - **Código**:
-  - Nuevo `src/vg_notebook/documents.py` con el protocolo y los mensajes.
+  - Nuevo `src/mufoed_cli/documents.py` con el protocolo y los mensajes.
   - Cambian `editor.py`, `editors/csv_editor.py`, `app.py`, `managers/file_manager.py`, `managers/tab_manager.py`, `ui/widgets/ascii_directory_tree.py` y `ui/commands.py`.
-- **Tests**: los existentes deben pasar sin cambiar sus expectativas, salvo los que dependan de internos eliminados. Se añaden tests de que cada widget funciona en una `App` mínima, sin `VgNotebookApp`, y emite sus mensajes.
+- **Tests**: los existentes deben pasar sin cambiar sus expectativas, salvo los que dependan de internos eliminados. Se añaden tests de que cada widget funciona en una `App` mínima, sin `MufoedCliApp`, y emite sus mensajes.
 - **Dependencias**: ninguna.
