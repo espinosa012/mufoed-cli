@@ -7,11 +7,11 @@ import time
 from pathlib import Path
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.editors.csv_editor import CsvEditor
-from vg_notebook.managers.file_manager import FileManager
-from vg_notebook.ui.modals import ConfirmModal
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.editors.csv_editor import CsvEditor
+from mufoed_cli.managers.file_manager import FileManager
+from mufoed_cli.ui.modals import ConfirmModal
 
 
 async def _wait(pilot, times: int = 8) -> None:
@@ -26,7 +26,7 @@ def _external_write(path: Path, text: str) -> None:
     os.utime(path, (later, later))
 
 
-def _notes(app: VgNotebookApp, monkeypatch) -> list[str]:
+def _notes(app: MufoedCliApp, monkeypatch) -> list[str]:
     notes: list[str] = []
     monkeypatch.setattr(app, "notify", lambda message, **_kw: notes.append(str(message)))
     return notes
@@ -43,7 +43,7 @@ def test_disk_signature(tmp_path: Path):
 async def test_clean_tab_reloads_and_keeps_the_cursor(tmp_path: Path, monkeypatch):
     path = tmp_path / "a.md"
     path.write_text("uno\ndos\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         notes = _notes(app, monkeypatch)
@@ -65,7 +65,7 @@ async def test_clean_tab_reloads_and_keeps_the_cursor(tmp_path: Path, monkeypatc
 async def test_own_save_is_not_an_external_change(tmp_path: Path, monkeypatch):
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         await pilot.press("x", "ctrl+s")
@@ -80,7 +80,7 @@ async def test_own_save_is_not_an_external_change(tmp_path: Path, monkeypatch):
 async def test_dirty_tab_asks_no_keeps_and_does_not_ask_again(tmp_path: Path):
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         await pilot.press("x")
@@ -106,7 +106,7 @@ async def test_dirty_tab_asks_no_keeps_and_does_not_ask_again(tmp_path: Path):
 async def test_dirty_tab_yes_reloads(tmp_path: Path):
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         await pilot.press("x")
@@ -123,7 +123,7 @@ async def test_dirty_tab_yes_reloads(tmp_path: Path):
 async def test_deleted_on_disk_warns_once_and_save_recreates(tmp_path: Path, monkeypatch):
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         notes = _notes(app, monkeypatch)
@@ -141,7 +141,7 @@ async def test_deleted_on_disk_warns_once_and_save_recreates(tmp_path: Path, mon
 async def test_csv_reloads(tmp_path: Path):
     path = tmp_path / "b.csv"
     path.write_text("h1,h2\n1,2\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         _external_write(path, "h1,h2\n1,2\n3,4\n")
@@ -156,7 +156,7 @@ async def test_csv_reloads(tmp_path: Path):
 async def test_moved_files_are_still_watched(tmp_path: Path, monkeypatch):
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test(size=(100, 30)) as pilot:
         await settle(pilot, 3)
         app._open_file_in_tab(path)
@@ -183,7 +183,7 @@ async def test_moved_files_are_still_watched(tmp_path: Path, monkeypatch):
 async def test_closed_tabs_are_forgotten(tmp_path: Path, monkeypatch):
     path = tmp_path / "a.md"
     path.write_text("uno\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         await pilot.press("ctrl+w")

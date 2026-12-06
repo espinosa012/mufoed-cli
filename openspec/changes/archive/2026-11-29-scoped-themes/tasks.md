@@ -27,13 +27,13 @@
 ## 4. Tema por lenguaje en el editor
 
 - [x] 4.1 `LanguageSupport.theme_scope`: `markdown`, `json`, `python`, `bash`→`shell` y `env`; el resto `None`
-- [x] 4.2 `build_text_area_theme(theme_path=None, *, scope=None)` con nombre `vg_notebook-<scope>`
+- [x] 4.2 `build_text_area_theme(theme_path=None, *, scope=None)` con nombre `mufoed_cli-<scope>`
 - [x] 4.3 `EditorTextArea._apply_language` registra y activa el tema del ámbito, y deja de registrarlo en `__init__`
 - [x] 4.4 `CsvEditor` usa los estilos CSV del nuevo cargador
 
 ## 5. Interfaz
 
-- [x] 5.1 `VgNotebookApp` fija `self.theme = "dracula"`
+- [x] 5.1 `MufoedCliApp` fija `self.theme = "dracula"`
 
 ## 6. Documentación
 

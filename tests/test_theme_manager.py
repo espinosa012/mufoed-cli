@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from vg_notebook.theme.theme_manager import (
+from mufoed_cli.theme.theme_manager import (
     DEFAULT_THEME,
     _parse_style_string,
     build_text_area_theme,
@@ -94,7 +94,7 @@ class TestLoadTheme:
         theme_file.write_text(json.dumps(theme_data))
 
         monkeypatch.setattr(
-            "vg_notebook.theme.loader.ThemeLoader._default_theme_path", lambda self=None: theme_file
+            "mufoed_cli.theme.loader.ThemeLoader._default_theme_path", lambda self=None: theme_file
         )
 
         styles = load_theme(None)
@@ -142,7 +142,7 @@ class TestLoadTheme:
 
     def test_existing_theme_file(self):
         project_theme = (
-            Path(__file__).resolve().parent.parent / "src" / "vg_notebook" / "theme" / "theme.json"
+            Path(__file__).resolve().parent.parent / "src" / "mufoed_cli" / "theme" / "theme.json"
         )
         if project_theme.exists():
             styles = load_theme(project_theme)
@@ -213,7 +213,7 @@ class TestLoadTheme:
 class TestBuildTextAreaTheme:
     def test_theme_name(self):
         theme = build_text_area_theme(None)
-        assert theme.name == "vg_notebook"
+        assert theme.name == "mufoed_cli"
 
     def test_theme_has_syntax_styles(self):
         theme = build_text_area_theme(None, scope="markdown")
@@ -233,13 +233,13 @@ class TestBuildTextAreaTheme:
         theme_file.write_text(json.dumps(theme_data))
         for scope, token in (("markdown", "heading1"), ("json", "json.label"), ("env", "env.key")):
             theme = build_text_area_theme(theme_file, scope=scope)
-            assert theme.name == f"vg_notebook-{scope}"
+            assert theme.name == f"mufoed_cli-{scope}"
             assert token in theme.syntax_styles
         assert build_text_area_theme(theme_file, scope="markdown").syntax_styles["heading1"].bold
 
     def test_theme_missing_file_graceful(self):
         theme = build_text_area_theme(Path("/nonexistent/theme.json"))
-        assert theme.name == "vg_notebook"
+        assert theme.name == "mufoed_cli"
         assert len(theme.syntax_styles) > 0
 
     def test_dracula_heading_color(self):

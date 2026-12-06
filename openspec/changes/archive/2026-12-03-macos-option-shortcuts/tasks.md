@@ -44,7 +44,7 @@
 - [x] 4.1 `toggle_view` con `ctrl+comma,ctrl+t` y `key_display="Ctrl+T"` en la app y en `CsvEditor`. Los avisos `Switch to the text view (Ctrl+T)`.
 
   Verificación: tests de que `Ctrl+T` alterna la vista previa de un `.md` y las vistas de un CSV, y de que `Ctrl+,` sigue funcionando (`test_markdown_preview.py`, `test_csv_editor.py`).
-- [x] 4.2 `VgNotebookApp.get_key_display` aplica `shortcut_label` a las etiquetas del pie (D5).
+- [x] 4.2 `MufoedCliApp.get_key_display` aplica `shortcut_label` a las etiquetas del pie (D5).
 
   Verificación: test de que el pie de atajos muestra `Option+Tab` con `is_macos` → True, y `Alt+Tab` con False.
 - [x] 4.3 Comandos "toggle view", "toggle focus" e "insert row", y `action_insert_row`.
@@ -78,7 +78,7 @@
   - `uv run pyright` con 0 errores;
   - `uv run pytest`;
   - `openspec validate macos-option-shortcuts --strict`.
-- [x] 6.2 Prueba real en macOS: arrancar `uv run vg-notebook` en Terminal.app y comprobar que `Option+P`, `Option+Z` y `Ctrl+T` funcionan en un `.md`.
+- [x] 6.2 Prueba real en macOS: arrancar `uv run mufoed-cli` en Terminal.app y comprobar que `Option+P`, `Option+Z` y `Ctrl+T` funcionan en un `.md`.
 
   Hecho: la app real se probó en un pseudoterminal de macOS con los bytes que envía Terminal.app. `π` no se insertó y abrió la vista dividida, y `Ctrl+T` abrió la vista previa. El usuario aprobó archivar el 2026-12-03.
 

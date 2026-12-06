@@ -7,10 +7,10 @@ from pathlib import Path
 from textual.app import App, ComposeResult
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editing.languages import PLAIN_TEXT, REGISTRY
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.editors.csv_editor import CsvEditor, CsvRawEditor
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editing.languages import PLAIN_TEXT, REGISTRY
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.editors.csv_editor import CsvEditor, CsvRawEditor
 
 LONG = "palabra " * 40
 
@@ -83,7 +83,7 @@ async def test_language_change_keeps_the_choice(tmp_path: Path):
 async def test_csv_text_view_and_table(tmp_path: Path):
     path = tmp_path / "d.csv"
     path.write_text("h1,h2\n" + ",".join(["x" * 60, "y" * 60]) + "\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test(size=(100, 30)) as pilot:
         await settle(pilot, 3)
         content = app.tab_manager.get_current_content()
@@ -102,7 +102,7 @@ async def test_csv_text_view_and_table(tmp_path: Path):
 async def test_palette_action_on_the_active_editor(tmp_path: Path):
     path = tmp_path / "b.py"
     path.write_text(LONG + "\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test(size=(100, 30)) as pilot:
         await settle(pilot, 3)
         editor = app.tab_manager.get_current_content()

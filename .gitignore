@@ -24,7 +24,7 @@ dist/
 
 # Local app state and secrets
 config.json
-# The user's theme (the packaged one lives in src/vg_notebook/theme/)
+# The user's theme (the packaged one lives in src/mufoed_cli/theme/)
 /theme.json
 .env
 .env.*
@@ -34,4 +34,4 @@ config.json
 # IDEs
 .idea/
 .vscode/
-.vg-notebook-backups/
+.mufoed-cli-backups/

@@ -1,6 +1,6 @@
 """macos-option-shortcuts: Option works as Alt on macOS, Ctrl+T, and palette alternatives.
 
-macOS is simulated by patching ``vg_notebook.editing.keys.is_macos`` (read on every call).
+macOS is simulated by patching ``mufoed_cli.editing.keys.is_macos`` (read on every call).
 The characters are what Option+<letter> types when the terminal does not treat Option
 as Meta (Terminal.app's default).
 """
@@ -15,13 +15,13 @@ from textual.command import CommandList, CommandPalette
 from textual.widgets import Input
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editing import keys
-from vg_notebook.editing.keys import option_character_keys, platform_keymap, shortcut_label
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.editors.csv_editor import CsvEditor
-from vg_notebook.ui.widgets import EditorTabPane, FindBar
-from vg_notebook.ui.widgets.ascii_directory_tree import AsciiDirectoryTree
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editing import keys
+from mufoed_cli.editing.keys import option_character_keys, platform_keymap, shortcut_label
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.editors.csv_editor import CsvEditor
+from mufoed_cli.ui.widgets import EditorTabPane, FindBar
+from mufoed_cli.ui.widgets.ascii_directory_tree import AsciiDirectoryTree
 
 
 @pytest.fixture
@@ -53,25 +53,25 @@ def _write(tmp_path: Path, name: str, text: str) -> Path:
     return path
 
 
-def _pane(app: VgNotebookApp) -> EditorTabPane:
+def _pane(app: MufoedCliApp) -> EditorTabPane:
     pane = app.tab_manager.get_current_tab_pane()
     assert pane is not None
     return pane
 
 
-def _editor(app: VgNotebookApp) -> EditorTextArea:
+def _editor(app: MufoedCliApp) -> EditorTextArea:
     content = app.tab_manager.get_current_content()
     assert isinstance(content, EditorTextArea)
     return content
 
 
-def _notes(app: VgNotebookApp, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+def _notes(app: MufoedCliApp, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     notes: list[str] = []
     monkeypatch.setattr(app, "notify", lambda message, **_kw: notes.append(str(message)))
     return notes
 
 
-async def _palette(pilot, app: VgNotebookApp, command: str) -> None:
+async def _palette(pilot, app: MufoedCliApp, command: str) -> None:
     """Run a command the way the user does: Ctrl+P, type its name, Enter."""
     await pilot.press("ctrl+p")
     await _until(pilot, lambda: isinstance(app.screen, CommandPalette))
@@ -116,7 +116,7 @@ def test_shortcut_labels():
 
 
 async def test_option_p_shows_the_split_preview_on_macos(tmp_path: Path, macos):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         editor = _editor(app)
@@ -131,7 +131,7 @@ async def test_option_p_shows_the_split_preview_on_macos(tmp_path: Path, macos):
 
 
 async def test_option_p_from_the_explorer_on_macos(tmp_path: Path, macos):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         app.query_one(AsciiDirectoryTree).focus()
@@ -142,7 +142,7 @@ async def test_option_p_from_the_explorer_on_macos(tmp_path: Path, macos):
 
 
 async def test_pi_is_text_outside_macos(tmp_path: Path, linux):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("π")
@@ -152,7 +152,7 @@ async def test_pi_is_text_outside_macos(tmp_path: Path, linux):
 
 
 async def test_alt_p_still_works_on_macos(tmp_path: Path, macos):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("alt+p")
@@ -164,7 +164,7 @@ async def test_user_keybinding_drops_the_option_character(tmp_path: Path, macos)
     (tmp_path / "config.json").write_text(
         json.dumps({"keybindings": {"toggle_split_preview": "alt+p"}})
     )
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("π")
@@ -180,7 +180,7 @@ async def test_user_keybinding_drops_the_option_character(tmp_path: Path, macos)
 
 
 async def test_option_z_toggles_word_wrap_on_macos(tmp_path: Path, macos, monkeypatch):
-    app = VgNotebookApp(start_path=_write(tmp_path, "b.py", "x = 1\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "b.py", "x = 1\n"))
     async with app.run_test(size=(100, 30)) as pilot:
         await settle(pilot, 3)
         editor = _editor(app)
@@ -194,7 +194,7 @@ async def test_option_z_toggles_word_wrap_on_macos(tmp_path: Path, macos, monkey
 
 
 async def test_option_z_in_the_csv_text_view_on_macos(tmp_path: Path, macos):
-    app = VgNotebookApp(start_path=_write(tmp_path, "datos.csv", "a,b\n1,2\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "datos.csv", "a,b\n1,2\n"))
     async with app.run_test(size=(100, 30)) as pilot:
         await settle(pilot, 3)
         await pilot.press("ctrl+t")
@@ -211,7 +211,7 @@ async def test_option_z_in_the_csv_text_view_on_macos(tmp_path: Path, macos):
 
 
 async def test_omega_is_text_outside_macos(tmp_path: Path, linux):
-    app = VgNotebookApp(start_path=_write(tmp_path, "b.py", "x = 1\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "b.py", "x = 1\n"))
     async with app.run_test(size=(100, 30)) as pilot:
         await settle(pilot, 3)
         editor = _editor(app)
@@ -224,7 +224,7 @@ async def test_omega_is_text_outside_macos(tmp_path: Path, linux):
 # ==================== Option+C / Option+A: find bar ====================
 
 
-async def _open_find(pilot, app: VgNotebookApp, *, replace: bool = False) -> FindBar:
+async def _open_find(pilot, app: MufoedCliApp, *, replace: bool = False) -> FindBar:
     await pilot.press("ctrl+r" if replace else "ctrl+f")
     await _wait(pilot)
     bar = app.query_one("#find-bar", FindBar)
@@ -234,7 +234,7 @@ async def _open_find(pilot, app: VgNotebookApp, *, replace: bool = False) -> Fin
 
 @pytest.mark.parametrize("character", ["copyright_sign", "ç"])
 async def test_option_c_toggles_case_on_macos(tmp_path: Path, macos, character: str):
-    app = VgNotebookApp(start_path=_write(tmp_path, "t.txt", "Uno uno\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "t.txt", "Uno uno\n"))
     async with app.run_test(size=(100, 30)) as pilot:
         await settle(pilot, 3)
         bar = await _open_find(pilot, app)
@@ -249,7 +249,7 @@ async def test_option_c_toggles_case_on_macos(tmp_path: Path, macos, character: 
 
 
 async def test_option_a_replaces_all_on_macos(tmp_path: Path, macos):
-    app = VgNotebookApp(start_path=_write(tmp_path, "t.txt", "uno dos uno\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "t.txt", "uno dos uno\n"))
     async with app.run_test(size=(100, 30)) as pilot:
         await settle(pilot, 3)
         await _open_find(pilot, app, replace=True)
@@ -259,7 +259,7 @@ async def test_option_a_replaces_all_on_macos(tmp_path: Path, macos):
 
 
 async def test_option_characters_are_text_in_the_find_bar_outside_macos(tmp_path: Path, linux):
-    app = VgNotebookApp(start_path=_write(tmp_path, "t.txt", "ça va\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "t.txt", "ça va\n"))
     async with app.run_test(size=(100, 30)) as pilot:
         await settle(pilot, 3)
         bar = await _open_find(pilot, app)
@@ -274,7 +274,7 @@ async def test_option_characters_are_text_in_the_find_bar_outside_macos(tmp_path
 
 
 async def _footer_text(tmp_path: Path) -> str:
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(200, 30)) as pilot:
         await settle(pilot, 3)
         return " ".join(str(key.render()) for key in app.query("FooterKey"))
@@ -298,7 +298,7 @@ async def test_footer_says_alt_outside_macos(tmp_path: Path, linux):
 
 
 async def test_ctrl_t_toggles_the_markdown_preview(tmp_path: Path):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         editor = _editor(app)
@@ -313,7 +313,7 @@ async def test_ctrl_t_toggles_the_markdown_preview(tmp_path: Path):
 
 
 async def test_ctrl_t_toggles_the_csv_views(tmp_path: Path):
-    app = VgNotebookApp(start_path=_write(tmp_path, "datos.csv", "a,b\n1,2\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "datos.csv", "a,b\n1,2\n"))
     async with app.run_test(size=(100, 30)) as pilot:
         await settle(pilot, 3)
         editor = app.tab_manager.get_current_content()
@@ -332,7 +332,7 @@ async def test_ctrl_t_toggles_the_csv_views(tmp_path: Path):
 
 
 async def test_palette_toggle_view(tmp_path: Path):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         await _palette(pilot, app, "toggle view")
@@ -340,7 +340,7 @@ async def test_palette_toggle_view(tmp_path: Path):
 
 
 async def test_palette_toggle_focus(tmp_path: Path):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         editor = _editor(app)
@@ -353,7 +353,7 @@ async def test_palette_toggle_focus(tmp_path: Path):
 
 async def test_palette_insert_row(tmp_path: Path):
     path = _write(tmp_path, "datos.csv", "a,b\n1,2\n3,4\n")
-    app = VgNotebookApp(start_path=path)
+    app = MufoedCliApp(start_path=path)
     async with app.run_test(size=(100, 30)) as pilot:
         await settle(pilot, 3)
         editor = app.tab_manager.get_current_content()
@@ -368,7 +368,7 @@ async def test_palette_insert_row(tmp_path: Path):
 
 
 async def test_palette_insert_row_outside_a_table(tmp_path: Path, monkeypatch):
-    app = VgNotebookApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
+    app = MufoedCliApp(start_path=_write(tmp_path, "notas.md", "# Hola\n"))
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         notes = _notes(app, monkeypatch)

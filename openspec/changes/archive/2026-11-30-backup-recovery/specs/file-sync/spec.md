@@ -3,11 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: Copias de respaldo de lo no guardado
-Cada 5 segundos, la app SHALL copiar en `.vg-notebook-backups/` (en la carpeta de trabajo) el texto de cada pestaña con cambios sin guardar, también las sin título, salvo las de solo lectura. La copia de una pestaña SHALL borrarse cuando deja de tener cambios o se cierra. Al salir con `Ctrl+Q` SHALL borrarse todas las copias de la instancia. Una copia MUST NOT escribir nunca en el fichero original.
+Cada 5 segundos, la app SHALL copiar en `.mufoed-cli-backups/` (en la carpeta de trabajo) el texto de cada pestaña con cambios sin guardar, también las sin título, salvo las de solo lectura. La copia de una pestaña SHALL borrarse cuando deja de tener cambios o se cierra. Al salir con `Ctrl+Q` SHALL borrarse todas las copias de la instancia. Una copia MUST NOT escribir nunca en el fichero original.
 
 #### Scenario: Copia de un cambio sin guardar
 - **WHEN** el usuario escribe en `plan.md` sin guardar y pasan 5 segundos
-- **THEN** hay una copia con el texto nuevo en `.vg-notebook-backups/` y `plan.md` no cambia en disco
+- **THEN** hay una copia con el texto nuevo en `.mufoed-cli-backups/` y `plan.md` no cambia en disco
 
 #### Scenario: Guardar borra la copia
 - **WHEN** el usuario guarda `plan.md` y pasa la siguiente copia

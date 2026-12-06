@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from conftest import REPO_ROOT
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.ui.modals import SettingsModal
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.ui.modals import SettingsModal
 
 
 def _snapshot(path: Path) -> tuple[bool, float | None, bytes | None]:
@@ -24,7 +24,7 @@ async def test_saving_settings_does_not_touch_repo_config(isolated_cwd: Path) ->
     repo_config = REPO_ROOT / "config.json"
     before = _snapshot(repo_config)
 
-    app = VgNotebookApp(start_path=isolated_cwd)
+    app = MufoedCliApp(start_path=isolated_cwd)
     async with app.run_test() as pilot:
         app.action_open_settings()
         await pilot.pause()
@@ -36,3 +36,22 @@ async def test_saving_settings_does_not_touch_repo_config(isolated_cwd: Path) ->
 
     assert _snapshot(repo_config) == before
     assert (isolated_cwd / "config.json").exists()
+
+
+def test_config_folder_is_the_temporary_directory(isolated_cwd: Path) -> None:
+    from mufoed_cli.managers import paths
+
+    assert paths.config_dir() == isolated_cwd
+    assert paths.config_file().is_relative_to(isolated_cwd)
+
+
+async def test_saving_settings_does_not_touch_real_config_folder(isolated_cwd: Path) -> None:
+    real_config = Path.home() / ".config" / "mufoed-cli" / "config.json"
+    before = _snapshot(real_config)
+
+    app = MufoedCliApp(start_path=isolated_cwd)
+    async with app.run_test() as pilot:
+        app.config_manager.sidebar_width = 31
+        await pilot.pause()
+
+    assert _snapshot(real_config) == before

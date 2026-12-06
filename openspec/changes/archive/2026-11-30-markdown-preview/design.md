@@ -27,7 +27,7 @@
 
 El editor no se sustituye: sigue montado, oculto con `display = False`. Así `get_current_content()` sigue devolviendo el documento, y guardar, cerrar y el estado de "sin guardar" no cambian.
 
-### D2. `VgNotebookApp.action_toggle_view` (`Ctrl+,`)
+### D2. `MufoedCliApp.action_toggle_view` (`Ctrl+,`)
 - **`CsvEditor`**: `editor.action_toggle_view()`, como hasta ahora.
 - **`EditorTextArea` con lenguaje `markdown`**:
   - si no está en vista previa: monta `MarkdownPreview(editor.text)` en la pestaña, oculta el editor y la enfoca tras el refresco;

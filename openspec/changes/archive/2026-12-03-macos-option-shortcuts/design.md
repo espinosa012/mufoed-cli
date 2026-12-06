@@ -34,7 +34,7 @@ Ver proposal.md (Why) para el diagnóstico. Lo que condiciona el diseño (compro
 - `platform_keymap() -> dict[str, str]`: `{}` fuera de macOS. En macOS, cada id con `"alt+p,π"`, etc.
 - `option_character_keys() -> frozenset[str]`: los nombres de tecla de esos caracteres (`π`, `Ω`, `ç`, `copyright_sign`, `å`) en macOS, y vacío fuera.
 
-`VgNotebookApp._apply_keymap()` pasa a `set_keymap({**platform_keymap(), **valid_user_keymap})`. El usuario gana por id, que es lo que pide la spec. El aviso de choques con teclas del editor sigue mirando solo el keymap del usuario.
+`MufoedCliApp._apply_keymap()` pasa a `set_keymap({**platform_keymap(), **valid_user_keymap})`. El usuario gana por id, que es lo que pide la spec. El aviso de choques con teclas del editor sigue mirando solo el keymap del usuario.
 
 *Alternativas descartadas:*
 - (a) Poner los caracteres fijos en `BINDINGS`, calculados al importar con `sys.platform`: no se puede probar el caso de macOS en CI, y el `Ω` propio del editor ganaría siempre.
@@ -69,7 +69,7 @@ El README nombra las dos teclas. Los mensajes `Switch to the text view (Ctrl+,)`
 
 `shortcut_label(label: str, *, macos: bool | None = None) -> str` sustituye `Alt+` por `Option+` cuando `macos` es verdadero (por defecto, `is_macos()`).
 
-`VgNotebookApp.get_key_display(binding)` es el hook público de Textual que consulta el pie de atajos. Devuelve `shortcut_label(super().get_key_display(binding))`, así que la etiqueta se decide al pintar y no al importar, y se prueba con `monkeypatch` de `is_macos`. Los `key_display` de los bindings siguen diciendo `Alt+…`.
+`MufoedCliApp.get_key_display(binding)` es el hook público de Textual que consulta el pie de atajos. Devuelve `shortcut_label(super().get_key_display(binding))`, así que la etiqueta se decide al pintar y no al importar, y se prueba con `monkeypatch` de `is_macos`. Los `key_display` de los bindings siguen diciendo `Alt+…`.
 
 *Cambio durante la implementación:* el borrador calculaba `key_display` al importar. El hook evita depender de `sys.platform` en el cuerpo de la clase y permite probar el caso de macOS en Linux.
 
@@ -83,7 +83,7 @@ El README nombra las dos teclas. Los mensajes `Switch to the text view (Ctrl+,)`
 - `("toggle focus", "toggle_focus", …)`;
 - `("insert row", "insert_row", …)`.
 
-`VgNotebookApp.action_insert_row()`:
+`MufoedCliApp.action_insert_row()`:
 
 - si la pestaña activa es un `CsvEditor` con `current_view == "grid"`, llama a `grid.action_insert_row_below()` y enfoca la tabla;
 - si no, avisa con `Insert row works in a CSV table`.

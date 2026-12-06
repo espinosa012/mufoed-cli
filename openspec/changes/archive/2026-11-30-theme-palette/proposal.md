@@ -21,7 +21,7 @@ El usuario quiere configurar la paleta de la aplicación y cambiarla modificando
   Por defecto tienen los valores actuales, así que nada cambia a la vista. Se pueden añadir colores con nombres nuevos.
 - **Referencias a la paleta en los estilos.** Un estilo puede usar `$nombre` donde hoy usa un color, por ejemplo `"bold $pink"` o `"on $current_line"`. El `theme.json` del paquete pasa a usar solo referencias, así que cambiar un hex de la paleta cambia todos los tokens que lo usan. Los hex literales siguen funcionando.
 - **El editor usa la paleta.** Fondo, texto, números de línea, cursor, línea del cursor y selección salen de `background`, `foreground`, `comment`, `current_line` y `selection`.
-- **La interfaz usa la paleta.** La app registra un tema de Textual propio, `vg-notebook`, construido con la paleta, en lugar de `dracula`. Una sección `ui` opcional asigna cada papel de Textual (`primary`, `secondary`, `accent`, `warning`, `error`, `success`, `foreground`, `background`, `surface`, `panel`) a un color de la paleta o a un hex. Los valores por defecto reproducen `dracula`.
+- **La interfaz usa la paleta.** La app registra un tema de Textual propio, `mufoed-cli`, construido con la paleta, en lugar de `dracula`. Una sección `ui` opcional asigna cada papel de Textual (`primary`, `secondary`, `accent`, `warning`, `error`, `success`, `foreground`, `background`, `surface`, `panel`) a un color de la paleta o a un hex. Los valores por defecto reproducen `dracula`.
 - **Explorador.** Las marcas de git y el resaltado del filtro usan colores de la paleta (`yellow`, `green`, `red`, `cyan`) en lugar de colores ANSI.
 - **Comando "edit theme".** Abre en una pestaña el `theme.json` del usuario (en el directorio de trabajo). Si no existe, lo crea con la paleta actual, listo para cambiar los hex. Los cambios se aplican al reiniciar la aplicación.
 - **Tolerancia a errores.** Se mantienen las reglas actuales:
@@ -55,7 +55,7 @@ _Ninguna._
 
 ### Modified Capabilities
 
-- `theming`: añade la paleta, las referencias `$nombre`, los colores base del editor, la sección `ui` y el comando "edit theme"; la interfaz deja de usar `dracula` y pasa a usar el tema `vg-notebook`.
+- `theming`: añade la paleta, las referencias `$nombre`, los colores base del editor, la sección `ui` y el comando "edit theme"; la interfaz deja de usar `dracula` y pasa a usar el tema `mufoed-cli`.
 - `file-explorer`: el resaltado del filtro usa el color `yellow` de la paleta. (Los colores de las marcas de git no estaban especificados; se añaden en `theming`.)
 
 ## Impact
@@ -66,7 +66,7 @@ _Ninguna._
   - `theme/loader.py`: capas de `palette` y `ui`, que no son ámbitos de tokens.
   - `theme/builder.py`: colores base desde la paleta; nuevo `build_app_theme()` → `textual.theme.Theme`.
   - `theme/theme.json`: sección `palette` y estilos con referencias.
-  - `app.py`: registra `vg-notebook` y nueva `action_edit_theme`.
+  - `app.py`: registra `mufoed-cli` y nueva `action_edit_theme`.
   - `ui/commands.py`: comando "edit theme".
   - `ui/widgets/ascii_directory_tree.py`: `GIT_STYLES` y `MATCH_STYLE` desde la paleta.
 - **Tests**: `tests/test_theme_palette.py` (nuevo); `test_scoped_themes.py` (el test de `dracula`); la lista de comandos de la paleta en `test_find_replace.py`.

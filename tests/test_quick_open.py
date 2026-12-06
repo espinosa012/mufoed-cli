@@ -9,10 +9,10 @@ import pytest
 from textual.command import CommandPalette
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.managers.file_manager import FileManager
-from vg_notebook.ui.commands import EditorCommandProvider, file_open_provider
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.managers.file_manager import FileManager
+from mufoed_cli.ui.commands import EditorCommandProvider, file_open_provider
 
 
 def _touch(root: Path, *relative: str) -> None:
@@ -75,7 +75,7 @@ class TestProvider:
         ]
 
 
-async def _open_with_palette(pilot, app: VgNotebookApp, query: str) -> None:
+async def _open_with_palette(pilot, app: MufoedCliApp, query: str) -> None:
     await pilot.press("ctrl+o")
     await settle(pilot, 3)
     assert isinstance(app.screen, CommandPalette)
@@ -92,7 +92,7 @@ async def _open_with_palette(pilot, app: VgNotebookApp, query: str) -> None:
 class TestQuickOpenInTheApp:
     async def test_open_by_a_piece_of_the_name(self, tmp_path: Path):
         _touch(tmp_path, "notas/2026/plan.md", "otro.txt")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             await _open_with_palette(pilot, app, "plan")
@@ -102,7 +102,7 @@ class TestQuickOpenInTheApp:
 
     async def test_already_open_file_is_focused_not_duplicated(self, tmp_path: Path):
         _touch(tmp_path, "plan.md", "otro.txt")
-        app = VgNotebookApp(start_path=tmp_path / "plan.md")
+        app = MufoedCliApp(start_path=tmp_path / "plan.md")
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             app._open_file_in_tab(tmp_path / "otro.txt")
@@ -116,7 +116,7 @@ class TestQuickOpenInTheApp:
 
     async def test_escape_closes_without_opening(self, tmp_path: Path):
         _touch(tmp_path, "plan.md")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await pilot.press("ctrl+o")

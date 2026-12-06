@@ -10,12 +10,12 @@ from textual.widgets import Static
 from textual.widgets.text_area import Selection
 
 from conftest import answer_filename, settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editing.languages import PLAIN_TEXT, REGISTRY, support_for_language
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
-from vg_notebook.ui.modals import FilenamePromptModal
-from vg_notebook.ui.status import csv_grid_status, status_for, text_status
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editing.languages import PLAIN_TEXT, REGISTRY, support_for_language
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
+from mufoed_cli.ui.modals import FilenamePromptModal
+from mufoed_cli.ui.status import csv_grid_status, status_for, text_status
 
 LINES_200 = "\n".join(f"line {i}" for i in range(200)) + "\n"
 
@@ -86,7 +86,7 @@ class TestEscape:
     async def test_escape_still_cancels_a_dialog_over_the_editor(self, tmp_path: Path):
         path = tmp_path / "a.md"
         path.write_text("hola\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             editor = app.tab_manager.get_current_content()
@@ -213,7 +213,7 @@ class TestStatusBar:
     async def test_text_file_follows_the_cursor(self, tmp_path: Path):
         path = tmp_path / "notas.md"
         path.write_text(LINES_200)
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             assert _status(app) == "Ln 1, Col 1 | Markdown"
@@ -227,7 +227,7 @@ class TestStatusBar:
     async def test_plain_text_label(self, tmp_path: Path):
         path = tmp_path / "a.txt"
         path.write_text("hola\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             assert _status(app) == "Ln 1, Col 1 | Plain text"
@@ -235,7 +235,7 @@ class TestStatusBar:
     async def test_typing_updates_the_status(self, tmp_path: Path):
         path = tmp_path / "a.txt"
         path.write_text("")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await pilot.press("x", "y")
@@ -245,7 +245,7 @@ class TestStatusBar:
     async def test_csv_grid_follows_the_cursor(self, tmp_path: Path):
         path = tmp_path / "b.csv"
         path.write_text("h1,h2\n" + "\n".join(f"{i},{i}" for i in range(50)) + "\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             assert _status(app) == "Rows: 50 | Row: 1 | 0 | 0"
@@ -256,7 +256,7 @@ class TestStatusBar:
     async def test_csv_raw_view(self, tmp_path: Path):
         path = tmp_path / "b.csv"
         path.write_text("h1,h2\n1,2\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await pilot.press("ctrl+comma")
@@ -274,7 +274,7 @@ class TestStatusBar:
         csv_path.write_text("h1,h2\n1,2\n")
         md_path = tmp_path / "notas.md"
         md_path.write_text("hola\n")
-        app = VgNotebookApp(start_path=csv_path)
+        app = MufoedCliApp(start_path=csv_path)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             assert _status(app).startswith("Rows: 1 | Row: 1")
@@ -297,7 +297,7 @@ class TestStatusBar:
         a.write_text("uno\ndos\n")
         b = tmp_path / "b.txt"
         b.write_text("tres\n")
-        app = VgNotebookApp(start_path=a)
+        app = MufoedCliApp(start_path=a)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             first = app.tab_manager.get_current_content()
@@ -311,7 +311,7 @@ class TestStatusBar:
     async def test_save_as_changes_the_language(self, tmp_path: Path):
         path = tmp_path / "a.txt"
         path.write_text("{}\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             assert _status(app) == "Ln 1, Col 1 | Plain text"

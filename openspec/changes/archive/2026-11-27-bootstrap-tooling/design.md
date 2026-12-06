@@ -27,23 +27,23 @@ Motivación y alcance: ver `proposal.md`. El comportamiento que debe preservarse
 
 ## Decisions
 
-### D1. Layout `src/vg_notebook/` con movimiento mecánico
+### D1. Layout `src/mufoed_cli/` con movimiento mecánico
 
 Correspondencia de ficheros (con `git mv` para conservar el historial):
 
 | Antes | Después |
 |---|---|
-| `main.py` | `src/vg_notebook/app.py` |
-| `editor.py` | `src/vg_notebook/editor.py` |
-| `editors/csv.py` | `src/vg_notebook/editors/csv_editor.py` |
-| `managers/`, `editing/`, `theme/`, `ui/` | `src/vg_notebook/<mismo nombre>/` |
-| `theme.json` | `src/vg_notebook/theme/theme.json` |
+| `main.py` | `src/mufoed_cli/app.py` |
+| `editor.py` | `src/mufoed_cli/editor.py` |
+| `editors/csv.py` | `src/mufoed_cli/editors/csv_editor.py` |
+| `managers/`, `editing/`, `theme/`, `ui/` | `src/mufoed_cli/<mismo nombre>/` |
+| `theme.json` | `src/mufoed_cli/theme/theme.json` |
 
-Además se crean `src/vg_notebook/__init__.py` (con `__version__`) y `src/vg_notebook/__main__.py` (para `python -m vg_notebook`).
+Además se crean `src/mufoed_cli/__init__.py` (con `__version__`) y `src/mufoed_cli/__main__.py` (para `python -m mufoed_cli`).
 
-- Todos los imports pasan a ser absolutos (`from vg_notebook.editors.csv_editor import CsvEditor`). Los imports relativos ya existentes dentro de los subpaquetes (`from .loader import ...`) se mantienen.
+- Todos los imports pasan a ser absolutos (`from mufoed_cli.editors.csv_editor import CsvEditor`). Los imports relativos ya existentes dentro de los subpaquetes (`from .loader import ...`) se mantienen.
 - `editors/csv.py` se renombra a `csv_editor.py` para no compartir nombre con el módulo `csv` de la stdlib (fuente de confusión aunque las importaciones absolutas lo eviten) y para alinearlo con la documentación.
-- `main.py` pasa a `app.py` porque `main` es un nombre genérico; el entry point es `vg_notebook.app:main`.
+- `main.py` pasa a `app.py` porque `main` es un nombre genérico; el entry point es `mufoed_cli.app:main`.
 - **Alternativa descartada:** reorganizar a la vez en `widgets/`, `core/`, etc. Mezclaría un movimiento mecánico con decisiones de arquitectura que corresponden a `document-model-and-messages`.
 
 ### D2. Empaquetado con setuptools y descubrimiento en `src`
@@ -82,7 +82,7 @@ Además se crean `src/vg_notebook/__init__.py` (con `__version__`) y `src/vg_not
 - `tests/conftest.py` define una fixture `autouse` que hace `monkeypatch.chdir(tmp_path)`. Así `config.json` y cualquier ruta relativa caen en un directorio temporal, y la raíz por defecto del explorador también es temporal.
 - La configuración de pytest pasa a `pyproject.toml` con `testpaths = ["tests"]` y `asyncio_mode = "auto"`. Los decoradores `@pytest.mark.asyncio` existentes se pueden quedar; son compatibles.
 - Se elimina `tests/__init__.py`: los tests importan el paquete instalado en modo editable por `uv sync`.
-- **Alternativa descartada:** inyectar la ruta de configuración en `VgNotebookApp`. Es mejor diseño, pero cambia la API y pertenece a una fase posterior.
+- **Alternativa descartada:** inyectar la ruta de configuración en `MufoedCliApp`. Es mejor diseño, pero cambia la API y pertenece a una fase posterior.
 
 ### D8. CI en GitHub Actions
 
@@ -102,20 +102,20 @@ pytest se queda fuera de pre-commit porque es demasiado lento para cada commit; 
 
 ### D10. Script de lanzamiento
 
-`vg-notebook.sh` queda en `cd "$SCRIPT_DIR"` + `exec uv run vg-notebook "$@"`. Si `uv` no está instalado, muestra un mensaje claro y sale con código ≠ 0.
+`mufoed-cli.sh` queda en `cd "$SCRIPT_DIR"` + `exec uv run mufoed-cli "$@"`. Si `uv` no está instalado, muestra un mensaje claro y sale con código ≠ 0.
 
 El `cd` al directorio del script se mantiene para preservar el comportamiento actual de `config.json`: con el script, la configuración vive en el repositorio. Se documenta en el README.
 
 ### D11. Limpieza del repositorio
 
-- Se sacan del índice con `git rm --cached` (sin borrarlos del disco del usuario): `__pycache__/`, `tests/__pycache__/`, `vg_notebook.egg-info/`, `.DS_Store`, `config.json` y `.idea/`. `.env` ya figura como borrado en el árbol de trabajo.
+- Se sacan del índice con `git rm --cached` (sin borrarlos del disco del usuario): `__pycache__/`, `tests/__pycache__/`, `mufoed_cli.egg-info/`, `.DS_Store`, `config.json` y `.idea/`. `.env` ya figura como borrado en el árbol de trabajo.
 - `.gitignore` añade `config.json`, `.env`, `.env.*` (excepto `sample-files/`) y `.idea/`.
 
 ### D12. Documentación
 
 - `README.md`:
   - Instalación y lanzamiento con `uv`.
-  - Atajos reales: los de `VgNotebookApp.BINDINGS` y `EditorTextArea.BINDINGS`, con `Alt+Tab` en lugar de `Ctrl+T`.
+  - Atajos reales: los de `MufoedCliApp.BINDINGS` y `EditorTextArea.BINDINGS`, con `Alt+Tab` en lugar de `Ctrl+T`.
   - Tipos de fichero soportados (Markdown, JSON, env, CSV, PDF).
   - Paleta de comandos y ajustes.
   - Estructura `src/`.
@@ -146,13 +146,13 @@ Solo se commitea cuando el usuario lo autorice.
 - [El tema deja de encontrarse tras moverlo y la app arranca silenciosamente con el tema por defecto, porque el loader es tolerante] → Test que verifica que `ThemeLoader().theme_path` existe y apunta al `theme.json` del paquete.
 - [Pyright en modo `basic` puede dar decenas de errores por el duck typing con `self.app`] → Supresiones en línea y referenciadas (D6), con un tope razonable. Si pasan de ~30, se puede bajar temporalmente a `reportAttributeAccessIssue = "warning"` y documentarlo en el change.
 - [`ruff format` genera un diff enorme que dificulta `git blame`] → Commit aislado más `.git-blame-ignore-revs`.
-- [Cambia el comando de lanzamiento directo (`uv run main.py`)] → El script `vg-notebook.sh` sigue funcionando igual. Se documenta como BREAKING en el README.
+- [Cambia el comando de lanzamiento directo (`uv run main.py`)] → El script `mufoed-cli.sh` sigue funcionando igual. Se documenta como BREAKING en el README.
 - [`uv lock` necesita red y puede subir versiones de dependencias] → `uv lock` sin `--upgrade`: solo se reajusta lo que cambió en `pyproject.toml`.
 
 ## Migration Plan
 
 1. Usuario o desarrollador: `git pull` y después `uv sync` (crea `.venv` e instala el paquete en modo editable).
-2. Lanzar con `uv run vg-notebook [path]` o con `bash vg-notebook.sh [path]`.
+2. Lanzar con `uv run mufoed-cli [path]` o con `bash mufoed-cli.sh [path]`.
 3. El `config.json` local deja de estar versionado, pero no se borra del disco. Se sigue usando igual.
 4. Rollback: revertir los commits del change en orden inverso. No hay migración de datos.
 

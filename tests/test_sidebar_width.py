@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.managers.config_manager import ConfigManager
-from vg_notebook.ui.widgets import AsciiDirectoryTree
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.managers.config_manager import ConfigManager
+from mufoed_cli.ui.widgets import AsciiDirectoryTree
 
 
 async def _wait(pilot, times: int = 6) -> None:
@@ -15,12 +15,12 @@ async def _wait(pilot, times: int = 6) -> None:
         await pilot.pause(0.02)
 
 
-def _tree(app: VgNotebookApp) -> AsciiDirectoryTree:
+def _tree(app: MufoedCliApp) -> AsciiDirectoryTree:
     return app.query_one("#sidebar", AsciiDirectoryTree)
 
 
 async def test_widen_saves_and_restores(tmp_path: Path):
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         tree = _tree(app)
@@ -30,14 +30,14 @@ async def test_widen_saves_and_restores(tmp_path: Path):
         await _wait(pilot)
         assert tree.outer_size.width == start + 4
         assert ConfigManager().sidebar_width == start + 4
-    again = VgNotebookApp(start_path=tmp_path)
+    again = MufoedCliApp(start_path=tmp_path)
     async with again.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         assert _tree(again).outer_size.width == start + 4
 
 
 async def test_limits(tmp_path: Path):
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         tree = _tree(app)
@@ -55,7 +55,7 @@ async def test_limits(tmp_path: Path):
 
 async def test_does_not_touch_the_filter(tmp_path: Path):
     (tmp_path / "plan.md").write_text("x")
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test(size=(120, 30)) as pilot:
         await settle(pilot, 3)
         tree = _tree(app)

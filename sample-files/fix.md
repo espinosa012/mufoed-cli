@@ -1,9 +1,9 @@
 Hay varios problemas que corregir en la edición de csv:
     - En la vista tabular, no puedo editar las celdas correspondientes al header, debería poder.
     - Al editar un csv en vista de texto, se muestra el error: [notice] A new release of pip is available: 26.1 -> 26.1.1
-[notice] To update, run: /Users/espinosa012/vg-notebook/.venv/bin/python3.13 -m pip install --upgrade pip
+[notice] To update, run: /Users/espinosa012/mufoed-cli/.venv/bin/python3.13 -m pip install --upgrade pip
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────── Traceback (most recent call last) ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ /Users/espinosa012/vg-notebook/editors/csv_editor.py:355 in _on_text_area_changed                                                                                                                                                                                          │
+│ /Users/espinosa012/mufoed-cli/editors/csv_editor.py:355 in _on_text_area_changed                                                                                                                                                                                          │
 │                                                                                                                                                                                                                                                                            │
 │   352 │                                                                                        ╭──────── locals ────────╮                                                                                                                                                  │
 │   353 │   def _on_text_area_changed(self, event: TextArea.Changed) -> None:                    │ event = Changed()      │                                                                                                                                                  │

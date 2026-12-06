@@ -7,7 +7,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from conftest import REPO_ROOT
-from vg_notebook.editors.csv_document import (
+from mufoed_cli.editors.csv_document import (
     DELIMITER_CANDIDATES,
     CsvDocument,
     detect_delimiter,

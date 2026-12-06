@@ -2,7 +2,7 @@
 
 ## Context
 
-- Todas las aperturas que inicia el usuario pasan por `VgNotebookApp._open_file_in_tab(path)`: explorador, apertura rápida (`OpenFileRequested`), recientes, "git changes", fichero de arranque y "edit theme". Es síncrona:
+- Todas las aperturas que inicia el usuario pasan por `MufoedCliApp._open_file_in_tab(path)`: explorador, apertura rápida (`OpenFileRequested`), recientes, "git changes", fichero de arranque y "edit theme". Es síncrona:
   1. si el fichero ya está abierto, activa su pestaña;
   2. si no, `_build_editor` lee el fichero (o extrae el PDF) y construye el editor, y `TabManager.add_tab` registra la ruta antes de montar.
 - `_build_editor` también lo usan la restauración de sesión, `_reload_tab` (cambios en disco), la recuperación de copias de respaldo y `_restore_flow` (git). Esas rutas no cambian.
@@ -59,7 +59,7 @@ Si la app se cierra durante la extracción, Textual cancela el worker; el hilo t
 - en un hilo, `pdfplumber` (Python puro) retiene el GIL: el bucle da 93 vueltas en lugar de 247, con retrasos de hasta 111 ms;
 - en la app real, solo se procesaron 2 teclas en 3,2 s.
 
-En otro proceso, el retraso es de 1 ms y se procesaron 41 teclas en 3,6 s. `extract_pdf_text_isolated` ejecuta `python -I -m vg_notebook.managers.pdf_reader <ruta>` con `subprocess`, con stdin `DEVNULL` y salida capturada. El lector imprime `{"text": ...}` o `{"error": ...}` en JSON; cualquier otro fallo se convierte en `RuntimeError` (diálogo).
+En otro proceso, el retraso es de 1 ms y se procesaron 41 teclas en 3,6 s. `extract_pdf_text_isolated` ejecuta `python -I -m mufoed_cli.managers.pdf_reader <ruta>` con `subprocess`, con stdin `DEVNULL` y salida capturada. El lector imprime `{"text": ...}` o `{"error": ...}` en JSON; cualquier otro fallo se convierte en `RuntimeError` (diálogo).
 
 No se usa `multiprocessing`: mientras la app corre, Textual sustituye `sys.stderr`, y su *resource tracker* falla al arrancar (`ValueError: bad value(s) in fds_to_keep`). En los tests, una fixture `autouse` de `conftest.py` extrae en el propio proceso para poder simular `pdfplumber`; `test_large_files.py` prueba el proceso real.
 

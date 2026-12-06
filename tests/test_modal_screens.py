@@ -9,14 +9,14 @@ from textual.app import App, ComposeResult
 from textual.widgets import TabbedContent
 
 from conftest import answer_filename, settle, wait_workers
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.ui.modals import (
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.ui.modals import (
     ConfirmModal,
     FilenamePromptModal,
     SaveDiscardCancelModal,
 )
-from vg_notebook.ui.modals.path_completer import PathCompleterInput, PathInput, PathSuggester
+from mufoed_cli.ui.modals.path_completer import PathCompleterInput, PathInput, PathSuggester
 
 
 def _labels(app) -> list[str]:
@@ -106,7 +106,7 @@ class TestTabCompletion:
 
 class TestPeticionModal:
     async def test_shortcuts_blocked_while_prompt_open(self, root: Path):
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app.action_new_file()
             await settle(pilot)
@@ -121,7 +121,7 @@ class TestPeticionModal:
             assert len(app.screen_stack) == 2  # one prompt over the main screen
 
     async def test_double_ctrl_s_opens_one_prompt(self, root: Path):
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app.action_new_file()
             await settle(pilot)
@@ -131,7 +131,7 @@ class TestPeticionModal:
             assert len(prompts) == 1
 
     async def test_empty_name_keeps_prompt_open(self, root: Path):
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app.action_new_file()
             await settle(pilot)
@@ -149,7 +149,7 @@ class TestFlujos:
     async def test_b10_close_cancel_close_asks_again(self, root: Path):
         target = root / "a.md"
         target.write_text("a", encoding="utf-8")
-        app = VgNotebookApp(start_path=target)
+        app = MufoedCliApp(start_path=target)
         async with app.run_test() as pilot:
             await settle(pilot)
             app.query_one(EditorTextArea).insert("x")
@@ -164,7 +164,7 @@ class TestFlujos:
             assert target.read_text(encoding="utf-8") == "a"
 
     async def test_save_untitled_via_prompt(self, root: Path):
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app.action_new_file()
             await settle(pilot)
@@ -177,7 +177,7 @@ class TestFlujos:
 
     async def test_cancel_in_overwrite_stops_quit(self, root: Path):
         (root / "ideas.md").write_text("viejo", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app.action_new_file()
             await settle(pilot)
@@ -213,7 +213,7 @@ class TestGuardarComo:
     async def test_copy_with_new_name_keeps_original(self, root: Path):
         original = root / "notas.md"
         original.write_text("antes\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await _open(app, pilot, original)
             app.query_one(EditorTextArea).insert("cambio ")
@@ -228,7 +228,7 @@ class TestGuardarComo:
         (root / "docs").mkdir()
         target = root / "docs" / "notas.md"
         target.write_text("x", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await _open(app, pilot, target)
             await _save_as(app, pilot)
@@ -238,7 +238,7 @@ class TestGuardarComo:
     async def test_reopen_original_opens_new_tab(self, root: Path):
         original = root / "notas.md"
         original.write_text("n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await _open(app, pilot, original)
             await _save_as(app, pilot)
@@ -249,7 +249,7 @@ class TestGuardarComo:
     async def test_same_name_saves_without_confirmation(self, root: Path):
         target = root / "notas.md"
         target.write_text("a", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await _open(app, pilot, target)
             app.query_one(EditorTextArea).insert("b")
@@ -264,7 +264,7 @@ class TestGuardarComo:
         target, other = root / "notas.md", root / "otro.md"
         target.write_text("n", encoding="utf-8")
         other.write_text("o", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await _open(app, pilot, target)
             await _save_as(app, pilot)
@@ -289,13 +289,13 @@ class TestGuardarComo:
                 return False
 
         monkeypatch.setattr(
-            "vg_notebook.managers.file_manager.pdfplumber",
+            "mufoed_cli.managers.file_manager.pdfplumber",
             SimpleNamespace(open=lambda _path: FakePdf()),
             raising=False,
         )
         pdf = root / "doc.pdf"
         pdf.write_bytes(b"%PDF-1.4")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             messages: list[str] = []
             original_notify = app.notify
@@ -310,11 +310,11 @@ class TestGuardarComo:
             assert "This file is read-only" in messages
 
     async def test_save_as_from_command_palette(self, root: Path):
-        from vg_notebook.ui.commands import SaveAsCommandProvider
+        from mufoed_cli.ui.commands import SaveAsCommandProvider
 
         target = root / "notas.md"
         target.write_text("n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await _open(app, pilot, target)
             hits = [hit async for hit in SaveAsCommandProvider(app.screen).search("save as")]
@@ -326,7 +326,7 @@ class TestGuardarComo:
     async def test_ctrl_shift_s_binding(self, root: Path):
         target = root / "notas.md"
         target.write_text("n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await _open(app, pilot, target)
             await pilot.press("ctrl+shift+s")
@@ -336,7 +336,7 @@ class TestGuardarComo:
 
 class TestAsteriscoSinTitulo:
     async def test_untitled_tab_shows_and_clears_star(self, root: Path):
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await pilot.press("ctrl+n")
             await settle(pilot)

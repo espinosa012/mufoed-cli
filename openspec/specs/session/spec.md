@@ -21,7 +21,7 @@ Al salir con `Ctrl+Q`, una vez resueltos los cambios sin guardar, la aplicación
 Al arrancar sin un fichero como argumento, la aplicación SHALL reabrir los ficheros de la sesión de la carpeta raíz que sigan existiendo, en el mismo orden, con el cursor de cada fichero de texto y la misma pestaña activa. Los que ya no existen SHALL saltarse sin avisar. Al arrancar con un fichero como argumento SHALL abrir solo ese.
 
 #### Scenario: Volver a abrir
-- **WHEN** la sesión guardada tiene `a.md` (línea 3, columna 2) y `b.csv` activo, y el usuario arranca vg-notebook en esa carpeta
+- **WHEN** la sesión guardada tiene `a.md` (línea 3, columna 2) y `b.csv` activo, y el usuario arranca mufoed-cli en esa carpeta
 - **THEN** están abiertos `a.md` y `b.csv`, en ese orden, `b.csv` está activo y el cursor de `a.md` está en la línea 3, columna 2
 
 #### Scenario: Fichero borrado
@@ -29,7 +29,7 @@ Al arrancar sin un fichero como argumento, la aplicación SHALL reabrir los fich
 - **THEN** al arrancar solo se abre `b.csv`
 
 #### Scenario: Arrancar con un fichero
-- **WHEN** el usuario arranca con `vg-notebook c.md` en esa carpeta
+- **WHEN** el usuario arranca con `mufoed-cli c.md` en esa carpeta
 - **THEN** solo está abierto `c.md`
 
 ### Requirement: Ficheros recientes

@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.managers.file_manager import FileManager
-from vg_notebook.ui.modals import FilenamePromptModal
-from vg_notebook.ui.widgets import AsciiDirectoryTree
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.managers.file_manager import FileManager
+from mufoed_cli.ui.modals import FilenamePromptModal
+from mufoed_cli.ui.widgets import AsciiDirectoryTree
 
 
 def _touch(root: Path, *relative: str, text: str = "x\n") -> None:
@@ -35,11 +35,11 @@ async def _answer(pilot, value: str) -> None:
     await _wait(pilot)
 
 
-def _tree(app: VgNotebookApp) -> AsciiDirectoryTree:
+def _tree(app: MufoedCliApp) -> AsciiDirectoryTree:
     return app.query_one("#sidebar", AsciiDirectoryTree)
 
 
-async def _select(pilot, app: VgNotebookApp, path: Path) -> None:
+async def _select(pilot, app: MufoedCliApp, path: Path) -> None:
     """Put the explorer's cursor on ``path`` (expanding its folders)."""
     tree = _tree(app)
     tree.focus()
@@ -54,7 +54,7 @@ async def _select(pilot, app: VgNotebookApp, path: Path) -> None:
     assert tree.selected_path() == path
 
 
-def _notes(app: VgNotebookApp, monkeypatch) -> list[str]:
+def _notes(app: MufoedCliApp, monkeypatch) -> list[str]:
     notes: list[str] = []
     monkeypatch.setattr(app, "notify", lambda message, **_kw: notes.append(str(message)))
     return notes
@@ -92,7 +92,7 @@ class TestFileManager:
 
         monkeypatch.setattr(Path, "rename", fake_rename)
         monkeypatch.setattr(
-            "vg_notebook.managers.file_manager.shutil.move",
+            "mufoed_cli.managers.file_manager.shutil.move",
             lambda s, t: calls.append((s, t)),
         )
         FileManager.move(tmp_path / "a.md", tmp_path / "b.md")
@@ -105,7 +105,7 @@ class TestFileManager:
 class TestCreate:
     async def test_new_file_in_the_selected_folder_opens_it(self, tmp_path: Path):
         _touch(tmp_path, "notas/x.md")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             await _select(pilot, app, tmp_path / "notas")
@@ -122,7 +122,7 @@ class TestCreate:
 
     async def test_new_file_prefills_the_folder_of_a_selected_file(self, tmp_path: Path):
         _touch(tmp_path, "notas/x.md")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             await _select(pilot, app, tmp_path / "notas/x.md")
@@ -133,7 +133,7 @@ class TestCreate:
 
     async def test_new_folder_and_existing(self, tmp_path: Path, monkeypatch):
         _touch(tmp_path, "notas/x.md")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             notes = _notes(app, monkeypatch)
@@ -148,7 +148,7 @@ class TestCreate:
             assert notes[-1] == "notas already exists"
 
     async def test_escape_cancels(self, tmp_path: Path):
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             _tree(app).focus()
@@ -163,7 +163,7 @@ class TestCreate:
 class TestMove:
     async def test_rename_an_open_dirty_file(self, tmp_path: Path):
         _touch(tmp_path, "a.md")
-        app = VgNotebookApp(start_path=tmp_path / "a.md")
+        app = MufoedCliApp(start_path=tmp_path / "a.md")
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             await pilot.press("z")
@@ -187,7 +187,7 @@ class TestMove:
     async def test_move_a_folder_with_open_files_then_save(self, tmp_path: Path):
         _touch(tmp_path, "notas/plan.md", text="uno\n")
         # Start in the folder: starting with a file would make its folder the root.
-        app = VgNotebookApp(start_path=tmp_path)
+        app = MufoedCliApp(start_path=tmp_path)
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             app._open_file_in_tab(tmp_path / "notas/plan.md")
@@ -213,7 +213,7 @@ class TestMove:
 
     async def test_language_follows_the_new_extension(self, tmp_path: Path):
         _touch(tmp_path, "a.txt", text="{}\n")
-        app = VgNotebookApp(start_path=tmp_path / "a.txt")
+        app = MufoedCliApp(start_path=tmp_path / "a.txt")
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             await _select(pilot, app, tmp_path / "a.txt")
@@ -226,7 +226,7 @@ class TestMove:
 
     async def test_invalid_moves_change_nothing(self, tmp_path: Path, monkeypatch):
         _touch(tmp_path, "notas/plan.md", "otro.md")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             notes = _notes(app, monkeypatch)
@@ -249,7 +249,7 @@ class TestMove:
 class TestPaletteAndFilter:
     async def test_palette_actions_use_the_explorer_selection(self, tmp_path: Path):
         _touch(tmp_path, "notas/plan.md")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             await _select(pilot, app, tmp_path / "notas/plan.md")
@@ -266,7 +266,7 @@ class TestPaletteAndFilter:
 
     async def test_create_while_filtering_keeps_the_filter(self, tmp_path: Path):
         _touch(tmp_path, "plan.md")
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             tree = _tree(app)

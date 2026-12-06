@@ -46,6 +46,6 @@ _Ninguna._
 ## Impact
 
 - **Código**:
-  - `src/vg_notebook/ui/widgets/ascii_directory_tree.py`: modo filtro;
+  - `src/mufoed_cli/ui/widgets/ascii_directory_tree.py`: modo filtro;
   - `FileManager.list_project_files(..., include_dirs=)`.
 - **Tests**: un fichero nuevo, `tests/test_sidebar_filter.py`.

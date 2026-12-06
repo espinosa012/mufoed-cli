@@ -4,7 +4,7 @@
 
 - `TextArea` (Textual 8) no tiene búsqueda. Sí tiene `document.lines`, `selection`, `replace(text, start, end)` (una edición, un paso de deshacer), `read_only` y `scroll_cursor_visible()`.
 - `TextArea.BINDINGS` usa `ctrl+f` para `delete_word_right`. `Ctrl+H` llega como `backspace`: `_ansi_sequences.py` mapea `\x08` a `Keys.Backspace`.
-- `VgNotebookApp.check_action` desactiva todos los atajos de la app mientras hay un `ModalScreen`. Las bindings con `priority=True` de la app ganan a las del widget con foco.
+- `MufoedCliApp.check_action` desactiva todos los atajos de la app mientras hay un `ModalScreen`. Las bindings con `priority=True` de la app ganan a las del widget con foco.
 - La pestaña activa se obtiene con `tab_manager.get_current_content()`: es un `EditorTextArea` o un `CsvEditor`, este con `current_view`, `grid` y `raw_editor`.
 - Regla de AGENTS.md: los widgets no acceden a atributos de la app. Pueden usar la API de Textual (`self.app.notify`).
 

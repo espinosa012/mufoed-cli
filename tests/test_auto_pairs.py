@@ -9,8 +9,8 @@ import pytest
 from textual.app import App, ComposeResult
 
 from conftest import settle
-from vg_notebook.editing.text_utils import TextUtils
-from vg_notebook.editor import EditorTextArea
+from mufoed_cli.editing.text_utils import TextUtils
+from mufoed_cli.editor import EditorTextArea
 
 KEY = {
     "(": "left_parenthesis",

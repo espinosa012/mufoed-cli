@@ -9,13 +9,13 @@ from rich.style import Style
 from textual.app import App, ComposeResult
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.theme import build_app_theme
-from vg_notebook.theme.defaults import DEFAULT_PALETTE, THEME_SCOPES
-from vg_notebook.theme.loader import ThemeLoader, available_themes, theme_file
-from vg_notebook.theme.parser import StyleParser, is_hex_color, resolve_color
-from vg_notebook.ui.commands import ThemeSelected, theme_select_provider
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.theme import build_app_theme
+from mufoed_cli.theme.defaults import DEFAULT_PALETTE, THEME_SCOPES
+from mufoed_cli.theme.loader import ThemeLoader, available_themes, theme_file
+from mufoed_cli.theme.parser import StyleParser, is_hex_color, resolve_color
+from mufoed_cli.ui.commands import ThemeSelected, theme_select_provider
 
 HARBOR = {
     "background": "#002b5b",
@@ -150,13 +150,13 @@ def test_explicit_theme_path_ignores_base(tmp_path):
 # --- "select theme" -------------------------------------------------------------
 
 
-def _notes(app: VgNotebookApp, monkeypatch) -> list[str]:
+def _notes(app: MufoedCliApp, monkeypatch) -> list[str]:
     notes: list[str] = []
     monkeypatch.setattr(app, "notify", lambda message, **_kw: notes.append(str(message)))
     return notes
 
 
-async def _choose(app: VgNotebookApp, pilot, name: str) -> None:
+async def _choose(app: MufoedCliApp, pilot, name: str) -> None:
     app.post_message(ThemeSelected(name))
     await settle(pilot, 3)
 
@@ -169,7 +169,7 @@ def test_theme_list_marks_the_current_one():
 
 
 async def test_select_theme_without_a_user_theme(tmp_path, monkeypatch):
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
         notes = _notes(app, monkeypatch)
@@ -181,7 +181,7 @@ async def test_select_theme_without_a_user_theme(tmp_path, monkeypatch):
 
 async def test_select_theme_keeps_the_rest(tmp_path, monkeypatch):
     _write(tmp_path / "theme.json", {"markdown": {"heading1": "bold #00ff00"}, "base": "dracula"})
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
         notes = _notes(app, monkeypatch)
@@ -193,7 +193,7 @@ async def test_select_theme_keeps_the_rest(tmp_path, monkeypatch):
 
 async def test_select_theme_warns_about_an_own_palette(tmp_path, monkeypatch):
     _write(tmp_path / "theme.json", {"palette": {"pink": "#ff0000"}})
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
         notes = _notes(app, monkeypatch)
@@ -209,7 +209,7 @@ async def test_select_theme_warns_about_an_own_palette(tmp_path, monkeypatch):
 async def test_select_theme_leaves_an_invalid_file_alone(tmp_path, monkeypatch):
     path = tmp_path / "theme.json"
     path.write_text("{no es json", encoding="utf-8")
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
         notes = _notes(app, monkeypatch)
@@ -219,7 +219,7 @@ async def test_select_theme_leaves_an_invalid_file_alone(tmp_path, monkeypatch):
 
 
 async def test_select_theme_from_the_command_palette(tmp_path):
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
         await pilot.press("ctrl+p")

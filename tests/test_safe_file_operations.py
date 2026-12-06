@@ -14,15 +14,15 @@ import pytest
 from textual.widgets import TabbedContent
 
 from conftest import answer_filename
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.managers import atomic_write as aw
-from vg_notebook.managers.config_manager import ConfigManager
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.managers import atomic_write as aw
+from mufoed_cli.managers.config_manager import ConfigManager
 
 # ------------------------------------------------------------------ helpers
 
 
-def _tab_labels(app: VgNotebookApp) -> list[str]:
+def _tab_labels(app: MufoedCliApp) -> list[str]:
     tabs = app.query_one("#main-tabs", TabbedContent)
     return [str(tab.label) for tab in tabs.query("ContentTab")]
 
@@ -32,7 +32,7 @@ async def _settle(pilot, times: int = 2) -> None:
         await pilot.pause()
 
 
-def _capture_notifications(app: VgNotebookApp, monkeypatch) -> list[str]:
+def _capture_notifications(app: MufoedCliApp, monkeypatch) -> list[str]:
     messages: list[str] = []
     original = app.notify
 
@@ -58,7 +58,7 @@ class TestEscrituraAtomica:
     async def test_failure_while_saving_keeps_file_and_dirty_marker(self, root: Path, monkeypatch):
         target = root / "a.md"
         target.write_text("original\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=target)
+        app = MufoedCliApp(start_path=target)
         async with app.run_test() as pilot:
             await _settle(pilot)
             messages = _capture_notifications(app, monkeypatch)
@@ -98,7 +98,7 @@ class TestEscrituraAtomica:
         real.write_text("antes\n", encoding="utf-8")
         link = root / "nota.md"
         link.symlink_to(real)
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app._open_file_in_tab(link)
             await _settle(pilot)
@@ -113,7 +113,7 @@ class TestEscrituraAtomica:
 # ------------------------------------------------- registro de ficheros abiertos
 
 
-async def _save_untitled_as(app: VgNotebookApp, pilot, name: str, text: str = "nuevo") -> None:
+async def _save_untitled_as(app: MufoedCliApp, pilot, name: str, text: str = "nuevo") -> None:
     """Create an untitled tab with ``text`` and answer the filename prompt with ``name``."""
 
     app.action_new_file()
@@ -130,7 +130,7 @@ class TestRegistro:
     async def test_rapid_double_open_creates_one_tab(self, root: Path):
         target = root / "a.md"
         target.write_text("a\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app._open_file_in_tab(target)
             app._open_file_in_tab(target)  # before the first tab is mounted
@@ -138,7 +138,7 @@ class TestRegistro:
             assert _tab_labels(app) == ["a.md"]
 
     async def test_reopen_after_save_as_activates_same_tab(self, root: Path):
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await _save_untitled_as(app, pilot, "ideas")
             assert (root / "ideas.md").exists()
@@ -150,7 +150,7 @@ class TestRegistro:
 
 class TestOpenPathsUnder:
     def _manager(self, paths: list[Path]):
-        from vg_notebook.managers.tab_manager import TabManager
+        from mufoed_cli.managers.tab_manager import TabManager
 
         manager = TabManager(app=None)  # type: ignore[arg-type]
         manager._open_files = {path: f"tab-{i}" for i, path in enumerate(paths)}
@@ -187,7 +187,7 @@ class TestConfirmModal:
     async def test_answers(self, action: str, expected: bool):
         from textual.app import App
 
-        from vg_notebook.ui.modals import ConfirmModal
+        from mufoed_cli.ui.modals import ConfirmModal
 
         answers: list[bool | None] = []
         app = App()
@@ -205,10 +205,10 @@ class TestConfirmModal:
 
 class TestGuardarComo:
     async def test_confirm_overwrite(self, root: Path):
-        from vg_notebook.ui.modals import ConfirmModal
+        from mufoed_cli.ui.modals import ConfirmModal
 
         (root / "ideas.md").write_text("viejo\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await _save_untitled_as(app, pilot, "ideas", text="nuevo")
             assert isinstance(app.screen, ConfirmModal)
@@ -218,10 +218,10 @@ class TestGuardarComo:
             assert _tab_labels(app) == ["ideas.md"]
 
     async def test_reject_overwrite(self, root: Path):
-        from vg_notebook.ui.modals import ConfirmModal
+        from mufoed_cli.ui.modals import ConfirmModal
 
         (root / "ideas.md").write_text("viejo\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await _save_untitled_as(app, pilot, "ideas", text="nuevo")
             assert isinstance(app.screen, ConfirmModal)
@@ -233,10 +233,10 @@ class TestGuardarComo:
             assert editor.file_path is None and editor.dirty
 
     async def test_reject_overwrite_in_close_flow_keeps_tab(self, root: Path):
-        from vg_notebook.ui.modals import ConfirmModal, SaveDiscardCancelModal
+        from mufoed_cli.ui.modals import ConfirmModal, SaveDiscardCancelModal
 
         (root / "ideas.md").write_text("viejo\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app.action_new_file()
             await _settle(pilot)
@@ -257,7 +257,7 @@ class TestGuardarComo:
     async def test_destination_open_in_another_tab(self, root: Path, monkeypatch):
         target = root / "ideas.md"
         target.write_text("abierto\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app._open_file_in_tab(target)
             await _settle(pilot)
@@ -272,9 +272,9 @@ class TestOrdenDeLosDialogos:
     """Dialogs close before running their callback (found while testing D5)."""
 
     async def test_close_untitled_with_changes_shows_filename_prompt(self, root: Path):
-        from vg_notebook.ui.modals import SaveDiscardCancelModal
+        from mufoed_cli.ui.modals import SaveDiscardCancelModal
 
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app.action_new_file()
             await _settle(pilot)
@@ -291,12 +291,12 @@ class TestOrdenDeLosDialogos:
             assert _tab_labels(app) == []
 
     async def test_quit_with_two_dirty_files_asks_for_each(self, root: Path):
-        from vg_notebook.ui.modals import SaveDiscardCancelModal
+        from mufoed_cli.ui.modals import SaveDiscardCancelModal
 
         a, b = root / "a.md", root / "b.md"
         a.write_text("a\n", encoding="utf-8")
         b.write_text("b\n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             for path in (a, b):
                 app._open_file_in_tab(path)
@@ -321,7 +321,7 @@ class TestOrdenDeLosDialogos:
 @pytest.fixture
 def fake_trash(monkeypatch):
     """Replace FileManager.trash; records paths and moves them to a fake trash dir."""
-    from vg_notebook.managers.file_manager import FileManager
+    from mufoed_cli.managers.file_manager import FileManager
 
     calls: list[Path] = []
     state = {"fail": None}
@@ -340,7 +340,7 @@ class TestFileManagerBorrado:
     def test_trash_delegates_to_send2trash(self, tmp_path: Path, monkeypatch):
         import send2trash
 
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         seen: list = []
         monkeypatch.setattr(send2trash, "send2trash", seen.append)
@@ -349,7 +349,7 @@ class TestFileManagerBorrado:
         assert seen == [target]
 
     def test_delete_permanently(self, tmp_path: Path):
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         f = tmp_path / "f.md"
         f.write_text("x", encoding="utf-8")
@@ -377,7 +377,7 @@ class TestDeleteConfirmModal:
         from textual.app import App
         from textual.widgets import Static
 
-        from vg_notebook.ui.modals import DeleteConfirmModal
+        from mufoed_cli.ui.modals import DeleteConfirmModal
 
         app = App()
         async with app.run_test() as pilot:
@@ -389,7 +389,7 @@ class TestDeleteConfirmModal:
     async def test_without_unsaved_names(self, tmp_path: Path):
         from textual.app import App
 
-        from vg_notebook.ui.modals import DeleteConfirmModal
+        from mufoed_cli.ui.modals import DeleteConfirmModal
 
         app = App()
         async with app.run_test() as pilot:
@@ -409,7 +409,7 @@ class TestBorradoEnLaApp:
         calls, _ = fake_trash
         target = root / "viejo.md"
         target.write_text("x", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             messages = _capture_notifications(app, monkeypatch)
             await self._delete(app, pilot, target)
@@ -420,7 +420,7 @@ class TestBorradoEnLaApp:
         calls, _ = fake_trash
         target = root / "viejo.md"
         target.write_text("x", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app.prompt_delete(target)
             await _settle(pilot)
@@ -429,9 +429,9 @@ class TestBorradoEnLaApp:
             assert calls == [] and target.exists()
 
     async def test_cannot_delete_root(self, root: Path, fake_trash, monkeypatch):
-        from vg_notebook.ui.modals import DeleteConfirmModal
+        from mufoed_cli.ui.modals import DeleteConfirmModal
 
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             messages = _capture_notifications(app, monkeypatch)
             app.prompt_delete(root)
@@ -444,19 +444,19 @@ class TestBorradoEnLaApp:
         folder = root / "viejos"
         (folder / "sub").mkdir(parents=True)
         (folder / "sub" / "a.md").write_text("a", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await self._delete(app, pilot, folder)
             assert calls == [folder] and not folder.exists()
 
     async def test_no_trash_then_delete_permanently(self, root: Path, fake_trash):
-        from vg_notebook.ui.modals import ConfirmModal
+        from mufoed_cli.ui.modals import ConfirmModal
 
         calls, state = fake_trash
         state["fail"] = OSError("no trash on this volume")
         target = root / "datos.md"
         target.write_text("x", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await self._delete(app, pilot, target)
             assert isinstance(app.screen, ConfirmModal)
@@ -470,7 +470,7 @@ class TestBorradoEnLaApp:
         state["fail"] = OSError("no trash")
         target = root / "datos.md"
         target.write_text("x", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app._open_file_in_tab(target)
             await _settle(pilot)
@@ -486,7 +486,7 @@ class TestBorradoEnLaApp:
         (real / "keep.md").write_text("k", encoding="utf-8")
         link = root / "atajo"
         link.symlink_to(real)
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app._open_file_in_tab(link / "keep.md")
             await _settle(pilot)
@@ -498,7 +498,7 @@ class TestBorradoEnLaApp:
     async def test_broken_symlink_can_be_deleted(self, root: Path, fake_trash):
         broken = root / "roto"
         broken.symlink_to(root / "no-existe")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             await self._delete(app, pilot, broken)
             assert not broken.is_symlink()
@@ -506,7 +506,7 @@ class TestBorradoEnLaApp:
     async def test_delete_open_file_closes_tab(self, root: Path, fake_trash):
         target = root / "notas.md"
         target.write_text("n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app._open_file_in_tab(target)
             await _settle(pilot)
@@ -519,7 +519,7 @@ class TestBorradoEnLaApp:
         a, b, other = docs / "a.md", docs / "sub" / "b.md", root / "otro.md"
         for path in (a, b, other):
             path.write_text(path.name, encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             for path in (a, b, other):
                 app._open_file_in_tab(path)
@@ -530,7 +530,7 @@ class TestBorradoEnLaApp:
     async def test_recreated_file_opens_in_new_tab(self, root: Path, fake_trash):
         target = root / "notas.md"
         target.write_text("viejo", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app._open_file_in_tab(target)
             await _settle(pilot)
@@ -544,12 +544,12 @@ class TestBorradoEnLaApp:
     async def test_unsaved_changes_are_named_and_discarded(self, root: Path, fake_trash):
         from textual.widgets import Static
 
-        from vg_notebook.ui.modals import DeleteConfirmModal, SaveDiscardCancelModal
+        from mufoed_cli.ui.modals import DeleteConfirmModal, SaveDiscardCancelModal
 
         calls, _ = fake_trash
         target = root / "notas.md"
         target.write_text("n", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             app._open_file_in_tab(target)
             await _settle(pilot)
@@ -567,11 +567,11 @@ class TestBorradoEnLaApp:
             assert _tab_labels(app) == []
 
     async def test_delete_key_on_sidebar_node_opens_confirmation(self, root: Path, fake_trash):
-        from vg_notebook.ui.modals import DeleteConfirmModal
-        from vg_notebook.ui.widgets import AsciiDirectoryTree
+        from mufoed_cli.ui.modals import DeleteConfirmModal
+        from mufoed_cli.ui.widgets import AsciiDirectoryTree
 
         (root / "solo.md").write_text("s", encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             sidebar = app.query_one("#sidebar", AsciiDirectoryTree)
             sidebar.focus()
@@ -593,7 +593,7 @@ class TestBorradoEnLaApp:
         other, a, b = root / "otro.md", docs / "a.md", docs / "b.md"
         for path in (other, a, b):
             path.write_text(path.name, encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         async with app.run_test() as pilot:
             for path in (other, a, b):  # b.md ends up active
                 app._open_file_in_tab(path)
@@ -607,13 +607,13 @@ class TestBorradoEnLaApp:
 class TestSalirConVariosFicheros:
     """B3: each answer applies to the asked-about file, not to the active tab."""
 
-    async def _quit_answering(self, root: Path, answer: str) -> tuple[list[str], VgNotebookApp]:
-        from vg_notebook.ui.modals import SaveDiscardCancelModal
+    async def _quit_answering(self, root: Path, answer: str) -> tuple[list[str], MufoedCliApp]:
+        from mufoed_cli.ui.modals import SaveDiscardCancelModal
 
         paths = [root / name for name in ("a.md", "b.md", "c.md")]
         for path in paths:
             path.write_text(path.name, encoding="utf-8")
-        app = VgNotebookApp(start_path=root)
+        app = MufoedCliApp(start_path=root)
         asked: list[str] = []
         async with app.run_test() as pilot:
             for path in paths:  # c.md ends up active

@@ -3,11 +3,11 @@
 ## Context
 
 - `ThemeLoader.load()` fusiona `DEFAULT_THEME` con **un** fichero (el `theme.json` del paquete o la ruta que se le pase), organizado por ámbitos. Después, `_parse_merged_theme` recorre los ámbitos en orden (`common`, `markdown`, `json`, `python`, `shell`, `env`, `csv`) y vuelca todo en un único diccionario token → `Style`. Si dos ámbitos definen el mismo token, gana el último (`boolean`: `json` pisa a `common`).
-- `build_text_area_theme()` construye un único `TextAreaTheme` llamado `vg_notebook` con ese diccionario aplanado, y `EditorTextArea.__init__` lo registra para todos los lenguajes.
+- `build_text_area_theme()` construye un único `TextAreaTheme` llamado `mufoed_cli` con ese diccionario aplanado, y `EditorTextArea.__init__` lo registra para todos los lenguajes.
 - `StyleParser.parse` delega en `rich.style.Style.parse`, que lanza `StyleSyntaxError` o `ColorParseError` ante un valor inválido. Ningún llamador lo captura.
 - `load_csv_theme()` lee `column_colors`, `header_active` y `cursor_row` del mismo diccionario aplanado. Solo comprueba que `column_colors` sea una lista de cadenas, no que sean colores válidos.
 - El registro de lenguajes (`editing/languages.py`) ya es la fuente única por lenguaje. No sabe qué ámbito de tema le corresponde a cada uno.
-- `VgNotebookApp` no fija ningún tema de Textual, así que usa `textual-dark`.
+- `MufoedCliApp` no fija ningún tema de Textual, así que usa `textual-dark`.
 
 ## Goals / Non-Goals
 
@@ -45,7 +45,7 @@ Se añade `theme_scope: str | None` a `LanguageSupport`:
 - `csv_styles() -> ...`: los estilos de `common` más los de `csv`, para `load_csv_theme`.
 - `load()` se mantiene con su semántica actual (diccionario aplanado) para la compatibilidad de `load_theme` y del shim `theme_manager`, pero ningún código de `src/` lo usa ya.
 
-`build_text_area_theme(theme_path=None, *, scope=None)` construye el tema con `styles_for(scope)` y lo nombra `vg_notebook-<scope>` (o `vg_notebook` si no hay ámbito). `EditorTextArea._apply_language` registra y activa el tema de `support.theme_scope` cada vez que cambia el lenguaje, y deja de registrarlo en `__init__`.
+`build_text_area_theme(theme_path=None, *, scope=None)` construye el tema con `styles_for(scope)` y lo nombra `mufoed_cli-<scope>` (o `mufoed_cli` si no hay ámbito). `EditorTextArea._apply_language` registra y activa el tema de `support.theme_scope` cada vez que cambia el lenguaje, y deja de registrarlo en `__init__`.
 
 *Alternativa descartada:* un solo `TextAreaTheme` con tokens prefijados por lenguaje. Las consultas de tree-sitter emiten nombres genéricos (`boolean`, `string`) y habría que reescribir todas las consultas.
 
@@ -57,7 +57,7 @@ Se añade `theme_scope: str | None` a `LanguageSupport`:
 
 Cada capa se carga con las reglas actuales: debe ser un objeto JSON, en formato por ámbitos o plano, y con alias. Se fusiona token a token sobre la anterior. Una capa ausente, ilegible o que no sea un objeto se ignora.
 
-Riesgo: en el directorio del repo no hay `theme.json` (el del paquete está en `src/vg_notebook/theme/`), así que ejecutar la app desde el repo no toma el tema por accidente. Los tests hacen `chdir` a `tmp_path` (fixture autouse), así que tampoco lo ven.
+Riesgo: en el directorio del repo no hay `theme.json` (el del paquete está en `src/mufoed_cli/theme/`), así que ejecutar la app desde el repo no toma el tema por accidente. Los tests hacen `chdir` a `tmp_path` (fixture autouse), así que tampoco lo ven.
 
 ### D4. Validación por token
 `StyleParser.try_parse(value) -> Style | None` devuelve `None` ante `StyleSyntaxError` o `ColorParseError`, o si el valor no es una cadena.
@@ -69,7 +69,7 @@ La fusión **valida antes de sobrescribir**: si el valor de una capa no se puede
 `StyleParser.parse` sigue lanzando su excepción (API pública). Solo la fusión usa `try_parse`.
 
 ### D5. Tema de la interfaz
-`VgNotebookApp.__init__` hace `self.theme = "dracula"`. Es un tema integrado de Textual ≥ 0.86 (`"dracula" in App().available_themes`), así que no hace falta registrarlo. Los colores del editor siguen saliendo de `BASE_COLORS` porque `TextAreaTheme` define fondo y primer plano propios.
+`MufoedCliApp.__init__` hace `self.theme = "dracula"`. Es un tema integrado de Textual ≥ 0.86 (`"dracula" in App().available_themes`), así que no hace falta registrarlo. Los colores del editor siguen saliendo de `BASE_COLORS` porque `TextAreaTheme` define fondo y primer plano propios.
 
 ### D6. `keyword`, `function` y `comment` también en `common`
 Al aplanar, los lenguajes sin ámbito propio (toml, yaml, html, css, javascript, typescript, sql) heredaban `keyword`, `function` y `comment` de las secciones `python` y `shell`. Con ámbitos reales perderían esos colores. Se añaden a `common`, con los mismos valores, tanto en `DEFAULT_THEME` como en el `theme.json` del paquete.

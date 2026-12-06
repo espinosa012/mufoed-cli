@@ -2,7 +2,7 @@
 
 ## Resumen de cambios
 
-Se ha refactorizado completamente el sistema de temas de vg-notebook para mejorar la organización, mantenibilidad y claridad del código.
+Se ha refactorizado completamente el sistema de temas de mufoed-cli para mejorar la organización, mantenibilidad y claridad del código.
 
 ### Antes
 - **theme_manager.py**: 257 líneas, todo en un solo archivo

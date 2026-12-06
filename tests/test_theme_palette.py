@@ -14,18 +14,18 @@ from textual.app import App, ComposeResult
 from textual.theme import BUILTIN_THEMES, Theme
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.theme import (
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.theme import (
     build_app_theme,
     build_text_area_theme,
     load_csv_theme,
     load_explorer_styles,
 )
-from vg_notebook.theme.defaults import DEFAULT_PALETTE, DEFAULT_THEME, THEME_SCOPES
-from vg_notebook.theme.loader import ThemeLoader
-from vg_notebook.theme.parser import StyleParser, is_color, resolve_color
-from vg_notebook.ui.widgets import AsciiDirectoryTree
+from mufoed_cli.theme.defaults import DEFAULT_PALETTE, DEFAULT_THEME, THEME_SCOPES
+from mufoed_cli.theme.loader import ThemeLoader
+from mufoed_cli.theme.parser import StyleParser, is_color, resolve_color
+from mufoed_cli.ui.widgets import AsciiDirectoryTree
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PACKAGED_THEME = ThemeLoader._default_theme_path()
@@ -276,7 +276,7 @@ async def test_editor_background(tmp_path):
 def test_default_app_theme_matches_dracula(tmp_path):
     theme = build_app_theme(_user_loader(tmp_path))
     dracula = BUILTIN_THEMES["dracula"]
-    assert theme.name == "vg-notebook"
+    assert theme.name == "mufoed-cli"
     for field in fields(Theme):
         if field.name == "name":
             continue
@@ -320,17 +320,17 @@ def test_ui_follows_the_palette(tmp_path):
 
 
 async def test_app_starts_with_the_palette_theme():
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
-        assert app.theme == "vg-notebook"
+        assert app.theme == "mufoed-cli"
         assert app.current_theme.primary == "#bd93f9"
         assert app.current_theme.background == "#282a36"
 
 
 async def test_app_background_follows_the_palette(tmp_path):
     _write(tmp_path / "theme.json", {"palette": {"background": "#101010"}})
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
         assert app.current_theme.background == "#101010"
@@ -339,7 +339,7 @@ async def test_app_background_follows_the_palette(tmp_path):
 
 async def test_app_starts_with_an_invalid_ui_role(tmp_path):
     _write(tmp_path / "theme.json", {"ui": {"primary": "$nocolor"}})
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
         assert app.current_theme.primary == DEFAULT_PALETTE["purple"]
@@ -417,18 +417,18 @@ async def test_filter_highlight_uses_the_palette(tmp_path):
 # --- "edit theme" -------------------------------------------------------------
 
 
-def _notes(app: VgNotebookApp, monkeypatch) -> list[str]:
+def _notes(app: MufoedCliApp, monkeypatch) -> list[str]:
     notes: list[str] = []
     monkeypatch.setattr(app, "notify", lambda message, **_kw: notes.append(str(message)))
     return notes
 
 
-def _open_paths(app: VgNotebookApp) -> list[Path]:
+def _open_paths(app: MufoedCliApp) -> list[Path]:
     return [e.file_path.resolve() for e in app.query(EditorTextArea) if e.file_path is not None]
 
 
 async def test_edit_theme_creates_the_user_theme(tmp_path, monkeypatch):
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
         notes = _notes(app, monkeypatch)
@@ -446,7 +446,7 @@ async def test_edit_theme_keeps_an_existing_user_theme(tmp_path, monkeypatch):
     path = tmp_path / "theme.json"
     original = b'{"markdown": {"heading1": "bold #00ff00"}}\r\n'
     path.write_bytes(original)
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
         notes = _notes(app, monkeypatch)
@@ -465,8 +465,8 @@ async def test_edit_theme_write_error(tmp_path, monkeypatch):
     def fail(*_args, **_kwargs):
         raise OSError("read-only file system")
 
-    monkeypatch.setattr("vg_notebook.app.atomic_write_text", fail)
-    app = VgNotebookApp()
+    monkeypatch.setattr("mufoed_cli.app.atomic_write_text", fail)
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
         notes = _notes(app, monkeypatch)
@@ -478,7 +478,7 @@ async def test_edit_theme_write_error(tmp_path, monkeypatch):
 
 
 async def test_edit_theme_from_the_command_palette(tmp_path):
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot)
         await pilot.press("ctrl+p")

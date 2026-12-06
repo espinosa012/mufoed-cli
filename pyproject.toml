@@ -1,5 +1,5 @@
 [project]
-name = "vg-notebook"
+name = "mufoed-cli"
 version = "0.1.0"
 description = "Terminal multi-tab notebook editor (Markdown, JSON, env, CSV, PDF) built with Textual"
 readme = "README.md"
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-vg-notebook = "vg_notebook.app:main"
+mufoed-cli = "mufoed_cli.app:main"
 
 [dependency-groups]
 dev = [
@@ -35,7 +35,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-vg_notebook = ["theme/themes/*.json"]
+mufoed_cli = ["theme/themes/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -50,7 +50,7 @@ src = ["src", "tests"]
 select = ["E", "F", "W", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["vg_notebook"]
+known-first-party = ["mufoed_cli"]
 
 [tool.pyright]
 include = ["src", "tests"]

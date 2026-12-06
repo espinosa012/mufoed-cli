@@ -1,6 +1,6 @@
-# vg-notebook
+# mufoed-cli
 
-`vg-notebook` is a terminal multi-tab notebook editor built with [Textual](https://textual.textualize.io/).
+`mufoed-cli` is a terminal multi-tab notebook editor built with [Textual](https://textual.textualize.io/).
 It is focused on Markdown and also handles JSON, `.env`, CSV (table and raw views) and read-only PDF.
 
 - Multi-tab editing with unsaved-changes protection
@@ -11,7 +11,37 @@ It is focused on Markdown and also handles JSON, `.env`, CSV (table and raw view
 - CSV/TSV editor with a table view and a raw text view (`Ctrl+T`) that never alters data it was not asked to change
 - PDF text extraction in a read-only tab
 
-## Requirements
+## Install
+
+macOS, Linux and WSL (Windows: run it inside WSL). One command, no sudo:
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/espinosa012/mufoed-cli/main/install.sh | sh
+```
+
+or, from a clone of this repository:
+
+```bash
+sh install.sh
+```
+
+The installer uses [uv](https://docs.astral.sh/uv/) (it offers to install it if it is missing), which
+also downloads Python 3.11+ when your system has an older one. The command lands in `~/.local/bin`,
+which is added to your shell `PATH` (skip that with `--no-modify-path`). Then, in a new terminal:
+
+```bash
+mufoed-cli ~/notes
+mufoed-cli --version
+```
+
+Options: `--ref TAG` (install a branch or tag), `--editable` (link your clone, for development),
+`--from PATH_OR_URL`, `--yes` (no questions), `--dry-run`, `--help`. Running it again upgrades.
+Uninstall with `sh install.sh --uninstall` (your settings in the configuration folder are kept).
+
+On Linux, copy and paste need `wl-clipboard`, `xclip` or `xsel`; on WSL they use Windows'
+`clip.exe` / PowerShell. The git features need `git`. The installer warns when any is missing.
+
+## Requirements (development)
 
 - Python 3.11 or newer
 - [uv](https://docs.astral.sh/uv/)
@@ -21,30 +51,48 @@ It is focused on Markdown and also handles JSON, `.env`, CSV (table and raw view
 From the repository root:
 
 ```bash
-uv run vg-notebook
+uv run mufoed-cli
 ```
 
 or use the wrapper script, which forwards all arguments to the same command:
 
 ```bash
-bash vg-notebook.sh
+bash mufoed-cli.sh
 ```
 
 `uv` creates the virtual environment and installs dependencies on first run.
 
-> **Breaking change:** `uv run main.py` no longer exists. The code now lives in the `vg_notebook`
-> package under `src/`; use `uv run vg-notebook` (or `python -m vg_notebook`) instead.
+> **Breaking change:** `uv run main.py` no longer exists. The code now lives in the `mufoed_cli`
+> package under `src/`; use `uv run mufoed-cli` (or `python -m mufoed_cli`) instead.
 
 ### Start with a path
 
 ```bash
-uv run vg-notebook notes/             # directory: becomes the explorer root
-uv run vg-notebook notes/today.md     # file: opens it (its folder becomes the root)
-uv run vg-notebook notes/new-idea.md  # missing file: it is created and opened
+uv run mufoed-cli notes/             # directory: becomes the explorer root
+uv run mufoed-cli notes/today.md     # file: opens it (its folder becomes the root)
+uv run mufoed-cli notes/new-idea.md  # missing file: it is created and opened
 ```
 
-`vg-notebook.sh` runs from the repository directory, so relative paths passed to the script are
-resolved against the repository, and `config.json` is stored there.
+`mufoed-cli.sh` runs from the repository directory, so relative paths passed to the script are
+resolved against the repository.
+
+### Install the `mufoed-cli` command
+
+To launch the editor from any folder (that folder becomes the explorer root), install the package
+as a uv tool. `--editable` keeps it pointing at this checkout, so code changes apply without
+reinstalling:
+
+```bash
+uv tool install --editable /path/to/mufoed-cli
+```
+
+```bash
+cd ~/notes && mufoed-cli
+```
+
+Reinstall with `--reinstall` after changing dependencies; remove it with `uv tool uninstall mufoed-cli`.
+The app never writes its own files into the folder you launch it from: settings, sessions, your
+theme and backups live in the configuration folder (see [Configuration](#configuration)).
 
 ## Keyboard shortcuts
 
@@ -171,11 +219,11 @@ Git operations, also from the command palette, act on the repository of the expl
 
 ### Files changed on disk
 
-Every 2 seconds vg-notebook checks whether open files were changed by another program. A tab without unsaved changes is reloaded (the cursor stays where it was); a tab with unsaved changes asks whether to reload and lose them. If a file is deleted on disk you are told once and the tab stays open: saving recreates it.
+Every 2 seconds mufoed-cli checks whether open files were changed by another program. A tab without unsaved changes is reloaded (the cursor stays where it was); a tab with unsaved changes asks whether to reload and lose them. If a file is deleted on disk you are told once and the tab stays open: saving recreates it.
 
 ### Backups and recovery
 
-Every 5 seconds the text of each tab with unsaved changes (untitled tabs too, read-only ones not) is copied to `.vg-notebook-backups/` in the working directory, next to `config.json`. The original file is never written. A tab's backup goes away when it is saved or closed, and a normal quit (`Ctrl+Q`) removes them all, so backups only remain after a crash, a closed terminal or a killed process. On the next start the app offers to recover them: each document opens with the recovered text as an unsaved change (in text, undo goes back to the version on disk); answering No discards them. Backups of another instance that is still running are never offered.
+Every 5 seconds the text of each tab with unsaved changes (untitled tabs too, read-only ones not) is copied to `backups/` in the configuration folder, next to `config.json`. The original file is never written. A tab's backup goes away when it is saved or closed, and a normal quit (`Ctrl+Q`) removes them all, so backups only remain after a crash, a closed terminal or a killed process. On the next start the app offers to recover them: each document opens with the recovered text as an unsaved change (in text, undo goes back to the version on disk); answering No discards them. Backups of another instance that is still running are never offered; those of a crashed one are offered whichever folder you start the app in.
 
 ## File types
 
@@ -192,9 +240,26 @@ Text and CSV files larger than 2 MB ask before opening (`big.md is 5.0 MB and ma
 
 ## Configuration
 
-Settings are stored in `config.json` in the working directory (the repository directory when you
-use `vg-notebook.sh`). The file is created the first time a setting is saved and is not tracked
-by git.
+Settings are stored in `config.json` in the configuration folder, the same wherever you launch the
+app from:
+
+1. `$MUFOED_CLI_CONFIG_DIR`, if set;
+2. otherwise `$XDG_CONFIG_HOME/mufoed-cli`, if `XDG_CONFIG_HOME` is set to an absolute path;
+3. otherwise `~/.config/mufoed-cli` (on macOS too).
+
+The folder and the file are created the first time a setting is saved. Your `theme.json` and the
+`backups/` folder live there as well. A `config.json` or `theme.json` in the working directory is
+ignored. Several instances (in different folders) share the file: each save re-reads it and changes
+only its own setting, so one instance never wipes another's session.
+
+> **Moving from an older version:** earlier versions kept `config.json` and `theme.json` in the
+> working directory (the repository, with `mufoed-cli.sh`). They are not imported automatically;
+> move them once and delete the old `.mufoed-cli-backups/` folder:
+>
+> ```bash
+> mkdir -p ~/.config/mufoed-cli
+> mv /path/to/mufoed-cli/config.json /path/to/mufoed-cli/theme.json ~/.config/mufoed-cli/
+> ```
 
 - `csv.delimiter`: default CSV delimiter, used for new files and when a file's delimiter cannot be
   detected (single column, empty file). Change it from the command palette → **settings**; type `\t`
@@ -208,9 +273,9 @@ by git.
 
 ## Theme
 
-Colors come from a bundled theme in [`src/vg_notebook/theme/themes/`](src/vg_notebook/theme/themes/),
-merged over a built-in Dracula-inspired default. To customize them, put a `theme.json` in the working
-directory (next to `config.json`): it is merged over the bundled theme, so it only needs the keys you
+Colors come from a bundled theme in [`src/mufoed_cli/theme/themes/`](src/mufoed_cli/theme/themes/),
+merged over a built-in Dracula-inspired default. To customize them, put a `theme.json` in the configuration
+folder (next to `config.json`, see [Configuration](#configuration)): it is merged over the bundled theme, so it only needs the keys you
 change. Command palette → **edit theme** opens it (creating it with the current palette if it does not
 exist). Changes apply after restarting the app.
 
@@ -254,7 +319,7 @@ status bar and dialogs). The defaults are Dracula's:
 
 You can add your own names (`"teal": "#008080"`) and use them in any style (`"bold $teal"`).
 
-The interface is the Textual theme `vg-notebook`, built from the palette. The optional `ui` section
+The interface is the Textual theme `mufoed-cli`, built from the palette. The optional `ui` section
 chooses the color of each of its roles, as a `$name` or a `#rrggbb`: `primary` (`$purple`),
 `secondary` (`$comment`), `accent` (`$pink`), `warning` (`$orange`), `error` (`$red`), `success`
 (`$green`), `foreground`, `background`, `surface` and `panel` (their palette namesakes). With the
@@ -312,8 +377,8 @@ specs live in [`openspec/specs/`](openspec/specs/) and in-flight changes in
 ## Project structure
 
 ```
-src/vg_notebook/
-├── app.py            # VgNotebookApp: layout, bindings, file/tab/quit flows, entry point
+src/mufoed_cli/
+├── app.py            # MufoedCliApp: layout, bindings, file/tab/quit flows, entry point
 ├── editor.py         # EditorTextArea: text editor with language assistants
 ├── editors/
 │   ├── csv_document.py # CsvDocument: CSV text model, parse/serialize, delimiter detection

@@ -6,9 +6,9 @@ import pytest
 from textual.app import App, ComposeResult
 from textual.coordinate import Coordinate
 
-from vg_notebook.editing.keys import KeyEnum
-from vg_notebook.editors.csv_document import CsvDocument
-from vg_notebook.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
+from mufoed_cli.editing.keys import KeyEnum
+from mufoed_cli.editors.csv_document import CsvDocument
+from mufoed_cli.editors.csv_editor import CsvEditor, CsvGrid, CsvRawEditor
 
 
 class TestCsvEditorToggle:

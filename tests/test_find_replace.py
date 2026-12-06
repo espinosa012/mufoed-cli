@@ -11,18 +11,18 @@ from textual.widgets import Input, Static, TextArea
 from textual.widgets.text_area import Selection
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editing.search import (
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editing.search import (
     find_matches,
     match_at_or_after,
     match_before,
     parse_goto,
     replace_all,
 )
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.editors.csv_editor import CsvEditor
-from vg_notebook.ui.modals import GotoLineModal
-from vg_notebook.ui.widgets import FindBar
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.editors.csv_editor import CsvEditor
+from mufoed_cli.ui.modals import GotoLineModal
+from mufoed_cli.ui.widgets import FindBar
 
 TEXT = "uno dos uno tres uno"
 
@@ -283,7 +283,7 @@ class TestGotoModal:
 # ==================== App flows ====================
 
 
-def _bar(app: VgNotebookApp) -> FindBar:
+def _bar(app: MufoedCliApp) -> FindBar:
     return app.query_one("#find-bar", FindBar)
 
 
@@ -291,7 +291,7 @@ class TestAppFlows:
     async def test_ctrl_f_searches_instead_of_deleting(self, tmp_path: Path):
         path = tmp_path / "a.md"
         path.write_text(TEXT + "\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             editor = app.tab_manager.get_current_content()
@@ -308,7 +308,7 @@ class TestAppFlows:
             assert app.focused is editor
 
     async def test_palette_commands_exist(self):
-        from vg_notebook.ui.commands import EditorCommandProvider
+        from mufoed_cli.ui.commands import EditorCommandProvider
 
         assert [name for name, _a, _h in EditorCommandProvider.COMMANDS] == [
             "find",
@@ -334,12 +334,12 @@ class TestAppFlows:
             "git discard changes",
             "git file history",
         ]
-        assert EditorCommandProvider in VgNotebookApp.COMMANDS
+        assert EditorCommandProvider in MufoedCliApp.COMMANDS
 
     async def test_replace_in_read_only_warns(self, tmp_path: Path, monkeypatch):
         path = tmp_path / "a.md"
         path.write_text("uno\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         notes: list[str] = []
         async with app.run_test() as pilot:
             await settle(pilot, 3)
@@ -356,7 +356,7 @@ class TestAppFlows:
     async def test_csv_text_view_and_table(self, tmp_path: Path, monkeypatch):
         path = tmp_path / "b.csv"
         path.write_text("h1,h2\naa,bb\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         notes: list[str] = []
         async with app.run_test() as pilot:
             await settle(pilot, 3)
@@ -387,7 +387,7 @@ class TestAppFlows:
         a.write_text("uno\n")
         b = tmp_path / "b.md"
         b.write_text("dos\n")
-        app = VgNotebookApp(start_path=a)
+        app = MufoedCliApp(start_path=a)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             app._open_file_in_tab(b)
@@ -402,7 +402,7 @@ class TestAppFlows:
     async def test_go_to_line_in_text(self, tmp_path: Path):
         path = tmp_path / "a.txt"
         path.write_text("\n".join(f"line {i}" for i in range(200)) + "\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             editor = app.tab_manager.get_current_content()
@@ -421,7 +421,7 @@ class TestAppFlows:
     async def test_go_to_row_in_the_table(self, tmp_path: Path):
         path = tmp_path / "b.csv"
         path.write_text("h1,h2\n" + "\n".join(f"{i},{i}" for i in range(50)) + "\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             content = app.tab_manager.get_current_content()
@@ -438,7 +438,7 @@ class TestAppFlows:
     async def test_shortcuts_are_off_in_dialogs(self, tmp_path: Path):
         path = tmp_path / "a.md"
         path.write_text("uno\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test() as pilot:
             await settle(pilot, 3)
             await pilot.press("ctrl+g")
@@ -458,7 +458,7 @@ class TestBottomLayout:
 
         path = tmp_path / "a.md"
         path.write_text("uno dos uno\n")
-        app = VgNotebookApp(start_path=path)
+        app = MufoedCliApp(start_path=path)
         async with app.run_test(size=(100, 30)) as pilot:
             await settle(pilot, 3)
             status = app.query_one("#status-bar", Static)

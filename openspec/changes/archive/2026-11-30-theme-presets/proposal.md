@@ -29,7 +29,7 @@ Por indicación del usuario, decidí yo:
 
 ### Fuera de alcance
 
-- Temas claros: `vg-notebook` sigue siendo un tema oscuro.
+- Temas claros: `mufoed-cli` sigue siendo un tema oscuro.
 - Temas del usuario con nombre en una carpeta propia: el usuario sigue usando su `./theme.json`.
 - Cambiar de tema sin reiniciar.
 

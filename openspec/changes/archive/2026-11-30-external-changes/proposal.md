@@ -2,7 +2,7 @@
 
 ## Why
 
-Si un fichero abierto cambia en disco (otro editor, `git pull`, un script), vg-notebook no se entera. La pestaña sigue mostrando el texto viejo, y al guardar se pisan los cambios de fuera sin avisar (`notes/analisis-2026-11-27.md` §10, punto 8). Es el siguiente change de la fase 4.
+Si un fichero abierto cambia en disco (otro editor, `git pull`, un script), mufoed-cli no se entera. La pestaña sigue mostrando el texto viejo, y al guardar se pisan los cambios de fuera sin avisar (`notes/analisis-2026-11-27.md` §10, punto 8). Es el siguiente change de la fase 4.
 
 ## What Changes
 

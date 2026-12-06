@@ -10,13 +10,13 @@ from rich.style import Style
 from textual.app import App, ComposeResult
 
 from conftest import settle
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editing.languages import REGISTRY, support_for_language
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.theme import build_text_area_theme, load_csv_theme
-from vg_notebook.theme.defaults import DEFAULT_PALETTE, DEFAULT_THEME, THEME_SCOPES
-from vg_notebook.theme.loader import ThemeLoader
-from vg_notebook.theme.parser import StyleParser
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editing.languages import REGISTRY, support_for_language
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.theme import build_text_area_theme, load_csv_theme
+from mufoed_cli.theme.defaults import DEFAULT_PALETTE, DEFAULT_THEME, THEME_SCOPES
+from mufoed_cli.theme.loader import ThemeLoader
+from mufoed_cli.theme.parser import StyleParser
 
 PACKAGED_THEME = ThemeLoader._default_theme_path()
 
@@ -123,8 +123,8 @@ def test_theme_scope_per_language():
 
 
 def test_text_area_theme_is_named_per_scope():
-    assert build_text_area_theme(scope="json").name == "vg_notebook-json"
-    assert build_text_area_theme().name == "vg_notebook"
+    assert build_text_area_theme(scope="json").name == "mufoed_cli-json"
+    assert build_text_area_theme().name == "mufoed_cli"
 
 
 async def test_editor_boolean_per_language(tmp_path):
@@ -140,11 +140,11 @@ async def test_editor_switching_language_switches_theme(tmp_path):
     editor = EditorTextArea("x\n", file_path=tmp_path / "a.md")
     async with _Harness(editor).run_test() as pilot:
         await settle(pilot)
-        assert editor.theme == "vg_notebook-markdown"
+        assert editor.theme == "mufoed_cli-markdown"
         assert "heading1" in editor._theme.syntax_styles
         editor._apply_language("json")
         await settle(pilot)
-        assert editor.theme == "vg_notebook-json"
+        assert editor.theme == "mufoed_cli-json"
         assert "heading1" not in editor._theme.syntax_styles
 
 
@@ -207,7 +207,7 @@ async def test_editor_opens_markdown_with_invalid_user_colour(tmp_path):
 async def test_app_opens_markdown_with_invalid_user_colour(tmp_path):
     _write(tmp_path / "theme.json", {"markdown": {"heading1": "bold notacolor"}})
     (tmp_path / "a.md").write_text("# hola\n", encoding="utf-8")
-    app = VgNotebookApp(start_path=str(tmp_path / "a.md"))
+    app = MufoedCliApp(start_path=str(tmp_path / "a.md"))
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         editors = list(app.query(EditorTextArea))

@@ -6,7 +6,7 @@
 
 ## 2. Registro
 
-- [x] 2.1 Crear `src/vg_notebook/editing/languages.py` con `LanguageSupport`, `REGISTRY`, `PLAIN_TEXT`, `PROSE_PAIRS`, `CODE_PAIRS`, `support_for_path` y `support_for_language`, con las consultas movidas desde `editor.py` (D1). `LanguageDetector` delega en el registro. Tests en `tests/test_languages.py`:
+- [x] 2.1 Crear `src/mufoed_cli/editing/languages.py` con `LanguageSupport`, `REGISTRY`, `PLAIN_TEXT`, `PROSE_PAIRS`, `CODE_PAIRS`, `support_for_path` y `support_for_language`, con las consultas movidas desde `editor.py` (D1). `LanguageDetector` delega en el registro. Tests en `tests/test_languages.py`:
   - cada extensión de la spec "Detección de lenguaje por extensión" da su lenguaje;
   - las reglas `.env`, `.env.*` y `*.env`, y que `prod.env` gana a la extensión;
   - una extensión desconocida da `None`;
@@ -32,7 +32,7 @@
 
 ## 5. Capa de compatibilidad
 
-- [x] 5.1 Migrar las llamadas de `tests/test_editor.py` según D6 con un script, revisando el diff. Eliminar los delegados de `EditorTextArea` y las variantes de `get_typed_char` de los asistentes. Verificar que el número de tests no baja, que ninguna expectativa cambia (revisión del diff de líneas `assert`) y que `grep -n "Compatibility Layer" src/vg_notebook/editor.py` no devuelve nada.
+- [x] 5.1 Migrar las llamadas de `tests/test_editor.py` según D6 con un script, revisando el diff. Eliminar los delegados de `EditorTextArea` y las variantes de `get_typed_char` de los asistentes. Verificar que el número de tests no baja, que ninguna expectativa cambia (revisión del diff de líneas `assert`) y que `grep -n "Compatibility Layer" src/mufoed_cli/editor.py` no devuelve nada.
 
 ## 6. Documentación
 

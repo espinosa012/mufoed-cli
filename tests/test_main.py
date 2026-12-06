@@ -7,11 +7,11 @@ from textual.app import App
 from textual.widgets import Button, Static, TabbedContent
 
 from conftest import wait_workers
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editing.keys import KeyEnum
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.editors.csv_editor import CsvEditor
-from vg_notebook.ui.modals import (
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editing.keys import KeyEnum
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.editors.csv_editor import CsvEditor
+from mufoed_cli.ui.modals import (
     DeleteConfirmModal,
     FilenamePromptModal,
     InfoModal,
@@ -24,7 +24,7 @@ IDENTIFIER_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_-]*$")
 
 class TestBindings:
     def test_bindings_key_format(self):
-        for binding in VgNotebookApp.BINDINGS:
+        for binding in MufoedCliApp.BINDINGS:
             assert binding.key is not None
             assert binding.action is not None
 
@@ -39,7 +39,7 @@ class TestBindings:
             "undo",
             "redo",
         }
-        for binding in VgNotebookApp.BINDINGS:
+        for binding in MufoedCliApp.BINDINGS:
             if binding.action in primary_actions:
                 assert binding.key.startswith("ctrl+"), (
                     f"Binding for {binding.action} should use ctrl+ prefix, got {binding.key}"
@@ -47,22 +47,22 @@ class TestBindings:
 
     def test_tab_number_bindings_use_ctrl(self):
         tab_actions = {f"select_tab_{i}" for i in range(1, 10)}
-        for binding in VgNotebookApp.BINDINGS:
+        for binding in MufoedCliApp.BINDINGS:
             if binding.action in tab_actions:
                 assert binding.key.startswith("ctrl+")
 
     def test_toggle_focus_binding(self):
-        focus_bindings = [b for b in VgNotebookApp.BINDINGS if b.action == "toggle_focus"]
+        focus_bindings = [b for b in MufoedCliApp.BINDINGS if b.action == "toggle_focus"]
         assert len(focus_bindings) == 1
         assert focus_bindings[0].key == KeyEnum.ALT_TAB
 
     def test_new_file_binding(self):
-        new_file_bindings = [b for b in VgNotebookApp.BINDINGS if b.action == "new_file"]
+        new_file_bindings = [b for b in MufoedCliApp.BINDINGS if b.action == "new_file"]
         assert len(new_file_bindings) == 1
         assert new_file_bindings[0].key == KeyEnum.CTRL_N
 
     def test_binding_count(self):
-        assert len(VgNotebookApp.BINDINGS) == 28  # + Ctrl+Shift+S, Ctrl+F/R/G, Ctrl+O, Alt+P
+        assert len(MufoedCliApp.BINDINGS) == 28  # + Ctrl+Shift+S, Ctrl+F/R/G, Ctrl+O, Alt+P
 
 
 class TestTabIDSanitization:
@@ -113,7 +113,7 @@ class TestTabIDSanitization:
         file_path = tmp_path / filename
         file_path.write_text("content", encoding="utf-8")
 
-        app = VgNotebookApp(start_path=tmp_path)
+        app = MufoedCliApp(start_path=tmp_path)
         async with app.run_test() as pilot:
             app._open_file_in_tab(file_path)
             await pilot.pause()
@@ -125,38 +125,38 @@ class TestTabIDSanitization:
 
 class TestAppInit:
     def test_initial_open_files_empty(self):
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         assert app.tab_manager._open_files == {}
 
     def test_sidebar_visible_initially(self):
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         assert app._sidebar_visible is True
 
     def test_default_root_dir(self):
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         assert app._root_dir.is_dir()
 
     def test_start_path_directory_sets_root(self, tmp_path):
-        app = VgNotebookApp(start_path=tmp_path)
+        app = MufoedCliApp(start_path=tmp_path)
         assert app._root_dir == tmp_path.resolve()
         assert app._startup_file is None
 
     def test_start_path_file_sets_root_and_startup(self, tmp_path):
         file_path = tmp_path / "notes.md"
         file_path.write_text("# hello", encoding="utf-8")
-        app = VgNotebookApp(start_path=file_path)
+        app = MufoedCliApp(start_path=file_path)
         assert app._root_dir == tmp_path.resolve()
         assert app._startup_file == file_path.resolve()
 
     def test_start_path_missing_file_sets_root_and_startup(self, tmp_path):
         file_path = tmp_path / "new-notes.md"
-        app = VgNotebookApp(start_path=file_path)
+        app = MufoedCliApp(start_path=file_path)
         assert app._root_dir == tmp_path.resolve()
         assert app._startup_file == file_path.resolve()
 
     @pytest.mark.asyncio
     async def test_new_file_save_and_close_uses_current_editor(self):
-        app = VgNotebookApp()
+        app = MufoedCliApp()
         async with app.run_test() as pilot:
             app.action_new_file()
             await pilot.pause()
@@ -185,7 +185,7 @@ class TestAppInit:
         file_b.write_text("b", encoding="utf-8")
         file_c.write_text("c", encoding="utf-8")
 
-        app = VgNotebookApp(start_path=tmp_path)
+        app = MufoedCliApp(start_path=tmp_path)
         async with app.run_test() as pilot:
             app._open_file_in_tab(file_a)
             await pilot.pause()
@@ -223,7 +223,7 @@ class TestAppInit:
 
     @pytest.mark.asyncio
     async def test_settings_modal_saves_csv_delimiter(self, tmp_path):
-        app = VgNotebookApp(start_path=tmp_path)
+        app = MufoedCliApp(start_path=tmp_path)
         async with app.run_test() as pilot:
             app.action_open_settings()
             await pilot.pause()
@@ -236,7 +236,7 @@ class TestAppInit:
     @pytest.mark.asyncio
     async def test_open_startup_file_creates_missing_file(self, tmp_path):
         file_path = tmp_path / "missing.md"
-        app = VgNotebookApp(start_path=file_path)
+        app = MufoedCliApp(start_path=file_path)
         async with app.run_test() as pilot:
             await pilot.pause()
             assert file_path.exists()
@@ -249,7 +249,7 @@ class TestAppInit:
         file_path = tmp_path / "<1as.md"
         file_path.write_text("sample", encoding="utf-8")
 
-        app = VgNotebookApp(start_path=tmp_path)
+        app = MufoedCliApp(start_path=tmp_path)
         async with app.run_test() as pilot:
             app._open_file_in_tab(file_path)
             await pilot.pause()
@@ -285,11 +285,11 @@ class TestAppInit:
             return FakePdf()
 
         monkeypatch.setattr(
-            "vg_notebook.managers.file_manager.pdfplumber",
+            "mufoed_cli.managers.file_manager.pdfplumber",
             SimpleNamespace(open=fake_open),
             raising=False,
         )
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         out = FileManager.extract_pdf_text(tmp_path / "sample.pdf")
         assert out == "--- Page 1 ---\nOne\n\n--- Page 2 ---\nTwo"
@@ -305,11 +305,11 @@ class TestAppInit:
                 return False
 
         monkeypatch.setattr(
-            "vg_notebook.managers.file_manager.pdfplumber",
+            "mufoed_cli.managers.file_manager.pdfplumber",
             SimpleNamespace(open=lambda _path: FakePdf()),
             raising=False,
         )
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         with pytest.raises(RuntimeError):
             FileManager.extract_pdf_text(tmp_path / "secret.pdf")
@@ -333,12 +333,12 @@ class TestAppInit:
                 return False
 
         monkeypatch.setattr(
-            "vg_notebook.managers.file_manager.pdfplumber",
+            "mufoed_cli.managers.file_manager.pdfplumber",
             SimpleNamespace(open=lambda _path: FakePdf()),
             raising=False,
         )
 
-        app = VgNotebookApp(start_path=tmp_path)
+        app = MufoedCliApp(start_path=tmp_path)
         async with app.run_test() as pilot:
             app._open_file_in_tab(file_path)
             # The PDF text is extracted in a thread worker, then the tab mounts
@@ -380,7 +380,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text("{invalid json!!!", encoding="utf-8")
 
-        from vg_notebook.managers.config_manager import ConfigManager
+        from mufoed_cli.managers.config_manager import ConfigManager
 
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
@@ -389,7 +389,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text('["not", "a", "dict"]', encoding="utf-8")
 
-        from vg_notebook.managers.config_manager import ConfigManager
+        from mufoed_cli.managers.config_manager import ConfigManager
 
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
@@ -398,7 +398,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text('{"other": 1}', encoding="utf-8")
 
-        from vg_notebook.managers.config_manager import ConfigManager
+        from mufoed_cli.managers.config_manager import ConfigManager
 
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
@@ -407,7 +407,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text('{"csv": [1, 2, 3]}', encoding="utf-8")
 
-        from vg_notebook.managers.config_manager import ConfigManager
+        from mufoed_cli.managers.config_manager import ConfigManager
 
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
@@ -416,7 +416,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text('{"csv": {"delimiter": 42}}', encoding="utf-8")
 
-        from vg_notebook.managers.config_manager import ConfigManager
+        from mufoed_cli.managers.config_manager import ConfigManager
 
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
@@ -425,7 +425,7 @@ class TestConfigManagerEdges:
         config_file = tmp_path / "config.json"
         config_file.write_text('{"csv": {"delimiter": ";;"}}', encoding="utf-8")
 
-        from vg_notebook.managers.config_manager import ConfigManager
+        from mufoed_cli.managers.config_manager import ConfigManager
 
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
@@ -433,7 +433,7 @@ class TestConfigManagerEdges:
     def test_set_delimiter_persists_to_disk(self, tmp_path):
         config_file = tmp_path / "config.json"
 
-        from vg_notebook.managers.config_manager import ConfigManager
+        from mufoed_cli.managers.config_manager import ConfigManager
 
         mgr = ConfigManager(config_file)
         mgr.csv_delimiter = ";"
@@ -447,7 +447,7 @@ class TestConfigManagerEdges:
     def test_default_creates_config_nonexistent(self, tmp_path):
         config_file = tmp_path / "nonexistent" / "config.json"
 
-        from vg_notebook.managers.config_manager import ConfigManager
+        from mufoed_cli.managers.config_manager import ConfigManager
 
         mgr = ConfigManager(config_file)
         assert mgr.csv_delimiter == ","
@@ -460,12 +460,12 @@ class TestFileManager:
         file_path = tmp_path / "test.txt"
         file_path.write_text("hello world", encoding="utf-8")
 
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         assert FileManager.read_text_file(file_path) == "hello world"
 
     def test_read_text_file_raises_on_missing(self, tmp_path):
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         with pytest.raises(OSError):
             FileManager.read_text_file(tmp_path / "nonexistent.txt")
@@ -473,7 +473,7 @@ class TestFileManager:
     def test_write_text_file(self, tmp_path):
         file_path = tmp_path / "output.txt"
 
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         FileManager.write_text_file(file_path, "content")
 
@@ -481,7 +481,7 @@ class TestFileManager:
 
     # parse_csv was replaced by read_csv (openspec csv-data-integrity).
     def test_read_csv_comma_delimiter(self, tmp_path):
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         path = tmp_path / "a.csv"
         path.write_text("a,b,c\n1,2,3", encoding="utf-8")
@@ -490,7 +490,7 @@ class TestFileManager:
         assert doc.rows == [["a", "b", "c"], ["1", "2", "3"]]
 
     def test_read_csv_detects_semicolon(self, tmp_path):
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         path = tmp_path / "a.csv"
         path.write_text("x;y\n4;5", encoding="utf-8")
@@ -499,7 +499,7 @@ class TestFileManager:
         assert doc.rows == [["x", "y"], ["4", "5"]]
 
     def test_read_csv_empty_file_uses_default(self, tmp_path):
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         path = tmp_path / "empty.csv"
         path.write_text("", encoding="utf-8")
@@ -509,21 +509,21 @@ class TestFileManager:
         assert not doc.is_dirty
 
     def test_read_csv_single_row(self, tmp_path):
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         path = tmp_path / "a.csv"
         path.write_text("only,row", encoding="utf-8")
         assert FileManager.read_csv(path, ",").rows == [["only", "row"]]
 
     def test_read_csv_tsv_is_tab(self, tmp_path):
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         path = tmp_path / "a.tsv"
         path.write_text("a,b\tc\n", encoding="utf-8")
         assert FileManager.read_csv(path, ",").rows == [["a,b", "c"]]
 
     def test_read_csv_keeps_crlf(self, tmp_path):
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         path = tmp_path / "a.csv"
         path.write_bytes(b"a,b\r\n1,2\r\n")
@@ -537,7 +537,7 @@ class TestFileManager:
         import shutil
 
         from conftest import REPO_ROOT
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         original = REPO_ROOT / "sample-files" / "endpoints.csv"
         copy = tmp_path / "endpoints.csv"
@@ -564,7 +564,7 @@ class TestFileManager:
             def compose(self):
                 yield editor
 
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         async with _App().run_test() as pilot:
             await pilot.pause()
@@ -584,7 +584,7 @@ class TestFileManager:
             def compose(self):
                 yield editor
 
-        from vg_notebook.managers.file_manager import FileManager
+        from mufoed_cli.managers.file_manager import FileManager
 
         async with _App().run_test() as pilot:
             await pilot.pause()
@@ -595,8 +595,8 @@ class TestFileManager:
         assert editor.dirty is False
 
     def test_extract_pdf_text_no_pdfplumber(self, monkeypatch, tmp_path):
-        monkeypatch.setattr("vg_notebook.managers.file_manager.pdfplumber", None)
-        from vg_notebook.managers.file_manager import FileManager
+        monkeypatch.setattr("mufoed_cli.managers.file_manager.pdfplumber", None)
+        from mufoed_cli.managers.file_manager import FileManager
 
         with pytest.raises(RuntimeError, match="not installed"):
             FileManager.extract_pdf_text(tmp_path / "fake.pdf")
@@ -656,3 +656,22 @@ class TestInfoModal:
             await pilot.pause()
             static = modal.query_one("#info-message", Static)
             assert static is not None
+
+
+class TestCommandLineOptions:
+    def test_version_prints_and_creates_nothing(self, tmp_path, capsys, monkeypatch):
+        from mufoed_cli import app as app_module
+
+        monkeypatch.setattr(app_module.MufoedCliApp, "run", lambda self: pytest.fail("ran"))
+        app_module.main(["--version"])
+        assert capsys.readouterr().out == f"mufoed-cli {app_module.package_version()}\n"
+        assert not (tmp_path / "--version").exists()
+
+    @pytest.mark.parametrize("flag", ["-h", "--help"])
+    def test_help_prints_usage(self, flag, tmp_path, capsys, monkeypatch):
+        from mufoed_cli import app as app_module
+
+        monkeypatch.setattr(app_module.MufoedCliApp, "run", lambda self: pytest.fail("ran"))
+        app_module.main([flag])
+        assert capsys.readouterr().out.startswith("usage: mufoed-cli [PATH]")
+        assert list(tmp_path.iterdir()) == []

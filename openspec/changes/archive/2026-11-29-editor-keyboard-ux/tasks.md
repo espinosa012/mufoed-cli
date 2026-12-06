@@ -24,7 +24,7 @@
 - [x] 4.1 `LanguageSupport.label` en todas las entradas del registro y en `PLAIN_TEXT`, con un test que lo exija
 - [x] 4.2 Propiedades públicas de solo lectura en `CsvEditor` (`current_view`, `grid`, `raw_editor`) para lo que hoy la app lee de atributos privados
 - [x] 4.3 `ui/status.py` con `text_status`, `csv_grid_status` y `status_for`, más tests unitarios
-- [x] 4.4 `VgNotebookApp._refresh_status()` y los manejadores `on_text_area_selection_changed` y `on_data_table_cell_highlighted`, que solo refrescan si el mensaje viene de la pestaña activa. Llamarlo desde la activación de pestaña, el cambio de vista, `Cleared` y `on_document_state_changed`. Eliminar `_update_status_for_content`, `_update_csv_editor_status` y `_clear_csv_status`.
+- [x] 4.4 `MufoedCliApp._refresh_status()` y los manejadores `on_text_area_selection_changed` y `on_data_table_cell_highlighted`, que solo refrescan si el mensaje viene de la pestaña activa. Llamarlo desde la activación de pestaña, el cambio de vista, `Cleared` y `on_document_state_changed`. Eliminar `_update_status_for_content`, `_update_csv_editor_status` y `_clear_csv_status`.
 - [x] 4.5 Eliminar `EditorTextArea._on_cursor_move` y `watch_cursor_coordinate`
 
 ## 5. Documentación

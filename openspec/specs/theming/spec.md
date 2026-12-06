@@ -90,11 +90,11 @@ Si un `theme.json` no existe, no es JSON válido o no es un objeto, el sistema M
 - **THEN** la aplicación abre ficheros Markdown sin errores, `heading1` mantiene su estilo anterior y `heading2` se muestra en `#00ff00`
 
 ### Requirement: Tema de la interfaz
-La interfaz de la aplicación (barra lateral, pestañas, pie de atajos, barra de estado y diálogos) SHALL usar el tema oscuro `vg-notebook`, construido con los papeles de la sección `ui` resueltos con la paleta. Con la paleta y los papeles por defecto, sus colores SHALL coincidir con los del tema `dracula` de Textual.
+La interfaz de la aplicación (barra lateral, pestañas, pie de atajos, barra de estado y diálogos) SHALL usar el tema oscuro `mufoed-cli`, construido con los papeles de la sección `ui` resueltos con la paleta. Con la paleta y los papeles por defecto, sus colores SHALL coincidir con los del tema `dracula` de Textual.
 
 #### Scenario: Arranque
 - **WHEN** el usuario lanza la aplicación
-- **THEN** el tema activo de la interfaz es `vg-notebook`, con `primary` `#bd93f9` y `background` `#282a36`
+- **THEN** el tema activo de la interfaz es `mufoed-cli`, con `primary` `#bd93f9` y `background` `#282a36`
 
 #### Scenario: Fondo de la interfaz
 - **WHEN** el `theme.json` del usuario contiene `{"palette": {"background": "#101010"}}`

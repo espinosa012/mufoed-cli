@@ -48,7 +48,7 @@ En `ThemeLoader.__init__`, `user_theme_path` se resuelve antes que `theme_path`.
 
   `discover`/`search` muestran `harbor` y `dracula (current)`.
 - `EditorCommandProvider.COMMANDS` añade `("select theme", "select_theme", "Choose a bundled colour theme")` tras "edit theme".
-- `VgNotebookApp.action_select_theme()` abre `CommandPalette(providers=[theme_select_provider(available_themes(), loader.base_name)], placeholder="Theme…")`.
+- `MufoedCliApp.action_select_theme()` abre `CommandPalette(providers=[theme_select_provider(available_themes(), loader.base_name)], placeholder="Theme…")`.
 - `on_theme_selected(message)`:
   1. Lee `path = loader.user_theme_path`. Si existe, lo parsea con `json.loads`; si falla o no es un objeto, muestra `Could not update theme.json: not a JSON object` con `severity="error"` y no hace nada más.
   2. Pone `data["base"] = name`, conservando el orden del resto de claves (`base` queda al principio si es nueva), y escribe `json.dumps(data, indent=4, ensure_ascii=False) + "\n"` con `atomic_write_text`. Un `OSError` muestra un error.

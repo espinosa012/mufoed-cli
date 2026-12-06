@@ -9,13 +9,13 @@ from pathlib import Path
 import pytest
 
 from conftest import settle, wait_workers
-from vg_notebook.app import VgNotebookApp
-from vg_notebook.editor import EditorTextArea
-from vg_notebook.editors.csv_editor import CsvEditor
-from vg_notebook.managers import pdf_reader
-from vg_notebook.managers.config_manager import ConfigManager
-from vg_notebook.managers.file_manager import FileManager, extract_pdf_text_in_process
-from vg_notebook.ui.modals import ConfirmModal, InfoModal
+from mufoed_cli.app import MufoedCliApp
+from mufoed_cli.editor import EditorTextArea
+from mufoed_cli.editors.csv_editor import CsvEditor
+from mufoed_cli.managers import pdf_reader
+from mufoed_cli.managers.config_manager import ConfigManager
+from mufoed_cli.managers.file_manager import FileManager, extract_pdf_text_in_process
+from mufoed_cli.ui.modals import ConfirmModal, InfoModal
 
 SMALL_LIMIT = 1024
 """``LARGE_FILE_BYTES`` in most tests, so "large" files stay quick to open."""
@@ -23,7 +23,7 @@ SMALL_LIMIT = 1024
 
 @pytest.fixture
 def small_limit(monkeypatch):
-    monkeypatch.setattr("vg_notebook.app.LARGE_FILE_BYTES", SMALL_LIMIT)
+    monkeypatch.setattr("mufoed_cli.app.LARGE_FILE_BYTES", SMALL_LIMIT)
 
 
 def _write(path: Path, size: int, line: str = "una línea de notas\n") -> Path:
@@ -32,13 +32,13 @@ def _write(path: Path, size: int, line: str = "una línea de notas\n") -> Path:
     return path
 
 
-def _notes(app: VgNotebookApp, monkeypatch) -> list[str]:
+def _notes(app: MufoedCliApp, monkeypatch) -> list[str]:
     notes: list[str] = []
     monkeypatch.setattr(app, "notify", lambda message, **_kw: notes.append(str(message)))
     return notes
 
 
-def _open_names(app: VgNotebookApp) -> list[str]:
+def _open_names(app: MufoedCliApp) -> list[str]:
     names = []
     for content in [*app.query(EditorTextArea), *app.query(CsvEditor)]:
         if content.file_path is not None and not isinstance(content.parent, CsvEditor):
@@ -56,7 +56,7 @@ def test_file_size(tmp_path):
 
 async def test_large_file_question_text(tmp_path):
     big = _write(tmp_path / "big.md", 5 * 1024 * 1024)
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         await settle(pilot)
         app._open_file_in_tab(big)
@@ -71,7 +71,7 @@ async def test_large_file_question_text(tmp_path):
 
 async def test_confirming_opens_the_file(tmp_path, small_limit):
     big = _write(tmp_path / "big.md", 4 * SMALL_LIMIT)
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         await settle(pilot)
         app._open_file_in_tab(big)
@@ -86,7 +86,7 @@ async def test_confirming_opens_the_file(tmp_path, small_limit):
 @pytest.mark.parametrize("answer", ["no", "escape"])
 async def test_cancelling_opens_nothing(tmp_path, small_limit, answer):
     big = _write(tmp_path / "big.csv", 3 * SMALL_LIMIT, "a,b,c\n")
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         await settle(pilot)
         app._open_file_in_tab(big)
@@ -107,7 +107,7 @@ async def test_cancelling_opens_nothing(tmp_path, small_limit, answer):
 
 async def test_large_csv_asks_and_opens(tmp_path, small_limit):
     big = _write(tmp_path / "big.csv", 3 * SMALL_LIMIT, "a,b,c\n")
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         await settle(pilot)
         app._open_file_in_tab(big)
@@ -120,7 +120,7 @@ async def test_large_csv_asks_and_opens(tmp_path, small_limit):
 
 async def test_small_file_opens_without_asking(tmp_path, small_limit):
     notes = _write(tmp_path / "notas.md", SMALL_LIMIT // 2)
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         await settle(pilot)
         app._open_file_in_tab(notes)
@@ -131,7 +131,7 @@ async def test_small_file_opens_without_asking(tmp_path, small_limit):
 
 async def test_asking_twice_shows_one_question(tmp_path, small_limit):
     big = _write(tmp_path / "big.md", 4 * SMALL_LIMIT)
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         await settle(pilot)
         app._open_file_in_tab(big)
@@ -147,7 +147,7 @@ async def test_asking_twice_shows_one_question(tmp_path, small_limit):
 async def test_session_restore_does_not_ask(tmp_path, small_limit):
     big = _write(tmp_path / "big.md", 4 * SMALL_LIMIT)
     ConfigManager().set_session(tmp_path.resolve(), [{"path": str(big), "cursor": None}], 0)
-    app = VgNotebookApp()
+    app = MufoedCliApp()
     async with app.run_test() as pilot:
         await settle(pilot, 5)
         assert not isinstance(app.screen, ConfirmModal)
@@ -156,7 +156,7 @@ async def test_session_restore_does_not_ask(tmp_path, small_limit):
 
 async def test_reload_after_a_disk_change_does_not_ask(tmp_path, small_limit):
     path = _write(tmp_path / "notas.md", SMALL_LIMIT // 2)
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         await settle(pilot)
         app._open_file_in_tab(path)
@@ -197,7 +197,7 @@ def extraction(monkeypatch):
     def install(result: str | Exception = "--- Page 1 ---\nhola") -> _BlockedExtraction:
         fake = _BlockedExtraction(result)
         monkeypatch.setattr(
-            "vg_notebook.managers.file_manager.FileManager.extract_pdf_text", staticmethod(fake)
+            "mufoed_cli.managers.file_manager.FileManager.extract_pdf_text", staticmethod(fake)
         )
         return fake
 
@@ -209,7 +209,7 @@ async def test_ui_responds_while_a_pdf_is_read(tmp_path, monkeypatch, extraction
     notes_file = _write(tmp_path / "notas.md", 10, "x")
     pdf = tmp_path / "doc.pdf"
     pdf.write_bytes(b"%PDF-1.4")
-    app = VgNotebookApp(start_path=notes_file)
+    app = MufoedCliApp(start_path=notes_file)
     async with app.run_test() as pilot:
         await settle(pilot, 3)
         notes = _notes(app, monkeypatch)
@@ -239,7 +239,7 @@ async def test_pdf_asked_twice_is_read_once(tmp_path, extraction):
     fake = extraction()
     pdf = tmp_path / "doc.pdf"
     pdf.write_bytes(b"%PDF-1.4")
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         await settle(pilot)
         app._open_file_in_tab(pdf)
@@ -260,7 +260,7 @@ async def test_encrypted_pdf_shows_a_dialog(tmp_path, extraction):
     fake = extraction(RuntimeError("doc.pdf is encrypted"))
     pdf = tmp_path / "doc.pdf"
     pdf.write_bytes(b"%PDF-1.4")
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         await settle(pilot)
         app._open_file_in_tab(pdf)
@@ -275,7 +275,7 @@ async def test_unreadable_pdf_notifies(tmp_path, monkeypatch, extraction):
     fake = extraction(OSError("disk error"))
     pdf = tmp_path / "doc.pdf"
     pdf.write_bytes(b"%PDF-1.4")
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         await settle(pilot)
         notes = _notes(app, monkeypatch)
@@ -340,7 +340,7 @@ async def test_app_reads_a_real_pdf_in_a_process(tmp_path, monkeypatch):
         FileManager, "extract_pdf_text_isolated", staticmethod(extract_pdf_text_in_process)
     )
     pdf = _make_pdf(tmp_path / "doc.pdf", ["Hola desde otro proceso"])
-    app = VgNotebookApp(start_path=tmp_path)
+    app = MufoedCliApp(start_path=tmp_path)
     async with app.run_test() as pilot:
         await settle(pilot)
         app._open_file_in_tab(pdf)
@@ -362,6 +362,6 @@ def test_reader_module_prints_json(tmp_path, capsys):
 
 
 def test_reader_process_failure_is_reported(tmp_path, monkeypatch):
-    monkeypatch.setattr("vg_notebook.managers.file_manager.PDF_READER_MODULE", "no_such_module")
+    monkeypatch.setattr("mufoed_cli.managers.file_manager.PDF_READER_MODULE", "no_such_module")
     with pytest.raises(RuntimeError, match="the PDF reader failed"):
         extract_pdf_text_in_process(tmp_path / "doc.pdf")

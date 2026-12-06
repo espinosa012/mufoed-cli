@@ -2,7 +2,7 @@
 
 ## Context
 
-Estado actual del código, todo en `src/vg_notebook/`:
+Estado actual del código, todo en `src/mufoed_cli/`:
 
 - **Borrado** (`app.py`, `action_prompt_delete_path` y `_delete_path`):
   - Usa `shutil.rmtree` o `unlink` directamente.

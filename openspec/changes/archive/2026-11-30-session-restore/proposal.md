@@ -2,7 +2,7 @@
 
 ## Why
 
-Cada vez que se abre vg-notebook hay que volver a abrir a mano los ficheros con los que se estaba trabajando, y buscar dónde se estaba en cada uno. Para un "cuaderno" que se abre y se cierra muchas veces al día es lo que más fricción da (`notes/analisis-2026-11-27.md` §10, punto 7). Es el siguiente change de la fase 4.
+Cada vez que se abre mufoed-cli hay que volver a abrir a mano los ficheros con los que se estaba trabajando, y buscar dónde se estaba en cada uno. Para un "cuaderno" que se abre y se cierra muchas veces al día es lo que más fricción da (`notes/analisis-2026-11-27.md` §10, punto 7). Es el siguiente change de la fase 4.
 
 ## What Changes
 

@@ -8,32 +8,32 @@
 
 ## 2. Limpieza del repositorio
 
-- [x] 2.1 Sacar del índice con `git rm --cached -r` estos ficheros: `__pycache__/`, `tests/__pycache__/`, `vg_notebook.egg-info/`, `.DS_Store`, `config.json` y `.idea/`. Verificar con `git ls-files | grep -E "pyc|egg-info|DS_Store|^config.json|^\.idea"`, que no debe devolver nada, y comprobar que los ficheros siguen en disco.
+- [x] 2.1 Sacar del índice con `git rm --cached -r` estos ficheros: `__pycache__/`, `tests/__pycache__/`, `mufoed_cli.egg-info/`, `.DS_Store`, `config.json` y `.idea/`. Verificar con `git ls-files | grep -E "pyc|egg-info|DS_Store|^config.json|^\.idea"`, que no debe devolver nada, y comprobar que los ficheros siguen en disco.
 - [x] 2.2 Ampliar `.gitignore` con `config.json`, `.env`, `.env.*` (sin excluir `sample-files/`) y `.idea/`. Verificar con `git status --ignored` que `config.json` y `.idea/` aparecen como ignorados y que `sample-files/test.env` sigue versionado.
 
-## 3. Movimiento a `src/vg_notebook/`
+## 3. Movimiento a `src/mufoed_cli/`
 
-- [x] 3.1 Crear `src/vg_notebook/` y mover con `git mv` según la tabla de D1: `main.py` → `app.py`, `editor.py`, `editors/csv.py` → `editors/csv_editor.py`, `managers/`, `editing/`, `theme/`, `ui/` y `theme.json` → `theme/theme.json`. Verificar con `git status` que todo figura como *renamed*.
-- [x] 3.2 Añadir `src/vg_notebook/__init__.py` con `__version__ = "0.1.0"` y `src/vg_notebook/__main__.py`, que llama a `vg_notebook.app.main()` dentro de un guard `if __name__ == "__main__":`. El guard es necesario para que importarlo no lance la app. Verificar con el test de humo de 3.5, que importa `vg_notebook.__main__` sin arrancar nada.
-- [x] 3.3 Reescribir todos los imports del paquete como absolutos `vg_notebook.*`, incluidos los locales (`tab_manager.py:195`), los de bloques `TYPE_CHECKING` (`editor_tab_pane.py`) y el docstring de `editing/keys.py`. Ajustar `ThemeLoader._default_theme_path` a `Path(__file__).resolve().parent / "theme.json"`. Verificar con `grep -rnE "^\s*(from|import) (main|editor|editors|managers|editing|theme|ui)\b" src tests`, que no debe devolver nada.
-- [x] 3.4 Actualizar los tests: imports absolutos, cadenas de `monkeypatch.setattr` (`"vg_notebook.managers.file_manager.pdfplumber"`, `"vg_notebook.theme.loader.ThemeLoader._default_theme_path"`) y eliminar `tests/__init__.py`. Verificar con el `grep` de 3.3 y `grep -rn "monkeypatch.setattr(\"" tests`.
-- [x] 3.5 Añadir `tests/test_package.py` con un test de humo que importa con `importlib` todos los módulos del paquete (recorriendo `pkgutil.walk_packages`) y otro que comprueba que `ThemeLoader().theme_path` existe y termina en `vg_notebook/theme/theme.json`. Verificar que ambos pasan en 4.3.
+- [x] 3.1 Crear `src/mufoed_cli/` y mover con `git mv` según la tabla de D1: `main.py` → `app.py`, `editor.py`, `editors/csv.py` → `editors/csv_editor.py`, `managers/`, `editing/`, `theme/`, `ui/` y `theme.json` → `theme/theme.json`. Verificar con `git status` que todo figura como *renamed*.
+- [x] 3.2 Añadir `src/mufoed_cli/__init__.py` con `__version__ = "0.1.0"` y `src/mufoed_cli/__main__.py`, que llama a `mufoed_cli.app.main()` dentro de un guard `if __name__ == "__main__":`. El guard es necesario para que importarlo no lance la app. Verificar con el test de humo de 3.5, que importa `mufoed_cli.__main__` sin arrancar nada.
+- [x] 3.3 Reescribir todos los imports del paquete como absolutos `mufoed_cli.*`, incluidos los locales (`tab_manager.py:195`), los de bloques `TYPE_CHECKING` (`editor_tab_pane.py`) y el docstring de `editing/keys.py`. Ajustar `ThemeLoader._default_theme_path` a `Path(__file__).resolve().parent / "theme.json"`. Verificar con `grep -rnE "^\s*(from|import) (main|editor|editors|managers|editing|theme|ui)\b" src tests`, que no debe devolver nada.
+- [x] 3.4 Actualizar los tests: imports absolutos, cadenas de `monkeypatch.setattr` (`"mufoed_cli.managers.file_manager.pdfplumber"`, `"mufoed_cli.theme.loader.ThemeLoader._default_theme_path"`) y eliminar `tests/__init__.py`. Verificar con el `grep` de 3.3 y `grep -rn "monkeypatch.setattr(\"" tests`.
+- [x] 3.5 Añadir `tests/test_package.py` con un test de humo que importa con `importlib` todos los módulos del paquete (recorriendo `pkgutil.walk_packages`) y otro que comprueba que `ThemeLoader().theme_path` existe y termina en `mufoed_cli/theme/theme.json`. Verificar que ambos pasan en 4.3.
 
 ## 4. Empaquetado y dependencias
 
 - [x] 4.1 Actualizar `pyproject.toml`:
   - `requires-python = ">=3.11"` y `textual[syntax]>=8,<9`.
   - Descripción actualizada (editor de terminal multi-formato).
-  - `[tool.setuptools.packages.find] where = ["src"]` y `[tool.setuptools.package-data] vg_notebook = ["theme/theme.json"]`.
+  - `[tool.setuptools.packages.find] where = ["src"]` y `[tool.setuptools.package-data] mufoed_cli = ["theme/theme.json"]`.
   - Eliminar `py-modules` y `packages`.
-  - Entry point `vg-notebook = "vg_notebook.app:main"`.
+  - Entry point `mufoed-cli = "mufoed_cli.app:main"`.
   - Mover `pytest` y `pytest-asyncio` a `[dependency-groups] dev` junto con `ruff`, `pyright` y `pre-commit`, y eliminar `[project.optional-dependencies]`.
 
   Verificar con `uv lock` (sin `--upgrade`), que debe terminar sin errores.
 - [x] 4.2 Añadir `[tool.pytest.ini_options]` con `testpaths = ["tests"]` y `asyncio_mode = "auto"`. Verificar que `uv run pytest --collect-only -q` recoge al menos los tests de la línea base más los de 3.5.
 - [x] 4.3 `uv sync` y `uv run pytest -q`. Verificar que pasan los mismos tests que en la línea base (1.2) más los nuevos, sin fallos nuevos.
-- [x] 4.4 Verificar el build con `uv build`. Comprobar con `unzip -l dist/*.whl` que el wheel contiene `vg_notebook/theme/theme.json` y ningún módulo de nivel superior distinto de `vg_notebook`. Después, borrar `dist/`.
-- [x] 4.5 Verificar el entry point: `uv run vg-notebook` arranca la app en una terminal real (comprobación manual o en el Terminal panel) y cierra con `Ctrl+Q`.
+- [x] 4.4 Verificar el build con `uv build`. Comprobar con `unzip -l dist/*.whl` que el wheel contiene `mufoed_cli/theme/theme.json` y ningún módulo de nivel superior distinto de `mufoed_cli`. Después, borrar `dist/`.
+- [x] 4.5 Verificar el entry point: `uv run mufoed-cli` arranca la app en una terminal real (comprobación manual o en el Terminal panel) y cierra con `Ctrl+Q`.
 
 ## 5. Código muerto y compatibilidad
 
@@ -54,7 +54,7 @@
 
 ## 8. Script de lanzamiento
 
-- [x] 8.1 Reescribir `vg-notebook.sh` según D10: `set -euo pipefail`, `cd` al directorio del script, comprobar que `uv` existe (si no, mensaje y `exit 1`) y `exec uv run vg-notebook "$@"`. Verificar que `bash vg-notebook.sh sample-files/test.md` abre ese fichero en una terminal real, y que con `PATH` sin `uv` (`env PATH=/usr/bin:/bin bash vg-notebook.sh`) muestra el mensaje y sale con código 1.
+- [x] 8.1 Reescribir `mufoed-cli.sh` según D10: `set -euo pipefail`, `cd` al directorio del script, comprobar que `uv` existe (si no, mensaje y `exit 1`) y `exec uv run mufoed-cli "$@"`. Verificar que `bash mufoed-cli.sh sample-files/test.md` abre ese fichero en una terminal real, y que con `PATH` sin `uv` (`env PATH=/usr/bin:/bin bash mufoed-cli.sh`) muestra el mensaje y sale con código 1.
 
 ## 9. Integración continua
 
@@ -63,8 +63,8 @@
 ## 10. Documentación
 
 - [x] 10.1 Mover con `git mv` `REFACTORING.md`, `THEME_REFACTORING.md` y `csv-refactor.md` a `docs/history/`. Verificar que `git status` los muestra como *renamed*.
-- [x] 10.2 Reescribir `README.md` según D12, con la nota BREAKING del comando de lanzamiento. Verificar que cada atajo del README existe en `VgNotebookApp.BINDINGS`, `EditorTextArea.BINDINGS` o `CsvGrid.BINDINGS` (revisión con `grep`) y que los comandos de "Desarrollo" funcionan tal como están escritos.
-- [x] 10.3 Actualizar `AGENTS.md` según D12: rutas `src/vg_notebook/...`, comandos `uv run pytest`, `uv run ruff check` y `uv run pyright`, sin cifra de tests y con una sección sobre `openspec/` y el flujo SDD. Verificar que todas las rutas citadas existen (`grep -o 'src/vg_notebook[^` )]*'` y comprobar cada una con `test -e`).
+- [x] 10.2 Reescribir `README.md` según D12, con la nota BREAKING del comando de lanzamiento. Verificar que cada atajo del README existe en `MufoedCliApp.BINDINGS`, `EditorTextArea.BINDINGS` o `CsvGrid.BINDINGS` (revisión con `grep`) y que los comandos de "Desarrollo" funcionan tal como están escritos.
+- [x] 10.3 Actualizar `AGENTS.md` según D12: rutas `src/mufoed_cli/...`, comandos `uv run pytest`, `uv run ruff check` y `uv run pyright`, sin cifra de tests y con una sección sobre `openspec/` y el flujo SDD. Verificar que todas las rutas citadas existen (`grep -o 'src/mufoed_cli[^` )]*'` y comprobar cada una con `test -e`).
 
 ## 11. Verificación final
 
@@ -97,7 +97,7 @@
     - 10 `TODO(document-model-and-messages)`, por acceso a la app mediante duck typing.
     - 3 `TODO(language-registry)`, por `get_language` privado de Textual.
   - En `tests` se aplicó la relajación prevista en D6, mediante `executionEnvironments` de pyright y solo para `tests/`: `reportOptionalMemberAccess = "none"` y `reportAttributeAccessIssue = "warning"` (41 warnings). Los 4 errores restantes se corrigieron con `cast`.
-- **4.5 entry point**: `uv run vg-notebook` arranca y pinta la UI sin errores dentro de un pty. En un pty sin emulador no se puede inyectar `Ctrl+Q` (pasa igual con el código anterior al cambio). El usuario lo verificó en el Terminal panel con `bash vg-notebook.sh sample-files/test.md`: la app pinta la UI y cierra bien con `Ctrl+Q`.
+- **4.5 entry point**: `uv run mufoed-cli` arranca y pinta la UI sin errores dentro de un pty. En un pty sin emulador no se puede inyectar `Ctrl+Q` (pasa igual con el código anterior al cambio). El usuario lo verificó en el Terminal panel con `bash mufoed-cli.sh sample-files/test.md`: la app pinta la UI y cierra bien con `Ctrl+Q`.
 - **`.python-version`** (`3.11`): añadido para que `uv` use la versión mínima soportada en lugar del Python más reciente que encuentre (en esta máquina, 3.15).
 - **7.5 pre-commit**: la primera ejecución con `--all-files` reescribió espacios finales y finales de fichero en `sample-files/`, `notes/` y en los `.md` históricos, eliminando saltos de línea Markdown de dos espacios. La configuración ahora preserva los saltos de línea en `.md` y excluye `sample-files/` y `notes/`. Esas 12 modificaciones quedaron sin commitear en el árbol de trabajo, pendientes de que el usuario decida revertirlas (`git restore`). Los hooks pasan sobre todo el código y la configuración.
 - **11.1**: en un clon limpio de `chore/bootstrap-tooling` pasan `uv sync --locked`, ruff (check y format), pyright (0 errores) y pytest (269 tests). También pasan los 9 hooks de pre-commit sin modificar ficheros; para eso se excluyó además `docs/history/` de los hooks de espacios, porque `csv-refactor.md` no termina en salto de línea.

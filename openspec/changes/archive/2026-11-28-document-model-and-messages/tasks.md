@@ -6,7 +6,7 @@
 
 ## 2. Contrato y mensajes
 
-- [x] 2.1 Crear `src/vg_notebook/documents.py` con `EditableDocument`, `DocumentStateChanged`, `CloseRequested` y `ColumnWidthsChanged` (D1). Verificar con `uv run pyright` y con el test de importación de `test_package.py`.
+- [x] 2.1 Crear `src/mufoed_cli/documents.py` con `EditableDocument`, `DocumentStateChanged`, `CloseRequested` y `ColumnWidthsChanged` (D1). Verificar con `uv run pyright` y con el test de importación de `test_package.py`.
 
 ## 3. Editores
 
@@ -21,7 +21,7 @@
 
 ## 5. Capas
 
-- [x] 5.1 Añadir `FileManager.save_document` (D5) y eliminar `save_editor` y `save_csv_editor` y los imports de widgets. Migrar sus tests. Añadir un test que compruebe con `ast` que `file_manager.py` no importa `vg_notebook.editor`, `vg_notebook.editors.csv_editor` ni `vg_notebook.ui`.
+- [x] 5.1 Añadir `FileManager.save_document` (D5) y eliminar `save_editor` y `save_csv_editor` y los imports de widgets. Migrar sus tests. Añadir un test que compruebe con `ast` que `file_manager.py` no importa `mufoed_cli.editor`, `mufoed_cli.editors.csv_editor` ni `mufoed_cli.ui`.
 - [x] 5.2 Conectar en la app los manejadores de mensajes (D2–D4), con `prompt_delete` vía `DeleteRequested`, y eliminar `update_tab_label` y `action_prompt_delete_path` de la app. Tipar `TabManager` y `EditorTabPane` con `EditableDocument`, eliminar `get_current_editor` y quitar los `getattr` (D6). Test: `Ctrl+W` en el editor cierra exactamente una pestaña.
 
 ## 6. Documentación
