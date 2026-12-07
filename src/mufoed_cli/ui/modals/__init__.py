@@ -2,7 +2,6 @@
 
 from .confirm_modal import ConfirmModal
 from .delete_confirm_modal import DeleteConfirmModal
-from .diff_modal import DiffModal
 from .filename_prompt_modal import FilenamePromptModal
 from .goto_line_modal import GotoLineModal
 from .info_modal import InfoModal
@@ -15,7 +14,6 @@ __all__ = [
     "FilenamePromptModal",
     "GotoLineModal",
     "DeleteConfirmModal",
-    "DiffModal",
     "ConfirmModal",
     "InfoModal",
     "SettingsModal",

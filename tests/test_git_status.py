@@ -1,4 +1,4 @@
-"""git-status: git marks in the explorer and the "git diff" dialog (real repos in tmp_path)."""
+"""git-status: git marks in the explorer and the "git diff" viewer (real repos in tmp_path)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import pytest
 from conftest import settle
 from mufoed_cli.app import MufoedCliApp
 from mufoed_cli.managers import git
-from mufoed_cli.ui.modals import DiffModal
+from mufoed_cli.ui.screens import DiffScreen
 from mufoed_cli.ui.widgets import AsciiDirectoryTree
 
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
@@ -158,7 +158,7 @@ class TestExplorerMarks:
 
 @needs_git
 class TestDiffDialog:
-    async def test_diff_dialog_and_escape(self, tmp_path: Path):
+    async def test_diff_viewer_and_escape(self, tmp_path: Path):
         repo = _repo(tmp_path)
         (repo / "notas/plan.md").write_text("uno\nDOS\n")
         app = MufoedCliApp(start_path=repo)
@@ -169,11 +169,44 @@ class TestDiffDialog:
             await app.run_action("git_diff")
             await _wait(pilot)
             screen = app.screen
-            assert isinstance(screen, DiffModal)
-            assert "-dos" in screen.text and "+DOS" in screen.text
+            assert isinstance(screen, DiffScreen) and screen.model is not None
+            assert [(row.left, row.right) for row in screen.model.rows][1] == ("dos", "DOS")
+            assert screen.model.rows[1].kind == "modified"
+            assert screen.header_text == "Diff: notas/plan.md · change 1/1"
             await pilot.press("escape")
             await _wait(pilot)
-            assert not isinstance(app.screen, DiffModal)
+            assert not isinstance(app.screen, DiffScreen)
+
+    async def test_unsaved_changes_are_compared(self, tmp_path: Path):
+        repo = _repo(tmp_path)
+        app = MufoedCliApp(start_path=repo)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await settle(pilot, 3)
+            app._open_file_in_tab(repo / "notas/plan.md")
+            await _wait(pilot)
+            editor = app.tab_manager.get_current_content()
+            editor.replace("DOS", (1, 0), (1, 3))
+            await _wait(pilot)
+            assert editor.dirty
+            await app.run_action("git_diff")
+            await _wait(pilot)
+            screen = app.screen
+            assert isinstance(screen, DiffScreen) and screen.model is not None
+            assert screen.model.rows[1].right == "DOS"
+
+    async def test_untracked_file_is_all_added(self, tmp_path: Path):
+        repo = _repo(tmp_path)
+        (repo / "idea.md").write_text("a\nb\n")
+        app = MufoedCliApp(start_path=repo)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await settle(pilot, 3)
+            app._open_file_in_tab(repo / "idea.md")
+            await _wait(pilot)
+            await app.run_action("git_diff")
+            await _wait(pilot)
+            screen = app.screen
+            assert isinstance(screen, DiffScreen) and screen.model is not None
+            assert [row.kind for row in screen.model.rows] == ["inserted", "inserted"]
 
     async def test_no_changes(self, tmp_path: Path, monkeypatch):
         repo = _repo(tmp_path)
@@ -186,7 +219,7 @@ class TestDiffDialog:
             await app.run_action("git_diff")
             await _wait(pilot)
             assert notes == ["No changes in otro.md"]
-            assert not isinstance(app.screen, DiffModal)
+            assert not isinstance(app.screen, DiffScreen)
 
     async def test_not_a_repository(self, tmp_path: Path, monkeypatch):
         (tmp_path / "a.md").write_text("x\n")

@@ -64,7 +64,6 @@ from mufoed_cli.ui.commands import (
 from mufoed_cli.ui.modals import (
     ConfirmModal,
     DeleteConfirmModal,
-    DiffModal,
     FilenamePromptModal,
     GotoLineModal,
     InfoModal,
@@ -73,6 +72,7 @@ from mufoed_cli.ui.modals import (
     TextPromptModal,
 )
 from mufoed_cli.ui.modals.goto_line_modal import GotoResult
+from mufoed_cli.ui.screens import DiffScreen, GitLogScreen
 from mufoed_cli.ui.status import branch_status, preview_status, status_for
 from mufoed_cli.ui.widgets import AsciiDirectoryTree, EditorTabPane, FindBar, MarkdownPreview
 
@@ -1232,26 +1232,58 @@ class MufoedCliApp(App):
         )
 
     def action_git_diff(self) -> None:
-        """Palette "git diff": the active file's changes against HEAD."""
+        """Palette "git diff": HEAD against the active tab's text, side by side."""
         repo = self._git_repo
         if repo is None:
             self.notify("Not in a git repository", severity="warning")
             return
         content = self.tab_manager.get_current_content()
         path = content.file_path if content is not None else None
-        if path is None:
+        if content is None or path is None:
             self.notify("No file to diff", severity="warning")
             return
-        text = git.diff(repo, Path(path).resolve())
-        if text is None:
-            self.notify(f"Cannot get the diff of {path.name}", severity="error")
+        shown = Path(path).resolve()
+        if not shown.is_relative_to(repo):
+            self.notify(f"{path.name} is not in the repository", severity="warning")
             return
-        if not text.strip():
+        relative = shown.relative_to(repo).as_posix()
+        old_bytes = b""
+        if git.is_tracked(repo, shown):
+            data = git.show_file(repo, "HEAD", relative)
+            if data is None:
+                self.notify(f"Cannot get the diff of {path.name}", severity="error")
+                return
+            old_bytes = data
+        old = git.decode_text(old_bytes)
+        new = content.text_to_save()
+        if old is not None and old.replace("\r\n", "\n") == new.replace("\r\n", "\n"):
             self.notify(f"No changes in {path.name}")
             return
-        shown = Path(path).resolve()
-        title = shown.relative_to(repo).as_posix() if shown.is_relative_to(repo) else str(shown)
-        self.push_screen(DiffModal(f"Diff: {title}", text))
+        self.push_screen(
+            DiffScreen(f"Diff: {relative}", old, new, old_label="HEAD", new_label="Editor")
+        )
+
+    def action_git_log(self) -> None:
+        """Palette "git log": the repository's history (JetBrains-like log)."""
+        repo = self._git_repo
+        if repo is None:
+            self.notify("Not in a git repository", severity="warning")
+            return
+        if not git.has_commits(repo) and not git.local_changes(repo):
+            self.notify("No history")
+            return
+        self.push_screen(GitLogScreen(repo))
+
+    def action_git_log_file(self) -> None:
+        """Palette "git log (current file)": the history of the active tab's file."""
+        target = self._git_file()
+        if target is None:
+            return
+        repo, path = target
+        if not git.file_log(repo, path, limit=1):
+            self.notify(f"No history for {path.name}")
+            return
+        self.push_screen(GitLogScreen(repo, path=path))
 
     def _git_file(self) -> tuple[Path, Path] | None:
         """(repository, resolved path of the active tab's file), or None after warning."""
